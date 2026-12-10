@@ -1,10 +1,13 @@
 /** Eintrag fuer `window.Flowit` (IIFE). Der Build ergaenzt `Flowit.plugins.*` automatisch. */
-import { defineFlowitEditor } from './wc/flowit-editor.ts';
+import { defineFlowitEditor, FlowitEditorElement } from './wc/flowit-editor.ts';
 
 export * from './index.ts';
 
 /**
  * Die IIFE registriert `<flowit-editor>` beim Laden (FL-07); im ESM ruft man `defineFlowitEditor()` selbst auf.
- * Als Export, damit der Bundler (`sideEffects` im package.json) den Aufruf nicht verwirft.
+ * Die Registrierung laeuft in einer Microtask: Sie folgt auf das Ende des Scripts, also nachdem `window.Flowit`
+ * (inkl. `Flowit.plugins`) gesetzt ist. Sonst baut sich ein schon im DOM stehendes Element (Script mit `defer`)
+ * noch waehrend der IIFE auf und findet seine Plugins nicht. Als Export, damit der Bundler den Aufruf behaelt.
  */
-export const FlowitEditor = defineFlowitEditor();
+export const FlowitEditor = FlowitEditorElement;
+queueMicrotask(() => defineFlowitEditor());

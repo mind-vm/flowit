@@ -1,6 +1,6 @@
 {
   "name": "@mind-vm/flowit",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Framework-freier Node-Editor mit Blueprint-Modus, passend zu Tabler UI.",
   "type": "module",
   "private": true,

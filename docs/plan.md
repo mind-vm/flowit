@@ -576,6 +576,7 @@ Stand: umgesetzt in PR #9
   Long Task > 50 ms, Drag eines Nodes bei 500 Nodes/1.000 Edges ändert nur dessen Edges (Mutation-Zähler).
 - **Dateien:** `src/a11y/**`, `src/interaction/keyboard.ts`, `src/css/a11y.css`, `examples/stress/**`,
   `tests/e2e/{a11y,perf}.spec.ts`. **Umfang:** ca. 600 Zeilen.
+- Stand: umgesetzt in PR #15
 
 ### P10 – Edge-Labels, Marker, Edge-Types
 - **Inhalt:** HTML-Labels in `.flowit-edge-labels` am Labelpunkt (per `textContent`), `markerEnd`

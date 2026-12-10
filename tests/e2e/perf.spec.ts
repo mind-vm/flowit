@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { best, gesture, type Pos, report, type Stats, settle } from './perf-helpers';
+import { best, gesture, openStress, type Pos, report, type Stats, settle } from './perf-helpers';
 
 type W = {
   flow: { getEdges(): { id: string; source: string; target: string }[] };
@@ -8,13 +8,12 @@ type W = {
   __mut: { n: number; ids: Set<string> };
 };
 
+// Wartet auf `rendered` (nicht auf alle Nodes im DOM: ab 1.000 Nodes wirkt Culling, P23).
 const open = async (page: Page, nodes: number, edges: number, tabler = true) => {
   const t0 = Date.now();
-  await page.goto(`/examples/stress/?nodes=${nodes}&edges=${edges}${tabler ? '' : '&tabler=0'}`);
-  await page.waitForFunction((n) => document.querySelectorAll('.flowit-node').length === n, nodes);
+  await openStress(page, { nodes, edges, tabler });
   await page.waitForFunction(
-    (e) => document.querySelectorAll('.flowit-edge-path[d]').length >= e * 0.99,
-    edges,
+    () => document.querySelectorAll('.flowit-edge-path:not([d])').length === 0,
   );
   return Date.now() - t0;
 };

@@ -14,7 +14,8 @@ test('Stress-Demo mit 10.000 Nodes laedt ohne Konsolenfehler und meldet rendered
   });
   expect(s.nodes).toBe(10_000);
   expect(s.ready).not.toBeNull();
-  expect(s.mounted).toBe(10_000); // Culling-Stub: alles gemountet
+  expect(s.mounted).toBeGreaterThan(0); // seit P23 Culling: nur der Sichtbereich
+  expect(s.mounted).toBeLessThan(10_000);
   expect(consoleErrors).toEqual([]);
 });
 

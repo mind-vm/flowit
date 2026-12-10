@@ -15,6 +15,7 @@ import type {
   BlueprintOptions,
   Connection,
   ConnectionCheck,
+  ConnectionDraft,
   EdgeDecorator,
   FlowContext,
   FlowPlugin,
@@ -130,6 +131,42 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
         hint.hidden = true;
         lastReason = '';
       };
+      // Markiert die passenden Pins eines Node-Elements (auch fuer Nodes, die waehrend der Geste gemountet werden).
+      const markNode = (nodeEl: HTMLElement, d: ConnectionDraft): void => {
+        const nodeId = nodeEl.dataset.id ?? '';
+        const want = d.from.kind === 'source' ? 'target' : 'source';
+        for (const el of nodeEl.querySelectorAll<HTMLElement>('.flowit-handle[data-pin]')) {
+          if (el.dataset.kind !== want) continue;
+          const other = { nodeId, handleId: el.dataset.handle ?? '' };
+          const c: Connection =
+            d.from.kind === 'source'
+              ? {
+                  source: d.from.nodeId,
+                  sourceHandle: d.from.handleId,
+                  target: other.nodeId,
+                  targetHandle: other.handleId,
+                }
+              : {
+                  source: other.nodeId,
+                  sourceHandle: other.handleId,
+                  target: d.from.nodeId,
+                  targetHandle: d.from.handleId,
+                };
+          const r = nodeId === d.from.nodeId ? { ok: false } : validate(c, ctx);
+          const ok = r === true || r.ok;
+          el.classList.add(ok ? 'is-compatible' : 'is-incompatible');
+          marked.push(el);
+        }
+      };
+      const mark = (d: ConnectionDraft): void => {
+        for (const nodeEl of layers.nodes.querySelectorAll<HTMLElement>('.flowit-node'))
+          markNode(nodeEl, d);
+      };
+      const stopMount = ctx.culling.onMount((_id, el) => {
+        const d = untracked(() => store.connection.value);
+        if (d && markedKey !== '' && pinType(store, d.from.nodeId, d.from.handleId) !== undefined)
+          markNode(el, d);
+      });
       const stopHighlight = effect(() => {
         const d = store.connection.value;
         const vp = store.viewport.value;
@@ -144,32 +181,7 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
             setClass(layers.overlay, 'is-bp-connecting', true);
             layers.overlay.style.setProperty('--flowit-bp-line', pinColor(reg, fromType));
             setClass(layers.overlay, 'is-bp-exec', fromType === EXEC);
-            const want = d.from.kind === 'source' ? 'target' : 'source';
-            for (const nodeEl of layers.nodes.querySelectorAll<HTMLElement>('.flowit-node')) {
-              const nodeId = nodeEl.dataset.id ?? '';
-              for (const el of nodeEl.querySelectorAll<HTMLElement>('.flowit-handle[data-pin]')) {
-                if (el.dataset.kind !== want) continue;
-                const other = { nodeId, handleId: el.dataset.handle ?? '' };
-                const c: Connection =
-                  d.from.kind === 'source'
-                    ? {
-                        source: d.from.nodeId,
-                        sourceHandle: d.from.handleId,
-                        target: other.nodeId,
-                        targetHandle: other.handleId,
-                      }
-                    : {
-                        source: other.nodeId,
-                        sourceHandle: other.handleId,
-                        target: d.from.nodeId,
-                        targetHandle: d.from.handleId,
-                      };
-                const r = nodeId === d.from.nodeId ? { ok: false } : validate(c, ctx);
-                const ok = r === true || r.ok;
-                el.classList.add(ok ? 'is-compatible' : 'is-incompatible');
-                marked.push(el);
-              }
-            }
+            mark(d);
           }
           // Hinweis am Zeiger: Begruendung bei ungueltigem Ziel, Konvertierung bei gueltigem.
           let text = '';
@@ -201,6 +213,7 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
         stopReroute();
         stopPalette();
         stopHighlight();
+        stopMount();
         clear();
         hint.remove();
         for (const [list, fn] of [

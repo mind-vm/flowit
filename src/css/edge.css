@@ -88,3 +88,9 @@
     animation: none;
   }
 }
+.flowit-edge[hidden] {
+  display: none !important;
+}
+.flowit-edge-label[hidden] {
+  display: none !important;
+}

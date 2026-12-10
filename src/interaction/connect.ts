@@ -25,6 +25,9 @@ import type {
 
 const DEFAULT_RADIUS = 20;
 const START_SLOP = 3;
+/** Handles ragen so weit (Flow-px) ueber die Node-Box hinaus, dass die Index-Abfrage Reserve braucht. */
+const HANDLE_OVERHANG = 24;
+const candidates: string[] = [];
 const key = (nodeId: string, handleId: string) => `${nodeId}\0${handleId}`;
 
 /** Ergebnis von `checkConnection`; `replace` = Edges, die beim Anlegen ersetzt werden (replaceOnMax). */
@@ -113,10 +116,20 @@ function findTarget(
   }
   const { store, options } = ctx;
   const zoom = store.viewport.peek().zoom || 1;
+  const radius = (options.connectionRadius ?? DEFAULT_RADIUS) / zoom;
   let best: HandleRef | null = null;
-  let bestD = ((options.connectionRadius ?? DEFAULT_RADIUS) / zoom) ** 2;
-  for (const [nodeId, n] of store.nodes) {
+  let bestD = radius ** 2;
+  // Kandidaten per Index (FL-32): Nodes, deren Rechteck den Fangradius schneidet; Handles stehen am Rand des
+  // Nodes, aber nie weiter als ein Radius ausserhalb -- der Index-Rand (Rechteck) deckt sie ab, sobald gemessen.
+  // Handles ragen ueber die Node-Box hinaus (halbe Handle-Breite), daher zusaetzlich ein fester Rand.
+  const pad = radius + HANDLE_OVERHANG;
+  for (const nodeId of ctx.culling.nodes.query(
+    { x: flowPoint.x - pad, y: flowPoint.y - pad, width: 2 * pad, height: 2 * pad },
+    candidates,
+  )) {
     if (nodeId === from.nodeId) continue;
+    const n = store.nodes.get(nodeId);
+    if (!n) continue;
     const p = n.position.peek();
     for (const hb of n.handles.peek()) {
       if (hb.kind !== want) continue;
@@ -132,12 +145,14 @@ function findTarget(
   return best;
 }
 
+/** Handle-Element direkt per `data-id` (kein Durchlaufen aller Nodes). */
 const handleEl = (ctx: FlowContext, r: HandleRef): HTMLElement | null => {
-  for (const n of ctx.layers.nodes.querySelectorAll<HTMLElement>('.flowit-node')) {
-    if (n.dataset.id !== r.nodeId) continue;
-    for (const h of n.querySelectorAll<HTMLElement>('.flowit-handle'))
-      if (h.dataset.handle === r.handleId) return h;
-  }
+  const node = ctx.layers.nodes.querySelector<HTMLElement>(
+    `.flowit-node[data-id="${CSS.escape(r.nodeId)}"]`,
+  );
+  if (!node) return null;
+  for (const h of node.querySelectorAll<HTMLElement>('.flowit-handle'))
+    if (h.dataset.handle === r.handleId) return h;
   return null;
 };
 
@@ -249,7 +264,12 @@ export const connect: Interaction = (ctx) => {
         ctx.flow.applyChanges(changes, 'user');
         if (ctx.flow.getEdge(id)) made = c;
       }
-      ctx.emit('connectend', { connection: made });
+      ctx.emit('connectend', {
+        connection: made,
+        from,
+        position: ev ? toFlow(ev) : draft ? { ...draft.pointer } : { x: 0, y: 0 },
+        event: ev,
+      });
     };
 
     const session: PaneGestureSession = {

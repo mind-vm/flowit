@@ -23,6 +23,7 @@ import { mountNodeLayer, type NodeLayer } from './render/nodeLayer.ts';
 import { mountOverlay } from './render/overlay.ts';
 import { applyChanges } from './store/changes.ts';
 import { fromJSON, toJSON } from './store/serialize.ts';
+import { resolveEstimate, syncIndex } from './store/spatial.ts';
 import {
   createStore,
   getEdge,
@@ -116,6 +117,7 @@ export function createFlow(container: HTMLElement, options: FlowOptions = {}): F
     zoomOut: () => ctx.viewportApi.zoomOut(),
     zoomTo: (z) => ctx.viewportApi.zoomTo(z),
     fitView: (o) => ctx.viewportApi.fitView(o),
+    ensureVisible: (id, o) => ctx.viewportApi.ensureVisible(id, o),
     screenToFlow: (p) => toFlow(p, store.viewport.peek()),
     flowToScreen: (p) => toScreen(p, store.viewport.peek()),
 
@@ -187,6 +189,9 @@ export function createFlow(container: HTMLElement, options: FlowOptions = {}): F
   if (options.viewport) store.viewport.value = { ...options.viewport };
   store.readonly.value = options.readonly === true;
 
+  // Spatial Index (FL-32): immer gepflegt, auch ohne Culling.
+  cleanups.push(syncIndex(store, ctx.culling, resolveEstimate(options.estimatedNodeSize)));
+
   // Renderer
   cleanups.push(mountBackground(ctx), mountEdgeLayer(ctx), mountOverlay(ctx));
   nodeLayer = mountNodeLayer(ctx, registry);
@@ -228,6 +233,19 @@ export function createFlow(container: HTMLElement, options: FlowOptions = {}): F
     ...(options.nodes ?? []).map((node): FlowChange => ({ type: 'node.add', node })),
     ...(options.edges ?? []).map((edge): FlowChange => ({ type: 'edge.add', edge })),
   ]);
+
+  // `rendered` (FL-39): Mount-Warteschlange leer. Ohne wirksames Culling ist der Aufbau synchron; das Event kommt
+  // dann einmal per Microtask, damit Listener, die direkt nach `createFlow` haengen, es noch sehen.
+  // P23 ersetzt das durch die Meldung aus `render/culling.ts` und entfernt diesen Block.
+  if (!ctx.culling.active.peek()) {
+    queueMicrotask(() => {
+      if (destroyed) return;
+      ctx.emit('rendered', {
+        mounted: ctx.culling.mounted.peek().size,
+        total: store.nodeIds.peek().length,
+      });
+    });
+  }
 
   if (options.fitView) ctx.viewportApi.fitView(options.fitView === true ? {} : options.fitView);
   emitter.emit('init', flow);

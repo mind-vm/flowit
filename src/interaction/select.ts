@@ -60,6 +60,10 @@ export const select: Interaction = (ctx) => {
     } else if (type === 'dblclick') {
       const node = t.kind === 'node' && t.nodeId ? getNode(store, t.nodeId) : undefined;
       if (node) ctx.emit('nodedblclick', { node, event });
+      else if (t.kind === 'edge' && t.edgeId) {
+        const edge = getEdge(store, t.edgeId);
+        if (edge) ctx.emit('edgedblclick', { edge, position: position(event), event });
+      }
     } else {
       ctx.emit('contextmenu', {
         target: t.kind,

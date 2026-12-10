@@ -178,3 +178,107 @@ test.describe('Touch', () => {
     expect(await edges(page)).toEqual(['src>b']);
   });
 });
+
+type CE = {
+  connection: unknown;
+  from?: { nodeId: string; handleId: string; kind: string };
+  position?: { x: number; y: number };
+  event?: unknown;
+};
+type FW = {
+  flow: {
+    on(n: string, cb: (e: never) => void): void;
+    screenToFlow(p: P): P;
+    addEdges(e: unknown): void;
+  };
+  __ce: CE[];
+  __dbl: { edge: { id: string }; position: P }[];
+};
+
+test('Drop ins Leere liefert connectend mit from und position (Flow-Koordinaten, ±1 px)', async ({
+  page,
+}) => {
+  await open(page);
+  await page.evaluate(() => {
+    const w = window as never as FW;
+    w.__ce = [];
+    w.flow.on('connectend', ((e: CE) =>
+      w.__ce.push({
+        connection: e.connection,
+        from: e.from,
+        position: e.position,
+        event: !!e.event,
+      })) as never);
+  });
+  const box = await page.locator('.flowit').boundingBox();
+  if (!box) throw new Error('keine Flaeche');
+  const drop = { x: box.x + box.width - 12, y: box.y + box.height - 12 };
+  const a = await handle(page, 'src', 'out');
+  await drag(page, a, drop);
+  const ce = await page.evaluate(() => (window as never as FW).__ce);
+  expect(ce).toHaveLength(1);
+  expect(ce[0]?.connection).toBeNull();
+  expect(ce[0]?.from).toEqual({ nodeId: 'src', handleId: 'out', kind: 'source' });
+  expect(ce[0]?.event).toBe(true);
+  const want = await page.evaluate(
+    ([x, y, bx, by]) =>
+      (window as never as FW).flow.screenToFlow({
+        x: (x ?? 0) - (bx ?? 0),
+        y: (y ?? 0) - (by ?? 0),
+      }),
+    [drop.x, drop.y, box.x, box.y],
+  );
+  expect(Math.abs((ce[0]?.position?.x ?? 1e9) - want.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs((ce[0]?.position?.y ?? 1e9) - want.y)).toBeLessThanOrEqual(1);
+  expect(await edges(page)).toEqual([]);
+});
+
+test('connectend nach gueltiger Verbindung traegt die Verbindung und from', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const w = window as never as FW;
+    w.__ce = [];
+    w.flow.on('connectend', ((e: CE) =>
+      w.__ce.push({ connection: e.connection, from: e.from, position: e.position })) as never);
+  });
+  await drag(page, await handle(page, 'src', 'out'), await handle(page, 'b', 'in'));
+  const ce = await page.evaluate(() => (window as never as FW).__ce);
+  expect(ce).toHaveLength(1);
+  expect(ce[0]?.connection).not.toBeNull();
+  expect(ce[0]?.from?.nodeId).toBe('src');
+  expect(ce[0]?.position).toBeDefined();
+});
+
+test('Doppelklick auf eine Edge loest edgedblclick mit Flow-Position aus', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const w = window as never as FW;
+    w.__dbl = [];
+    w.flow.on('edgedblclick', ((e: { edge: { id: string }; position: P }) =>
+      w.__dbl.push({ edge: { id: e.edge.id }, position: e.position })) as never);
+    w.flow.addEdges({
+      id: 'dbl',
+      source: 'src',
+      sourceHandle: 'out',
+      target: 'b',
+      targetHandle: 'in',
+    });
+  });
+  await page.waitForSelector('.flowit-edge[data-id="dbl"] .flowit-edge-hit[d]');
+  const pt = await page.evaluate(() => {
+    const path = document.querySelector<SVGPathElement>(
+      '.flowit-edge[data-id="dbl"] .flowit-edge-hit',
+    );
+    if (!path) throw new Error('kein Pfad');
+    const m = path.getPointAtLength(path.getTotalLength() / 2);
+    const s = path.getScreenCTM();
+    if (!s) throw new Error('keine CTM');
+    return { x: m.x * s.a + s.e, y: m.y * s.d + s.f, fx: m.x, fy: m.y };
+  });
+  await page.mouse.dblclick(pt.x, pt.y);
+  const got = await page.evaluate(() => (window as never as FW).__dbl);
+  expect(got).toHaveLength(1);
+  expect(got[0]?.edge.id).toBe('dbl');
+  expect(Math.abs((got[0]?.position.x ?? 1e9) - pt.fx)).toBeLessThanOrEqual(1.5);
+  expect(Math.abs((got[0]?.position.y ?? 1e9) - pt.fy)).toBeLessThanOrEqual(1.5);
+});

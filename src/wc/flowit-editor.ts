@@ -54,6 +54,8 @@ const EVENTS: Record<keyof FlowEventMap, true> = {
   paneclick: true,
   contextmenu: true,
   selectionchange: true,
+  edgedblclick: true,
+  rendered: true,
   viewportchange: true,
   viewportchangeend: true,
   init: true,

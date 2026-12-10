@@ -42,6 +42,22 @@ export function runModifiers(
 export const snapModifier: DragModifier = (pos, _node, ctx) =>
   snapPoint(pos, ctx.options.snapToGrid ?? false);
 
+/**
+ * Laesst die Drag-Menge durch `ctx.dragExpanders` laufen (FL-42). Ergebnis dedupliziert, nur vorhandene
+ * `draggable` Nodes; Reihenfolge: erst die Basis, dann Zugaben.
+ */
+export function expandDragIds(base: readonly string[], ctx: FlowContext): string[] {
+  let ids: readonly string[] = base;
+  for (const ex of ctx.dragExpanders) {
+    try {
+      ids = [...ids, ...ex(ids, ctx)];
+    } catch (err) {
+      console.error('[flowit] Fehler in dragExpander', err);
+    }
+  }
+  return [...new Set(ids)].filter((i) => ctx.store.nodes.get(i)?.flags.peek().draggable);
+}
+
 const hasMod = (e: MouseEvent) => e.shiftKey || e.metaKey || e.ctrlKey;
 
 export const drag: Interaction = (ctx) => {
@@ -72,9 +88,10 @@ export const drag: Interaction = (ctx) => {
       // Ungewaehlter Node ohne Modifier: wird exklusiv selektiert (der Klick in select.ts ist idempotent).
       if (!state.selected.peek() && !hasMod(e)) ctx.flow.setSelection({ nodes: [id] });
 
-      const ids = state.selected.peek()
+      const base = state.selected.peek()
         ? store.selectedNodeIds.peek().filter((i) => store.nodes.get(i)?.flags.peek().draggable)
         : [id];
+      const ids = expandDragIds(base, ctx);
       const starts = new Map<string, XY>();
       for (const i of ids) {
         const s = store.nodes.get(i);

@@ -110,10 +110,12 @@ export function mountNodeLayer(ctx: FlowContext, registry: Registry): NodeLayer 
     );
     layers.nodes.append(el);
     measurer.observe(id, el);
+    ctx.culling.emitMount(id, el);
     return en;
   };
 
   const remove = (id: string, en: Entry): void => {
+    ctx.culling.emitUnmount(id, en.el);
     for (const s of en.stops) s();
     measurer.unobserve(en.el);
     try {

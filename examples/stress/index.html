@@ -16,7 +16,9 @@
           <div data-flowit-theme-switch></div>
         </div>
         <p class="text-secondary">
-          Parameter: <code>?nodes=2000&amp;edges=2000</code> (Default 2000/2000). Kein Culling (Stufe 3).
+          Parameter: <code>?nodes=2000&amp;edges=2000</code> (Default 2000/2000, bis 10.000),
+          <code>culling=0|1|auto</code>, <code>lod=1</code>, <code>minimap=1</code>, <code>boxselect=1</code>,
+          <code>tabler=0</code>. Messwerte in <code>window.stress</code>.
           <span id="stats">FPS –</span>
         </p>
         <div class="flowit-demo-canvas" id="canvas" style="height: min(75vh, 640px)"></div>
@@ -26,8 +28,8 @@
     <script>
       const { createFlow } = window.Flowit;
       const q = new URLSearchParams(location.search);
-      const nNodes = Math.max(0, Number(q.get('nodes') ?? 2000));
-      const nEdges = Math.max(0, Number(q.get('edges') ?? nNodes));
+      const nNodes = Math.min(10000, Math.max(0, Number(q.get('nodes') ?? 2000)));
+      const nEdges = Math.min(10000, Math.max(0, Number(q.get('edges') ?? nNodes)));
       const cols = Math.ceil(Math.sqrt(nNodes * 1.6));
       const nodes = [];
       for (let i = 0; i < nNodes; i++) {
@@ -46,15 +48,38 @@
         if (t !== s)
           edges.push({ id: `e${i}`, source: `n${s}`, sourceHandle: 'out', target: `n${t}`, targetHandle: 'in' });
       }
+      // Optionale Plugins: fehlende (z. B. `lod` vor P26) werden uebersprungen.
+      const P = window.Flowit.plugins ?? {};
+      const plugins = [];
+      if (q.get('lod') === '1' && P.lod?.lod) plugins.push(P.lod.lod());
+      if (q.get('minimap') === '1' && P.minimap?.minimap) plugins.push(P.minimap.minimap());
+      if (q.get('boxselect') === '1' && P.boxSelect?.boxSelect) plugins.push(P.boxSelect.boxSelect());
+      const cull = q.get('culling');
       const t0 = performance.now();
-      const flow = createFlow(document.getElementById('canvas'), {
+      const options = {
         nodes,
         edges,
+        plugins,
         snapToGrid: [10, 10],
         viewport: { x: 20, y: 20, zoom: 0.5 },
-      });
+      };
+      // `culling` wirkt ab P23; die Option ist ab P22 Teil des Vertrags.
+      if (cull === '0') options.culling = false;
+      else if (cull === '1') options.culling = true;
+      else if (cull === 'auto') options.culling = 'auto';
+      const flow = createFlow(document.getElementById('canvas'), options);
       window.flow = flow;
-      window.stress = { nodes: nNodes, edges: edges.length, createMs: performance.now() - t0 };
+      window.stress = {
+        nodes: nNodes,
+        edges: edges.length,
+        createMs: performance.now() - t0,
+        readyMs: null, // ms von createFlow bis Event `rendered`
+        mountedNodes: () => document.querySelectorAll('.flowit-node:not([hidden])').length,
+        fps: 0,
+      };
+      flow.on('rendered', () => {
+        window.stress.readyMs = performance.now() - t0;
+      });
       // FPS-Anzeige: Frames der letzten Sekunde.
       const stats = document.getElementById('stats');
       let frames = 0;
@@ -62,7 +87,8 @@
       const tick = (t) => {
         frames++;
         if (t - last >= 1000) {
-          stats.textContent = `FPS ${Math.round((frames * 1000) / (t - last))} · ${nNodes} Nodes · ${edges.length} Edges`;
+          window.stress.fps = Math.round((frames * 1000) / (t - last));
+          stats.textContent = `FPS ${window.stress.fps} · ${nNodes} Nodes · ${edges.length} Edges · gemountet ${window.stress.mountedNodes()}`;
           frames = 0;
           last = t;
         }

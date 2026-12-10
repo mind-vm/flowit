@@ -1,1 +1,40 @@
-/* Blueprint-Reroute-Knoten (P28): Kreis in Pin-Farbe. */
+/* Blueprint-Reroute-Knoten (P28): Kreis in Pin-Farbe, Greifrand drumherum, Handles in der Mitte. */
+.flowit-node.flowit-reroute {
+  --flowit-handle-size: 10px;
+  width: 22px;
+  height: 22px;
+  min-width: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: none;
+}
+.flowit-reroute-dot {
+  position: absolute;
+  inset: 4px;
+  box-sizing: border-box;
+  border: 2px solid var(--flowit-pin-color);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--flowit-pin-color) 35%, var(--flowit-handle-bg));
+  transition: box-shadow 0.15s ease-in-out;
+}
+.flowit-node.flowit-reroute:hover .flowit-reroute-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--flowit-pin-color) 30%, transparent); }
+.flowit-node.flowit-reroute.is-selected .flowit-reroute-dot,
+.flowit-node.flowit-reroute:focus-visible .flowit-reroute-dot {
+  box-shadow: 0 0 0 2px var(--flowit-accent);
+}
+.flowit-node.flowit-reroute:focus-visible,
+.flowit-node.flowit-reroute.is-dragging { box-shadow: none; }
+/* Handles: unsichtbare Trefferflaeche in der Mitte, die Optik liefert der Punkt */
+.flowit-reroute > .flowit-handle.is-placed {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: calc(var(--flowit-handle-size) / -2) 0 0 calc(var(--flowit-handle-size) / -2);
+  background: transparent;
+  border-color: transparent;
+}
+.flowit-reroute > .flowit-handle.is-placed::after { inset: 0; }
+.flowit-reroute > .flowit-handle.is-compatible { box-shadow: 0 0 0 5px color-mix(in srgb, var(--flowit-pin-color) 35%, transparent); }
+.flowit-reroute > .flowit-handle.is-incompatible { opacity: 0.25; }

@@ -17,16 +17,18 @@ type W = {
   Flowit: Record<string, any>;
 };
 
-const open = async (page: Page, theme = 'light') => {
+const open = async (page: Page, theme = 'light', query = '?fast') => {
   await page.addInitScript((t) => localStorage.setItem('flowit-theme', t), theme);
-  await page.goto('/examples/status/?fast');
+  await page.goto(`/examples/status/${query}`);
   await page.waitForFunction(() => document.querySelectorAll('#run .flowit-node').length === 5);
 };
 const node = (page: Page, id: string) => page.locator(`#run .flowit-node[data-id="${id}"]`);
 const edge = (page: Page, id: string) => page.locator(`#run .flowit-edge[data-id="${id}"]`);
 
 test('Lauf: queued, running, done; Fehler mit Meldung; Retry', async ({ page, consoleErrors }) => {
-  await open(page);
+  // Ohne `?fast`: Die Zwischenzustaende dauern je Node eine Sekunde, so verpasst keine Abfrage sie (sonst flaky).
+  test.setTimeout(60_000);
+  await open(page, 'light', '');
   await page.click('#start');
   await expect(node(page, 'fetch')).toHaveAttribute('data-flowit-status', 'running');
   await expect(node(page, 'fetch').locator('.flowit-status-bar')).toHaveCount(1);
@@ -194,7 +196,7 @@ test('Culling: Status gecullter Nodes erscheint beim Mounten', async ({ page, co
   expect(consoleErrors).toEqual([]);
 });
 
-test('Perf: setStatuses an 1.000 Nodes ohne Long Task > 50 ms', async ({ page }) => {
+test('Perf: setStatuses an 1.000 Nodes ohne Long Task > 50 ms @perf', async ({ page }) => {
   await open(page);
   await bigFlow(page, 1000, false);
   await expect(page.locator('#big .flowit-node')).toHaveCount(1000);

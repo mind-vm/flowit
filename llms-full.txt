@@ -1,0 +1,476 @@
+# Flowit (full reference for coding agents)
+
+Flowit 0.2.0: framework-free node/graph editor for the web (React-Flow-like, plus a Blueprint mode with exec and typed
+data pins). Matches Tabler UI (CSS variables `--tblr-*`, light/dark) but works without it. Nodes are HTML elements,
+edges are SVG. Single runtime dependency: `@preact/signals-core`. License MIT. Repo: https://github.com/mind-vm/flowit
+
+Read this file first. Deeper docs are linked from llms.txt. The task skill is skills/flowit/SKILL.md.
+
+## 1. Pick the integration (decision rules)
+
+- Go + templ + tabler-templ app: use the Go package `github.com/mind-vm/tabler-templ/flowit` (section 12).
+- Server-rendered HTML (any backend), a form field, htmx, no JS build: use the web component `<flowit-editor>` (section 9).
+- Custom node types, custom plugins, palette, run status from JS, programmatic control: use `createFlow` (section 3),
+  from the IIFE (`window.Flowit`) or from ESM.
+- Bundler app (Vite, webpack): ESM `import { createFlow, controls } from '@mind-vm/flowit'` plus `import '@mind-vm/flowit/css'`.
+  The package is private and not on npm yet: take the files from a GitHub release (or `npm run build` -> `dist/`).
+
+## 2. Loading (three ways, all from the same build)
+
+Files in `dist/`: `flowit.css` (styles of core and all plugins), `flowit.iife.js` (everything, ~58 kB gzip),
+`flowit.js` (ESM, plugins as named exports), `flowit.core.iife.js` (core only, <= 28 kB gzip), `plugins/<name>.iife.js`
+(one per plugin), `integrity.json` (SHA-384 per file), `types/` (.d.ts).
+
+1. One file (simplest):
+   ```html
+   <link rel="stylesheet" href="/static/flowit.css">
+   <script defer src="/static/flowit.iife.js"></script>
+   ```
+2. Core + static plugin scripts (core first, then plugins; `defer` keeps the order):
+   ```html
+   <script defer src="/static/flowit.core.iife.js"></script>
+   <script defer src="/static/plugins/minimap.iife.js"></script>
+   ```
+   A plugin file without the core throws "needs the core".
+3. Core + dynamic loading: load only `flowit.core.iife.js`; `<flowit-editor plugins="minimap controls" blueprint>` loads the
+   missing plugin files itself (`aria-busy="true"` while loading, failures arrive as `flowit:error`). In code:
+   `await Flowit.loadPlugins(['history', 'box-select'])` (kebab-case names). Plugin base URL: `plugins/` next to the core
+   script; override with `data-flowit-plugin-base="/assets/flowit/plugins/"` on the core script tag or
+   `Flowit.config({ pluginBase })`. Each file loads at most once; a failed load rejects and may be retried.
+
+Rules:
+- `defer` in `<head>` is the recommended placement. The web component builds itself after the document is parsed and
+  `window.Flowit` exists. A script at the end of `<body>` or without `defer` in the head also works.
+- Core and plugin files must come from the same build (the SRI table is embedded in the core).
+- CSP: no `eval`, no inline script, no injected `<style>`. A nonce on the core `<script>` is passed on to dynamically
+  loaded plugin files. SRI: the core sets `integrity` + `crossorigin="anonymous"` on loaded plugin scripts; for static tags
+  take the hashes from `dist/integrity.json`. `script-src 'self' 'nonce-...'` is enough.
+- The container needs a height (CSS or `height` attribute). Tabler CSS is optional; load `flowit.css` after Tabler.
+- `<html lang="de">` switches UI texts to German; default is English.
+- ESM: `defineFlowitEditor({ plugins: { controls, minimap } })` registers the element; the IIFE registers it itself.
+
+## 3. createFlow(container, options)
+
+```js
+const { createFlow, plugins } = window.Flowit;
+const flow = createFlow(document.getElementById('canvas'), {
+  fitView: true,
+  nodes: [
+    { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Start' } },
+    { id: 'b', type: 'default', position: { x: 240, y: 60 }, data: { label: 'End' } },
+  ],
+  edges: [{ id: 'e1', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' }],
+  plugins: [plugins.controls.controls(), plugins.minimap.minimap()],
+});
+```
+
+Options (all optional): `nodes`, `edges`, `viewport` ({x,y,zoom}, default 0/0/1); `nodeTypes` (by name; `default` is built in:
+title from `data.label`, handles `in` left and `out` right); `edgeTypes`, `defaultEdgeType` (built in: `bezier` default,
+`straight`, `step`, `smoothstep`); `minZoom` (0.1), `maxZoom` (4); `snapToGrid` (`[x, y]` or `false`); `background`
+(`'dots'` default, `'lines'`, `'cross'`, `false`); `fitView` (`true` or `{ padding, minZoom, maxZoom, duration, nodes }`);
+`isValidConnection(connection, flow)`; `filterChanges(changes)` (veto/rewrite; `[]` drops all); `deleteKeys`
+(Backspace, Delete); `readonly`; `generateId`; `plugins`; `ariaLabel`, `nodeAriaLabel(node)`; `locale` (`'en'|'de'`,
+default from `lang` of an ancestor, else English); `messages` (override UI texts); `panOnScroll`; `connectionRadius` (20);
+`replaceOnMax` (dropping on an occupied single-connection input replaces the old edge); `onBeforeDelete(event)`;
+`acceptDrop`; `estimatedNodeSize` (`{ width, height }` or a function; default 150x40, set it for large flows with other
+sizes); `culling` (section 13).
+
+Handle IDs: a default node has `out` (source, right) and `in` (target, left). An edge always runs from a `source` handle to a
+`target` handle and must name both handles: `{ id, source, sourceHandle, target, targetHandle }`.
+Optional edge fields: `type`, `label`, `animated`, `markerEnd` (`'arrow' | 'arrow-closed' | 'none'`), `data`.
+
+If the container has no size yet when `createFlow` runs (CSS still loading, hidden tab/offcanvas/modal), call
+`flow.fitView()` after layout/opening. `fitView: true` at creation cannot measure a hidden container.
+
+## 4. Flow instance (methods)
+
+Read: `getNodes()`, `getNode(id)`, `getEdges()`, `getEdge(id)`, `getViewport()`, `getSelection()`.
+Write: `addNodes(n | n[])`, `updateNode(id, patch)` (patch replaces `data` entirely), `updateNodeData(id, patch)` (shallow merge into `data`),
+`removeNodes(ids)` (with adjacent edges), `addEdges`, `updateEdge`, `removeEdges`, `applyChanges(changes, origin?)`,
+`setSelection({ nodes, edges })`, `setReadonly(on)`, `deleteSelection()` (asks `beforedelete`, returns `Promise<boolean>`).
+Viewport: `setViewport(v, { duration })`, `zoomIn()`, `zoomOut()`, `zoomTo(z)`, `fitView(opts)`,
+`ensureVisible(id, { focus, padding, duration })` (pans minimally, mounts the node when culled), `screenToFlow(p)`,
+`flowToScreen(p)` (container-relative coordinates; use for drag and drop from outside).
+Serialize: `toJSON()`, `fromJSON(json)` (rejects other versions; drops edges to missing nodes/handles with a console warning).
+Lifecycle: `use(plugin)` (returns uninstall), `registerNodeType(name, type)`, `on(name, cb)` (returns unsubscribe), `off`, `destroy()`.
+Added by plugins: `flow.layout(opts)` (plugin layout), `flow.setNodeStatus(...)` etc. (plugin status). They do not exist without the plugin.
+
+Every document change is a Change object with the previous value (`prev`):
+`{type:'node.add', node} | {type:'node.remove', id, prev} | {type:'node.update', id, patch, prev} | {type:'edge.add', edge} | {type:'edge.remove', id, prev} | {type:'edge.update', id, patch, prev}`.
+A ChangeSet is `{ changes, origin: 'user'|'api'|'remote'|'history', transient }`. During drag and resize, sets with `transient: true`
+arrive every frame, then one final non-transient set. Persist and undo only on non-transient sets:
+
+```js
+flow.on('changes', ({ origin, transient }) => { if (!transient && origin === 'user') save(flow.toJSON()); });
+```
+
+Selection, viewport and measured sizes are local state, not changes.
+
+## 5. Node types and render lifecycle
+
+```js
+const { createFlow, h } = window.Flowit;
+createFlow(el, {
+  nodeTypes: {
+    task: {
+      className: 'my-task',
+      handles: [{ id: 'in', kind: 'target', side: 'left' }, { id: 'out', kind: 'source', side: 'right' }],
+      render(node, el, ctx) {                      // once per element
+        const input = h('input', { class: 'form-control form-control-sm nodrag', type: 'text', 'aria-label': 'Title' });
+        input.value = String(node.data.title ?? '');
+        input.addEventListener('input', () => ctx.setData({ title: input.value }));
+        el.append(h('div', { class: 'p-2' }, input));
+      },
+      update(node, el, ctx) {                      // on every data change (also your own setData)
+        const input = el.querySelector('input');
+        if (input.value !== String(node.data.title ?? '')) input.value = String(node.data.title ?? '');
+      },
+      destroy(el) {},                              // before the element is removed: clean up listeners/observers
+    },
+  },
+});
+```
+
+- `NodeType`: `render(node, el, ctx)`, `update?`, `destroy?`, `handles` (array or `(node) => HandleDef[]`), `className`.
+  Without `update`, the element is emptied and `render` runs again.
+- `HandleDef`: `{ id, kind: 'source'|'target', side: 'top'|'right'|'bottom'|'left', dataType?, label?, maxConnections? }`.
+  The core places handles on `side`. `ctx.handle(id)` returns the handle element if you want to position it yourself.
+- `ctx`: `flow`, `setData(patch)` (shallow merge, one `node.update` change, origin `user`), `handle(id)`.
+- NEVER set `innerHTML`, `outerHTML` or `insertAdjacentHTML` with node data (XSS; data may come from users, a database or an LLM).
+  Build DOM with `h(tag, attrs, ...children)` and `svg(tag, attrs, ...children)` (exported by Flowit; text goes in as text nodes,
+  attributes through `setAttribute`) or `textContent`. Do not put document data into `href`/`src`/`on*`/`style` strings.
+  Set colors and sizes with `el.style.setProperty(...)` using validated values.
+- Opt-out classes for inner elements: `.nodrag` (no node drag; form controls already behave so), `.nopan` (no pan), `.nowheel` (no zoom).
+- Keep state in `node.data`, not in the DOM: with culling the element is destroyed and recreated.
+- Style with classes (`className`, Tabler classes like `badge bg-blue-lt`, `form-control`), never an injected `<style>`.
+  Put CSS in your own stylesheet; use `--flowit-*` tokens.
+- Built-in types: `default`, `blueprint` (plugin), `comment` (plugin), `bp-reroute` (blueprint).
+- Web component: custom node types need JS: set `el.nodeTypes = {...}` before or after attaching; JSON only names the `type`.
+
+## 6. FlowJSON, schema, validate, builder, layout
+
+Format (version 1):
+```json
+{ "version": 1,
+  "nodes": [{ "id": "a", "type": "default", "position": { "x": 0, "y": 0 }, "data": { "label": "Start" } },
+            { "id": "b", "type": "default", "position": { "x": 240, "y": 0 }, "data": { "label": "End" } }],
+  "edges": [{ "id": "e1", "source": "a", "sourceHandle": "out", "target": "b", "targetHandle": "in" }],
+  "viewport": { "x": 0, "y": 0, "zoom": 1 } }
+```
+Nodes: `id` (unique), `type`, `position` (top-left), `data`; optional `width`, `height`, `draggable`, `deletable`,
+`connectable`, `zIndex`, `layout` (auto-layout hints). `selected` is not part of the document. `viewport` is optional.
+Unknown fields inside `data` are kept. `version` is always the number 1.
+
+JSON Schema (2020-12): https://raw.githubusercontent.com/mind-vm/flowit/main/schema/flowit.schema.json (file `schema/flowit.schema.json`).
+Use it as Structured Output schema or in the prompt when an LLM generates a document. It checks structure and types only.
+
+`validate(doc, opts?)` never throws and has no dependencies: `import { validate } from '@mind-vm/flowit'` or `Flowit.validate`.
+Returns `{ ok, errors: [{ path, code, message }] }`; `path` is a JSON pointer, `code` is stable. `opts.nodeTypes`
+(`{ name: { handles } }`, `default` and `comment` always known) checks handles and unknown types; `opts.pinTypes` (the
+`PinType[]` of a blueprint editor) enables pin type, compatibility and cycle checks. Codes: `not-object`, `bad-version`,
+`nodes-not-array`, `edges-not-array`, `bad-viewport`, `node-id`, `node-type`, `node-position`, `bad-field`, `layout-hint`,
+`layout-ref`, `duplicate-node-id`, `duplicate-edge-id`, `edge-id`, `edge-handle`, `edge-source-missing`, `edge-target-missing`,
+`unknown-node-type`, `unknown-handle`, `handle-kind`, `pin-invalid`, `pin-duplicate`, `pin-unknown-type`, `pin-incompatible`, `pin-cycle`.
+`fromJSON` silently drops invalid nodes/edges (console warning): validate first and show or feed back the errors.
+
+Builder `graph()` (alias `createGraph()`), no editor and no DOM needed; `Flowit.graph` in the IIFE:
+```js
+const doc = graph({ direction: 'LR' })
+  .node('a', { label: 'Start' })
+  .node('b', { label: 'End', layout: { rank: 'last' } })
+  .edge('a:out', 'b:in')            // 'a' and 'b' work too: handles default to out (source) and in (target)
+  .toJSON();                        // nodes without position are laid out here
+```
+- `node(id, { label, type, data, position, layout, ... })` or `node({ label })` (auto ID `n1`, `n2`; `.last` is the last ID).
+- `blueprint(id, { title, color, subtitle, icon, inputs, outputs, position })`: pin shorthand `'name:type'` (`'then:exec'`, `'text:string'`)
+  or `{ id, type, label, field, options, value }` (`field` adds an inline field, `value` its start value).
+- `edge('a:out', 'b:in', { type, label, animated, markerEnd, id })`; split at the last colon; edge IDs `e1`, `e2`, ...
+- `viewport({ x, y, zoom })`, `validate(opts)`. A duplicate node ID throws at once; everything else is reported by `validate`.
+- `toJSON({ layout: false })` or `graph({ layout: false })` keeps nodes without position at 0/0.
+
+Layout (module `layout`, `src/layout/layered.ts`; pure functions `Flowit.layoutLayered(nodes, edges, opts)`, `Flowit.layoutGraph(...)`):
+- Directions `LR` (default), `RL`, `TB`, `BT`; `spacing: { gapX, gapY, framePadding, frameHeader }` (defaults 80 between levels, 40 within a level).
+- Layered: cycles tolerated (back edges do not count), level = longest path, deterministic. No edge routing, no elkjs.
+- Node hints `node.layout`: `rank` (`'first'|'last'|n`), `place` (`'before'|'after'|'below'`), `sameRank` (id), `fixed` (true), `order` (n).
+  Conflicts resolve deterministically and come back as warnings.
+- Blueprint: exec edges take priority (straight exec path), pin order reduces crossings. Comment frames are re-fitted around their content.
+- In the editor use plugin `layout` (section 8): `await flow.layout({ direction, spacing, animate, selectionOnly, fitView })`, one undo step,
+  shortcut `Mod+Shift+L`. `readonly` editors are not arranged.
+
+## 7. Events
+
+Subscribe: `flow.on(name, cb)` (returns unsubscribe). Web component: every event arrives as `CustomEvent('flowit:<name>', { detail, bubbles: true })`
+(listen on the element or any ancestor, e.g. `document`). Events never change behavior, except `beforedelete` (veto).
+"Transient" = fires per frame during a gesture.
+
+Pointer and selection (positions are in flow coordinates):
+- `nodeclick` `{ node, event }`; `nodedblclick` `{ node, event }`
+- `edgeclick` `{ edge, event }`; `edgedblclick` `{ edge, position, event }`
+- `paneclick` `{ position, event }`; `panedblclick` `{ position, event }`
+- `contextmenu` `{ target: 'node'|'edge'|'pane', id?, position, event }`
+- `nodemouseenter`, `nodemouseleave`, `edgemouseenter`, `edgemouseleave`: `{ id, event }` (transient, not for touch)
+- `selectionchange` `{ nodes: string[], edges: string[] }`
+
+Document:
+- `changes` `ChangeSet` `{ changes, origin, transient }` (transient during drag/resize)
+- `nodeadd` `{ node, origin }`; `noderemove` `{ node (previous state), origin }`; `nodeupdate` `{ id, node?, patch, prev, fields, origin }`
+- `edgeadd` `{ edge, origin }`; `edgeremove` `{ edge, origin }`; `edgeupdate` `{ id, edge?, patch, prev, fields, origin }`
+  (derived from non-transient sets, after `changes`; the initial `options.nodes` load fires nothing, `fromJSON` does with origin `api`)
+
+Connecting:
+- `connectstart` `HandleRef` `{ nodeId, handleId, kind }`
+- `connect` `Connection` `{ source, sourceHandle, target, targetHandle }` (valid, before `edge.add`)
+- `connectend` `{ connection | null, from?, position?, event? }` (`connection: null` = nothing connected; released on empty pane is not a rejection)
+- `connectreject` `{ connection, reason, code }` (`reason` localized for display; `code` stable: `node-missing`, `direction`, `self`,
+  `not-connectable`, `exists`, `validator`, `validator-error`, `custom`, `max`)
+
+Drag and view:
+- `nodedragstart`, `nodedrag` (transient), `nodedragstop`: `{ nodes, event }`
+- `viewportchange` `Viewport` (transient), `viewportchangeend` `Viewport`
+
+Delete and drop:
+- `beforedelete` `{ nodes, edges, preventDefault(), waitUntil(promise) }` cancelable, sync or async. Reject with `preventDefault()`,
+  a handler returning `false` / a Promise resolving `false`, or `waitUntil(promise)` with `false`. Option `onBeforeDelete(event)` does the same.
+  `removeNodes`/`removeEdges`/`applyChanges` do not ask; `deleteSelection()` does. Web component: `flowit:beforedelete` is a cancelable DOM event.
+- `drop` `{ position, dataTransfer, event }` (HTML5 drop on the pane; `dragover` is only accepted if a `drop` listener exists or `acceptDrop: true`;
+  the web component always accepts)
+
+Lifecycle: `init` (Flow), `rendered` `{ mounted, total }` (mount queue empty), `ready` `{ mounted, total }` (once, after first `rendered`), `destroy` (Flow).
+
+Plugin status: `statuschange` `{ id, kind: 'node'|'edge', status, prev }`, `statusclick` `{ id, kind: 'node', status, message?, event }`.
+
+Web component extras: native `change` (CustomEvent, `detail` = ChangeSet, bubbles) after every non-transient change, hidden field already
+updated; `flowit:error` `{ message, error }` for invalid JSON, unknown/unloaded plugin, invalid `height`.
+Listen to `flowit:ready` / `flowit:init` on `document`; on the element itself the listener must exist before the element is inserted.
+htmx: `hx-trigger="change"` on the form, or `hx-trigger="flowit:connect from:closest flowit-editor"`. The event `detail` is not sent as request
+parameters; send the form field (`name="flow"`). Under a strict CSP (`htmx.config.allowEval = false`) do not use `hx-vals="js:..."` or
+trigger filters in brackets (they need eval); attach a plain `addEventListener` and write a hidden field instead.
+
+## 8. Plugins
+
+Install: `createFlow(el, { plugins: [p1, p2] })` or `flow.use(p)` (returns uninstall). IIFE: `Flowit.plugins.<camelName>.<factory>()`;
+ESM: named exports. Web component: tokens in `plugins="..."` (kebab-case, options in `<script type="application/json" data-plugin-options>{"minimap":{"position":"top-right"}}</script>`).
+Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout`, plus attribute `blueprint`.
+Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `context-menu`, `palette` of blueprint.
+
+- `controls({ position: 'bottom-left', showZoom, showFitView, showLock, orientation: 'vertical'|'horizontal', showLayout, fitViewOptions, labels })`:
+  zoom +/-, fit view, lock (toggles `readonly`); `showLayout: true` adds an "Arrange" button (needs `layout`).
+- `minimap({ position: 'bottom-right', width: 200, height: 140, nodeColor(node), fallbackSize, padding, pannable: true, label })`: overview; click/drag pans.
+- `box-select`: `boxSelect({ mode: 'partial' | 'full' })`: Shift+drag on the pane selects by rectangle.
+- `helper-lines`: `helperLines({ tolerance })`: alignment guides and snapping while dragging.
+- `node-toolbar`: `nodeToolbar({ render(el, node, ctx), position: 'top', align: 'center', offset: 8, visible: 'single'|'selected'|'always', filter, label })`
+  (helper `toolbarButton({ label, icon, onClick, danger })`): action bar at a node. `render` is required.
+- `node-resizer`: `nodeResizer({ minWidth: 60, minHeight: 30, maxWidth, maxHeight, visible: 'selected'|'always', resizable(node), limits(node) })`: resize handles.
+- `clipboard({ offset: 24, pasteAtPointer: true, generateId })`: Mod+C/X/V/D; API `copy()`, `cut()`, `paste(pos)`, `duplicate()`, `hasContent()`.
+  Pasted data is foreign input: new IDs, only edges between copied nodes.
+- `context-menu`: `contextMenu({ items(info), selectOnOpen: true })`: right-click menu for node, edge, pane. `items` returns
+  `{ label, onSelect, icon, shortcut, disabled, danger, separatorBefore }[]` (JS only). Default entries: delete, select all, fit view,
+  and with `clipboard` copy/cut/paste/duplicate; with `layout` "Arrange".
+- `history({ maxSize: 100, mergeMs: 500, onChange })`: undo/redo (Mod+Z, Mod+Shift+Z, Mod+Y); API `undo()`, `redo()`, `canUndo()`, `canRedo()`, `clear()`, `subscribe(cb)`.
+- `blueprint({ pinTypes, allowCycles: { data, exec }, palette, quickAddKey: ' ', reroute: true })`: blueprint mode (section 8.1).
+- `comment({ colors, defaultColor: 'yellow', key: 'c' })`, API `createAround(ids, { title, color })`: comment frames that group nodes visually and move them along.
+  A frame is a normal node of type `comment` (`zIndex` -1, `width`/`height`, `data: { title, color }`). JS only.
+- `lod({ simple: 0.6, far: 0.3, hysteresis: 0.1, color(node) })`: level of detail by zoom. `simple`: title only. `far`: pure overview (SVG, pan/zoom/select/box-select; no drag or connect).
+  Use with large flows and keep culling on.
+- `layout({ direction, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l' })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.
+- `status({ edgesFollowNodes: false, announce: true, announceMs: 600 })`: run state on nodes/edges (section 8.2).
+- `format`: no editor behavior; carries `validate`, `graph`, `layoutGraph` (also on `Flowit.*`).
+
+### 8.1 Blueprint
+
+```js
+const { blueprint, definePinType } = Flowit.plugins.blueprint;
+const pinTypes = [
+  definePinType({ id: 'exec', label: 'Execution' }),
+  definePinType({ id: 'boolean', label: 'Boolean', shape: 'diamond' }),
+  definePinType({ id: 'number', label: 'Number', accepts: ['boolean'] }),
+  definePinType({ id: 'string', label: 'Text', accepts: ['number', 'boolean'] }),
+];
+createFlow(el, { plugins: [blueprint({ pinTypes, palette })], replaceOnMax: true, nodes, edges });
+```
+- PinType `{ id, label?, color?, shape?: 'circle'|'square'|'diamond'|'exec', accepts?: string[] }`. `exec` is reserved and always present.
+  `accepts` lists source types this target type takes by conversion (drawn dashed). Color = `color` or token `--flowit-pin-<id>`
+  (predefined: exec, any, boolean, number, int, float, string, object, array, vector).
+- Rules: exec connects only to exec; `any` fits every data type; otherwise same type or listed in `accepts`. Data cycles forbidden, exec cycles
+  (loops) allowed (`allowCycles`). Cardinality: exec output 1, exec input many, data input 1, data output many (override per pin `maxConnections`).
+  `replaceOnMax: true` replaces the old edge when dropping on an occupied input.
+- Node: `{ id, type: 'blueprint', position, data: { title, subtitle?, color?, icon?, pins, fields?, values? } }`. Pin:
+  `{ id, kind: 'source'|'target', side: 'left'|'right', dataType, label }`; inputs on the left, outputs on the right. `color` is a Tabler color name.
+  `fields: [{ pin, kind: 'text'|'number'|'checkbox'|'select', options? }]` render an inline input while that input pin is unconnected;
+  `values: { <pinId>: value }` holds them. Edges use pin IDs as handle IDs.
+- Palette (search menu): `palette: [{ id, title, category?, keywords?, type?, data }]`. Dragging a pin into empty space or pressing Space opens it;
+  it lists only templates with a compatible pin. Enter creates the node and connects it (one undo step). Without `palette` there is no menu.
+  `openPalette(at, from?)` on the plugin object opens it from code. Titles come from the host (localize them).
+- Reroute: double-click an edge inserts a `bp-reroute` node (pins `in`/`out` of the source pin type); `insertReroute(flow, edgeId, at)`; `reroute: false` disables.
+- Pure helpers: `checkPins(registry, source, target)`, `needsConversion`, `wouldCycle`.
+- Web component: attribute `blueprint` and pin types as `<script type="application/json" data-pin-types>[{ "id": "exec" }, { "id": "string" }]</script>`;
+  no palette via attributes.
+
+### 8.2 Status
+
+```js
+const flow = createFlow(el, { plugins: [Flowit.plugins.status.status({ edgesFollowNodes: true })] });
+flow.setNodeStatus('fetch', 'running', { progress: 0.4 });
+flow.setNodeStatus('fetch', 'done', { badge: '1.2 s' });
+flow.setNodeStatus('parse', 'error', { message: 'Row 42: number expected' });
+flow.setEdgeStatus('fetch-parse', 'active');
+flow.showValidation(Flowit.validate(json), json);
+```
+- Node status: `idle` (removes), `queued`, `running`, `done`, `warning`, `error`, `skipped`; opts `message`, `progress` (0..1), `badge`.
+  Edge status: `active`, `done`, `error`, or `null`.
+- API: `setNodeStatus(id, status, opts?)`, `setStatuses(nodes, edges?)` (batch; `{ id: 'done' }` or `{ id: { status, message } }`, also Map),
+  `setEdgeStatus(id, status)`, `clearStatus(ids?)`, `getStatus(id)`, `showValidation(result, json?, opts?)`. Unknown IDs/statuses are ignored.
+- Status is runtime state: not in FlowJSON, no changes, no undo, survives culling and `fromJSON` with the same IDs.
+- `edgesFollowNodes: true`: edges become `active` while the target runs and the source runs or is done, `done` when both are done, `error`
+  when the target fails after a finished source. Manual edge status wins.
+- DOM: attribute `data-flowit-status` on the node; class `is-status-active|done|error` on edges; tokens `--flowit-status-queued|running|done|warning|error`.
+- Web component: `plugins="status"`, methods on the element (`el.setNodeStatus(...)`), events `flowit:statuschange`, `flowit:statusclick`;
+  `edgesFollowNodes` via data-plugin-options `{ "status": { "edgesFollowNodes": true } }`.
+- Known limit: `setStatuses` on 1,000 simultaneously visible nodes without culling costs a one-off 500-700 ms paint (script itself 10-30 ms).
+
+### 8.3 Writing a plugin
+
+```js
+function counter() {
+  return {
+    name: 'counter',
+    install(flow, ctx) {
+      const badge = Flowit.h('div', { class: 'my-counter badge bg-blue-lt nodrag nopan' });
+      ctx.layers.ui.append(badge);                       // not transformed by pan/zoom
+      const show = () => (badge.textContent = `${flow.getNodes().length} nodes`);
+      const offChanges = flow.on('changes', ({ transient }) => !transient && show());
+      const offReady = flow.on('ready', show);           // initial nodes are not a change
+      const offKey = ctx.keymap.register('Mod+Shift+k', () => { ctx.announce(badge.textContent); return true; });
+      show();
+      return () => { offChanges(); offReady(); offKey(); badge.remove(); };   // cleanup on destroy/uninstall
+    },
+  };
+}
+```
+A plugin is `{ name, install(flow, ctx) }`; `install` may return a cleanup function. Extension points on `ctx`:
+`pointer.register(gesture)` (gestures on `handle`, `node`, `edge`, `pane` with priority; pan has 0), `gestures.register(g)` (pane gestures),
+`dragModifiers` (alter the target position while dragging), `connectionValidators` (`boolean | { ok, reason, code }`),
+`edgeDecorators`, `handleDecorators`, `keymap.register(key, handler)` (`'Mod+c'`, `'Shift+ArrowLeft'`, `'Escape'`; return `true` = handled; only with
+focus in the editor and not in inputs), `viewportApi`, `layers` (`root`, `bg`, `viewport`, `edges`, `nodes`, `edgeLabels`, `overlay`, `ui`, `live`),
+`emit`, `announce(text)`, `measureNode(id)`, `locale`, `t(key)`, `dragExpanders`, `culling`.
+`ctx.culling`: `nodeRect(id)`, indexes `nodes`/`edges` with `query(rect)`, `mounted`, `active`, `pin(id)` (keep mounted), `onMount(cb)`/`onUnmount(cb)`
+(decorate elements that mount later), `suppress` (lod only).
+Rules: ask geometry from `ctx.culling`, never from the DOM (culled nodes have no element). Change the document only with changes
+(`flow.applyChanges`, `addNodes`, ...) so history and persistence see it. No `innerHTML`. Never change `class`/`style` on `.flowit` or
+`.flowit-viewport` during gestures (section 13). Styles in your own CSS file, never an injected `<style>`.
+
+## 9. Web component `<flowit-editor>`
+
+Light DOM (Tabler styles apply). Minimal:
+```html
+<form hx-post="/save" hx-trigger="change" hx-swap="none">
+  <flowit-editor name="flow" fit-view height="480px" aria-label="Workflow" plugins="controls minimap history clipboard context-menu">
+    <script type="application/json">{ "version": 1, "nodes": [], "edges": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } }</script>
+  </flowit-editor>
+</form>
+```
+Attributes:
+- `min-zoom`, `max-zoom`: numbers.
+- `snap-grid`: `"20"`, `"20 10"` or `"off"`.
+- `background`: `dots`, `lines`, `cross`.
+- `readonly`, `fit-view`: boolean flags (`="false"` turns off).
+- `blueprint`: blueprint mode; pin types in a child script with `data-pin-types`.
+- `replace-on-max`: replace the old edge on occupied inputs (implied by `blueprint`, `="false"` disables).
+- `plugins`: space/comma list of tokens (section 8). Unknown tokens and unloaded plugins fire `flowit:error`.
+- `height`: CSS length (`480px`, `60vh`, `calc(100vh - 8rem)`); set via CSSOM as `--flowit-wc-height`, so it works under a strict CSP. Default 400px.
+- `name`: form field name of the hidden input holding the current FlowJSON.
+- `aria-label`: label of the editor.
+- `culling`: `auto` (default), `on`, `off`.
+- `layout-direction`: `LR`, `RL`, `TB`, `BT` for plugin `layout`.
+Language follows `lang` of the element or an ancestor.
+
+Children: start document as `<script type="application/json">` (no nonce needed, never executed), pin types `data-pin-types`, plugin options
+`data-plugin-options` (keyed by token). Properties: `value` (FlowJSON object or string; get/set), `flow` (Flow instance, `null` until attached), `nodeTypes`,
+`messages` (rebuilds), `readonly`. Status methods when `status` is on. The element builds after parsing; setting an observed attribute rebuilds it from the current document.
+Form use: the hidden input `name` always has the current JSON (it is submitted with the form); read it with `new FormData(form).get('flow')`.
+
+## 10. Theming
+
+Styling goes only through CSS variables `--flowit-*` whose defaults point to Tabler `--tblr-*` with fallbacks; one file `flowit.css`, no injected styles.
+Dark mode follows `[data-bs-theme="dark"]` on `<html>` or an ancestor (like Tabler); set it before first paint to avoid flashes.
+Tokens: `--flowit-bg`, `--flowit-grid-color`, `--flowit-grid-gap`, `--flowit-node-bg`, `--flowit-node-color`, `--flowit-node-border`,
+`--flowit-node-radius`, `--flowit-node-shadow`, `--flowit-accent`, `--flowit-danger`, `--flowit-edge-color`, `--flowit-edge-width`,
+`--flowit-handle-size`, `--flowit-handle-bg`, `--flowit-font`, `--flowit-font-size`, `--flowit-focus-ring`, `--flowit-pin-<type>`,
+`--flowit-wc-height`, `--flowit-status-queued|running|done|warning|error`. Override on the container or an ancestor:
+`#canvas { --flowit-accent: #ae3ec9; }`. Classes: `flowit-node`, `flowit-edge`, `flowit-handle`; states `is-selected`, `is-dragging`, `is-readonly`.
+
+## 11. Security
+
+Flowit never renders document data with `innerHTML`; your render code must not either (section 5). `fromJSON`/`value` check version and references,
+not the contents of `data`: validate foreign JSON in your app. CSP-safe: no eval, no `new Function`, no injected `<style>`, no inline handlers.
+Under `style-src` without `'unsafe-inline'` use the `height` attribute instead of `style=`. Clipboard fragments are foreign input.
+
+## 12. Go / templ (tabler-templ)
+
+Package `github.com/mind-vm/tabler-templ/flowit` embeds `flowit.iife.js` and `flowit.css` (check `flowit.Version`; use a version with Flowit 0.2.0
+for status, layout, lod, culling) and serves them from your own origin with SRI and the page nonce:
+```go
+mux.Handle("GET "+flowit.Prefix, flowit.Handler())         // default prefix /static/flowit/
+```
+```templ
+<head> @assets.Head() @flowit.Library() </head>              // stylesheet + deferred script, once per page, after Tabler CSS
+<form method="post" action="/save">
+  @flowit.Editor(flowit.Props{ Name: "flow", Doc: doc, Plugins: flowit.Standard, Height: "480px", FitView: true })
+  <button class="btn btn-primary">Save</button>
+</form>
+```
+```go
+doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; errors wrap ErrEmpty, ErrVersion, ErrInvalid
+```
+- `Props`: `ID`, `Name`, `Doc` (flowit.Doc), `Raw` (json.RawMessage, wins over Doc, keeps unknown fields), `Height`, `Readonly`, `FitView`, `Background`
+  (`Dots`, `Lines`, `Cross`, `NoBackground`), `SnapGrid`, `MinZoom`, `MaxZoom`, `Label`, `Blueprint`, `PinTypes []PinType`, `ReplaceOnMax`,
+  `Plugins []Plugin`, `Class`, `Attributes templ.Attributes` (any extra attribute, e.g. `"culling": "off"`, `"layout-direction": "TB"`).
+- Plugins: `Controls`, `MiniMap`, `BoxSelect`, `HelperLines`, `History`, `Clipboard`, `ContextMenu`, `NodeResizer`; `Standard` is the usual set.
+  `Plugin` is a string type: other tokens work as `flowit.Plugin("lod")`, `flowit.Plugin("status")`, `flowit.Plugin("layout")`.
+- Parse/validate: `flowit.Parse(string)` (ErrEmpty for blank, ErrVersion for version != 1), `doc.Validate()` (IDs non-empty and unique, edges join existing nodes;
+  it does not know handles of custom node types or the contents of `Data`), `Doc.Normalize()`.
+  Limit the request body with `http.MaxBytesReader`; treat `Node.Data` as user input.
+- Helpers: `flowit.DefaultNode(id, x, y, label)`, `flowit.BlueprintNode(id, x, y, BlueprintData{...})`, `ParseBlueprintData(node)`.
+- Custom node types need JS on the page (`el.nodeTypes = {...}`); the JSON only holds `type` names and `data`.
+- `FitView` does not fit an editor built while hidden (tab, offcanvas, modal): call `el.flow.fitView()` after it opens.
+- Without the package (other Go frameworks, plain files): serve the two files yourself, `<script defer src=...>`, `<flowit-editor>` with a JSON child, and
+  decode the form field into your own struct (`json.Unmarshal`, check `version == 1`).
+
+## 13. Performance rules
+
+- Culling (default `'auto'` since 0.2.0): active from 1,000 nodes. Nodes outside the viewport are not in the DOM (`document.querySelector` finds only
+  mounted ones; selected, focused, dragged and pinned nodes stay mounted). Option `culling: 'auto' | true | false | { threshold: 1000, overscan: 0.1, maxHidden: 3000, mountsPerFrame: 150 }`;
+  attribute `culling="auto|on|off"`; `false` / `off` restores the pre-0.2.0 behavior. `flow.ensureVisible(id)` mounts a node. Under 1,000 nodes nothing changes.
+- Big flows (1,000 to 10,000 nodes): keep culling on, add `lod()` and `minimap()`, set `estimatedNodeSize` when nodes differ from 150x40.
+  Implement `NodeType.destroy`; keep state in `data`, not in the DOM.
+- Do not query node geometry from the DOM; use `ctx.culling` in plugins and `flow.getNode` / `flow.getNodes` (always all nodes) elsewhere.
+- Rule of thumb: during gestures NEVER change `class` or `style` on `.flowit` or `.flowit-viewport` (Tabler selectors invalidate the whole subtree; 100+ ms at
+  2,000 nodes). Put state on the overlay, a node or an edge. Read the transform with `flow.getViewport()`, not `viewport.style.transform`.
+- Everything that touches all mounted nodes at once costs time: `lod` level switch without culling (2,000 nodes: 226-647 ms once), box-select of more than 1,000 nodes
+  (about 80 ms once), `setStatuses` on 1,000 visible nodes without culling (500-700 ms paint once).
+- Targets (10,000 nodes / 10,000 edges): first render < 2 s, no long task > 50 ms in pan/zoom/drag, hover <= 5 ms.
+
+## 14. Common mistakes
+
+1. Edge without handles: `{ source, target }` only. Edges need `sourceHandle` and `targetHandle` (default nodes: `out` -> `in`; builder `edge('a', 'b')` fills them).
+2. Container without height: the editor is invisible. Give the container a height (or `height` on the web component).
+3. `fitView: true` in a hidden or not yet sized container does nothing: call `flow.fitView()` after layout/opening.
+4. `innerHTML` with node data in `render`/`update`: XSS. Use `h()`/`textContent`.
+5. Resetting an input in `update` on every call: the cursor jumps while typing. Only write when the value differs.
+6. State kept in the DOM of a node: lost when culling unmounts it. Keep it in `node.data` (`ctx.setData`).
+7. `updateNode(id, { data })` replaces the whole `data`; use `updateNodeData(id, patch)` for a merge.
+8. Saving on every `changes` event: drags fire transient sets per frame. Check `!transient` (and `origin === 'user'` if wanted), or use the web component `change` event.
+9. Calling `flow.layout`/`flow.setNodeStatus` without the plugin: they do not exist. Install `layout()` / `status()` first (or tokens `layout` / `status`).
+10. Plugin script before the core, or core and plugin files from different builds: install fails. Core first, same build.
+11. Plugin/web component loaded after the page needs it, without `defer` ordering: use `defer` for all Flowit scripts, in order.
+12. Querying node elements with `querySelector` in big flows: culled nodes are not in the DOM. Use `flow.getNodes()` or `flow.ensureVisible(id)`.
+13. Blueprint pin IDs not matching edge handle IDs, a `dataType` missing from `pinTypes`, or an input connected twice: validate with `validate(doc, { pinTypes })`.
+14. Expecting the `comment` plugin, `node-toolbar`, palette or custom context menu items as web component attributes: they are JS only.
+15. htmx `hx-vals="js:..."` or bracket filters under a strict CSP (need eval). Use `hx-trigger="change"` on the form and the hidden field.
+16. Injecting a `<style>` or setting `style="..."` strings from data (CSP, injection). Use classes, `--flowit-*` tokens, `el.style.setProperty`.
+17. Treating `fromJSON` errors as exceptions: invalid nodes/edges are dropped with a console warning. Call `validate` first.
+18. Forgetting the `version: 1` field in a hand-written document.
+19. Using `status` as persistent data: it is runtime state, not in `toJSON()`, and not undoable.
+20. Expecting drag or connect in `lod` level `far` (zoom < 0.3): it is an overview only; zoom in.
+21. Missing a11y label: set `aria-label` on `<flowit-editor>` or `ariaLabel` in `createFlow`.
+22. Forgetting dark mode: do not hard-code colors; use Tabler classes and `--flowit-*` tokens.

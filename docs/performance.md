@@ -95,8 +95,7 @@ P18 den Transform per Web Animations API setzt; teuer blieb alles, was alle Node
 | Box-Select über 1.120 Nodes, Plugin-Skript je Bewegung | ≤ 15 ms | 9,6 ms | P25 |
 | Drag mit Helper Lines | kein Long Task > 50 ms | 0 | P25 |
 
-Die Perf-Specs sind unter Parallellast flaky; zur Abnahme laufen sie einzeln mit `--workers=1` (Wheel-Zoom: bester
-von zwei Läufen). Die 2.000er-Specs aus P9/P18 bleiben unverändert grün.
+Die Perf-Specs sind unter Parallellast flaky; sie laufen deshalb im eigenen Playwright-Projekt `perf` seriell (`npm run e2e`, siehe CLAUDE.md; Wheel-Zoom: bester von zwei Läufen). Die 2.000er-Specs aus P9/P18 bleiben unverändert grün.
 
 ### Bekannte Grenzen
 
@@ -106,6 +105,7 @@ von zwei Läufen). Die 2.000er-Specs aus P9/P18 bleiben unverändert grün.
 - **`lod`-Stufenwechsel ohne Culling:** Mit `culling: false` und 2.000 gemounteten Nodes (Tabler) kostet ein Wechsel
   einmalig am Gestenende 226 ms (full → simple) bis 647 ms (far → full); simple → full 434 ms, full → far 395 ms.
   Mit Culling (ca. 100 gemountete Nodes) sind es 23–41 ms. Wer `lod` bei großen Flows nutzt, lässt Culling an.
+- **`setStatuses` ohne Culling:** Das Plugin `status` auf 1.000 gleichzeitig sichtbaren Nodes ohne Culling (`culling: false`): einmalig 500 bis 700 ms Paint beim ersten Setzen (das Skript kostet 10 bis 30 ms). Mit Culling (Default ab 1.000 Nodes) sind nur die sichtbaren Nodes gemountet.
 - **Gepinnte Nodes in `far`:** Die Auswahl bleibt gemountet (unsichtbar); eine Box-Auswahl von 1.000+ Nodes in `far`
   hält so viele DOM-Nodes.
 - **Culling und DOM-Zugriff:** Hosts, die Node-Elemente per `querySelector` abfragen, finden nur gemountete Nodes

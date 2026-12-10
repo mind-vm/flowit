@@ -1,0 +1,34 @@
+# Flowit
+
+> Framework-free node/graph editor for the web (React-Flow-like, with a Blueprint mode: exec and typed data pins). Matches Tabler UI, runs without it. Ships as ESM, IIFE (`window.Flowit`), a `<flowit-editor>` web component and a Go/templ package. Use it for workflow editors, graph editors, node editors and visual scripting. Start with llms-full.txt, it covers the whole API in one file.
+
+## Start here
+
+- [Full reference for agents](https://raw.githubusercontent.com/mind-vm/flowit/main/llms-full.txt): loading, createFlow, node types, FlowJSON, events, plugins, web component, theming, performance, common mistakes
+- [Skill: flowit](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/SKILL.md): when to use Flowit, which integration to pick, checklist before handing in
+- [Recipes](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/reference/recipes.md): runnable examples (form + htmx, blueprint, builder + layout, run status, custom node, custom plugin)
+- [README](https://raw.githubusercontent.com/mind-vm/flowit/main/README.md): overview, quick start, demos
+
+## Docs
+
+- [API](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/api.md): createFlow options, flow methods, changes, events, web component attributes
+- [Events](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/events.md): every event with payload, transient and cancelable, for JS, web component and htmx
+- [Format](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/format.md): FlowJSON, JSON Schema, validate, graph builder
+- [Layout](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/layout.md): auto-layout, directions, node hints
+- [Status](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/status.md): show run state on nodes and edges
+- [Loading](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/loading.md): one file, core + plugins, dynamic loading, CSP, nonce, SRI
+- [Blueprint](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/blueprint.md): pin types, rules, palette, reroute
+- [Plugins](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/plugins.md): all plugins and how to write one
+- [Theming](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/theming.md): CSS tokens, Tabler, dark mode
+- [Go / templ](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/templ.md): integration in Go apps with tabler-templ
+- [Security](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/security.md): XSS in render functions, CSP
+- [Performance](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/performance.md): culling, lod, measurements, known limits
+
+## Schema
+
+- [FlowJSON Schema](https://raw.githubusercontent.com/mind-vm/flowit/main/schema/flowit.schema.json): JSON Schema 2020-12 of the document format, usable as structured-output schema
+
+## Optional
+
+- [Changelog](https://raw.githubusercontent.com/mind-vm/flowit/main/CHANGELOG.md): changes per release
+- [Plan and decisions](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/plan.md): architecture and decisions (German)

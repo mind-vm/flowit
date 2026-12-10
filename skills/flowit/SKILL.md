@@ -1,0 +1,61 @@
+---
+name: flowit
+description: Build node editors, graph editors, workflow editors and Blueprint-style visual scripting UIs with Flowit (mind-vm/flowit), a framework-free JS library that matches Tabler UI. Use when the task mentions node editor, graph editor, workflow editor, flow editor, blueprint, visual programming, drag nodes and connect edges, React Flow alternative, flowit, or the web component flowit-editor. Covers choosing the integration (Go/templ package, web component, ESM), FlowJSON, plugins, run status, custom nodes and the pre-handoff checklist.
+---
+
+# Flowit
+
+Flowit draws nodes (HTML) and edges (SVG) with pan, zoom, drag, connect, selection, undo and JSON in/out.
+Full API in one file: `llms-full.txt` in the repo root (https://raw.githubusercontent.com/mind-vm/flowit/main/llms-full.txt). Read it before writing code; this skill only decides and checks.
+Copy-paste recipes: [reference/recipes.md](reference/recipes.md) (runnable page: `examples/agent-recipes/`).
+
+## When to use it
+
+- Use Flowit: users arrange boxes and connect them (workflows, pipelines, automations, dataflow, visual scripts, state machines), and the result is a JSON document.
+- Do not use it: a static diagram (use Mermaid or SVG), a tree or org chart without editing, a chart or dashboard.
+
+## Choose the integration (first match wins)
+
+1. Go + templ + tabler-templ app: package `github.com/mind-vm/tabler-templ/flowit` (`flowit.Library()` in the head, `flowit.Editor(flowit.Props{...})`, `flowit.ParseForm(r, "flow")`). Needs JS only for custom node types.
+2. Server-rendered page (any backend), form field or htmx, no custom nodes: web component `<flowit-editor name="flow" plugins="..."> <script type="application/json">…</script> </flowit-editor>`. Recipe (a).
+3. Custom node types, custom plugins, palette, run status from a stream, programmatic graph: `createFlow(el, options)` from the IIFE (`window.Flowit`) or ESM. Recipes (b) to (f).
+4. Only generate or check a document (no UI): `graph()` builder, `validate()`, schema. Recipe (c).
+
+## Load it (pick one)
+
+- Default: `<link rel="stylesheet" href="flowit.css">` + `<script defer src="flowit.iife.js">` (everything, ~58 kB gzip).
+- Lean: `<script defer src="flowit.core.iife.js">`; the web component loads the plugins named in `plugins="..."` itself; in code `await Flowit.loadPlugins(['history'])`.
+- ESM: `import '@mind-vm/flowit/css'; import { createFlow, controls } from '@mind-vm/flowit'` (private package: files come from a GitHub release or `npm run build`).
+- Always from your own origin. Strict CSP: put the nonce on the core script tag (it is reused for plugin files); no `style=` strings, use the `height` attribute.
+
+## Rules (decide, do not improvise)
+
+- Document = FlowJSON `{ version: 1, nodes, edges, viewport? }`. Every edge names `sourceHandle` and `targetHandle` (default nodes: `out` -> `in`). Validate generated or foreign JSON with `validate(doc)` before `fromJSON`; schema: `schema/flowit.schema.json`.
+- Generating a graph from data: use `graph()` (nodes without `position` are laid out). Do not hand-compute coordinates.
+- Persisting: web component -> read the form field / listen to `change`. `createFlow` -> `flow.on('changes', ...)` and skip `transient` sets.
+- Run state (queued/running/done/error) -> plugin `status`, never `node.data`. It is runtime state, not saved.
+- Blueprint (exec + typed data pins) -> plugin `blueprint({ pinTypes, palette })`; node type `blueprint`; edge handle IDs are pin IDs.
+- Custom node: `nodeTypes` with `render`/`update`/`destroy`, DOM via `h()`; keep state in `node.data` through `ctx.setData`. Never `innerHTML` with data.
+- Custom behavior: a plugin `{ name, install(flow, ctx) }` that returns a cleanup function; geometry via `ctx.culling`, not the DOM.
+- Styling: Tabler classes and `--flowit-*` tokens in your own CSS. No injected `<style>`, no hard-coded colors.
+- More than ~1,000 nodes: keep culling (`'auto'`), add `lod()` and `minimap()`, set `estimatedNodeSize`.
+
+## Checklist before handing in
+
+- [ ] Container has a height (CSS or `height` attribute); the editor is visible.
+- [ ] Scripts use `defer`, core before plugins, all from one build; `flowit.css` loaded after Tabler.
+- [ ] CSP: no inline script, no `eval`, nonce on the core script; htmx without `hx-vals="js:..."`.
+- [ ] `fitView` set; if the container is hidden or sized late (tab, offcanvas, modal, late CSS) call `flow.fitView()` after it is visible.
+- [ ] Dark mode checked (`data-bs-theme="dark"` on `<html>`); no hard-coded colors.
+- [ ] a11y: `aria-label` on `<flowit-editor>` or `ariaLabel` in `createFlow`; custom inputs inside nodes have labels; keyboard still works (Tab, arrows, Delete).
+- [ ] Large graphs: culling not disabled, `lod()` + `minimap()`, `estimatedNodeSize` set; `NodeType.destroy` implemented.
+- [ ] Saving ignores `transient` changes; generated JSON passes `validate`.
+- [ ] Opened the page in a browser (or Playwright) with no console errors and the graph visible. Checking only that the build passes is not enough.
+- [ ] Walked through the "Common mistakes" list in `llms-full.txt` (section 14).
+
+## If something fails
+
+- Nothing visible: container height, `fitView` on a hidden container, wrong script order, console error `flowit:error` (web component).
+- Edge missing after `fromJSON`: bad handle ID or missing node; run `validate`, the console warns.
+- `flow.layout` / `flow.setNodeStatus` undefined: plugin `layout` / `status` not installed.
+- Node missing in `querySelector`: culled; use `flow.getNodes()` / `flow.ensureVisible(id)`.

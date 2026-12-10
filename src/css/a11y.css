@@ -1,4 +1,4 @@
-/* flowit: a11y (plan 1.7), wird im jeweiligen PR gefuellt */
+/* flowit: a11y (plan 1.7) */
 /* ARIA-Live-Region: nur fuer Screenreader (auch ohne Tabler) */
 .flowit-live {
   position: absolute;
@@ -10,4 +10,17 @@
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+/* Fokus nur bei Tastaturbedienung sichtbar; Maus-Fokus bleibt ruhig */
+.flowit-node:focus:not(:focus-visible) {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flowit *,
+  .flowit *::before,
+  .flowit *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

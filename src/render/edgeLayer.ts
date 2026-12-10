@@ -1,27 +1,35 @@
 /**
  * Edge-Layer: je Edge eine SVG-Gruppe (Hit-Pfad + sichtbarer Pfad); `d` kommt aus `EdgeState.path` (computed).
  * Edge-Types (bezier/straight/step/smoothstep und eigene) loest der Store ueber die Registry auf.
- * P10 ergaenzt Marker und Labels in dieser Datei.
+ * Marker (`markerEnd`) liegen je Edge als `<marker>` in der Edge-Gruppe, damit Farbe und Zustand (Hover, Selektion,
+ * Decorator-Variablen) per CSS-Vererbung folgen. Labels sind HTML-Elemente in `layers.edgeLabels` (per `textContent`).
  */
 
 import { effect, untracked } from '@preact/signals-core';
 import { readEdge } from '../store/store.ts';
 import type { EdgeState, FlowContext } from '../types.ts';
-import { setClass, svg } from './dom.ts';
+import { h, setClass, svg } from './dom.ts';
 
 interface Entry {
   g: SVGGElement;
+  label: HTMLElement;
   stops: (() => void)[];
 }
 
 export function mountEdgeLayer(ctx: FlowContext): () => void {
   const { store, layers } = ctx;
   const entries = new Map<string, Entry>();
+  let markerSeq = 0;
+  const uid = `flowit-m${Math.random().toString(36).slice(2, 7)}`;
 
   const create = (state: EdgeState): Entry => {
     const hit = svg('path', { class: 'flowit-edge-hit' });
     const path = svg('path', { class: 'flowit-edge-path' });
     const g = svg('g', { class: 'flowit-edge', 'data-id': state.id }, hit, path);
+    const label = h('div', { class: 'flowit-edge-label', 'data-id': state.id });
+    label.hidden = true;
+    const markerId = `${uid}-${++markerSeq}`;
+    let marker: SVGMarkerElement | null = null;
     const stops: (() => void)[] = [];
 
     stops.push(
@@ -37,18 +45,73 @@ export function mountEdgeLayer(ctx: FlowContext): () => void {
       }),
     );
 
+    stops.push(
+      effect(() => {
+        const p = state.path.value;
+        const text = state.props.value.label;
+        if (p && text !== undefined && text !== '') {
+          label.textContent = text;
+          label.style.transform = `translate(-50%, -50%) translate(${p.labelX}px, ${p.labelY}px)`;
+          label.hidden = false;
+        } else {
+          label.hidden = true;
+        }
+      }),
+    );
+
+    stops.push(
+      effect(() => {
+        const kind = state.props.value.markerEnd;
+        if (kind !== 'arrow' && kind !== 'arrow-closed') {
+          if (marker) {
+            marker.remove();
+            marker = null;
+            path.removeAttribute('marker-end');
+          }
+          return;
+        }
+        if (!marker) {
+          marker = svg('marker', {
+            id: markerId,
+            class: 'flowit-edge-marker',
+            viewBox: '0 0 10 10',
+            refX: 9,
+            refY: 5,
+            markerWidth: 10,
+            markerHeight: 10,
+            markerUnits: 'userSpaceOnUse',
+            orient: 'auto-start-reverse',
+          });
+          g.prepend(svg('defs', undefined, marker));
+          path.setAttribute('marker-end', `url(#${markerId})`);
+        }
+        marker.replaceChildren(
+          kind === 'arrow-closed'
+            ? svg('path', { class: 'flowit-edge-arrow is-closed', d: 'M 1 1 L 9 5 L 1 9 Z' })
+            : svg('path', { class: 'flowit-edge-arrow', d: 'M 1.5 1.5 L 8.5 5 L 1.5 8.5' }),
+        );
+      }),
+    );
+
     let applied: { classes: string[]; styles: string[] } = { classes: [], styles: [] };
     stops.push(
       effect(() => {
         const props = state.props.value;
         setClass(g, 'is-animated', props.animated === true);
         setClass(g, 'is-selected', state.selected.value);
+        setClass(label, 'is-selected', state.selected.value);
         if (props.type) g.dataset.type = props.type;
         else delete g.dataset.type;
 
         // Decorators duerfen Signale lesen; der Effect folgt ihnen.
-        for (const c of applied.classes) g.classList.remove(c);
-        for (const s of applied.styles) g.style.removeProperty(s);
+        for (const c of applied.classes) {
+          g.classList.remove(c);
+          label.classList.remove(c);
+        }
+        for (const s of applied.styles) {
+          g.style.removeProperty(s);
+          label.style.removeProperty(s);
+        }
         const next = { classes: [] as string[], styles: [] as string[] };
         if (ctx.edgeDecorators.length > 0) {
           const edge = untracked(() => readEdge(state));
@@ -58,12 +121,14 @@ export function mountEdgeLayer(ctx: FlowContext): () => void {
             if (d.className) {
               for (const c of d.className.split(/\s+/).filter(Boolean)) {
                 g.classList.add(c);
+                label.classList.add(c);
                 next.classes.push(c);
               }
             }
             if (d.style) {
               for (const [k, v] of Object.entries(d.style)) {
                 g.style.setProperty(k, v);
+                label.style.setProperty(k, v);
                 next.styles.push(k);
               }
             }
@@ -73,7 +138,8 @@ export function mountEdgeLayer(ctx: FlowContext): () => void {
       }),
     );
     layers.edges.append(g);
-    return { g, stops };
+    layers.edgeLabels.append(label);
+    return { g, label, stops };
   };
 
   const stop = effect(() => {
@@ -84,6 +150,7 @@ export function mountEdgeLayer(ctx: FlowContext): () => void {
         if (keep.has(id)) continue;
         for (const s of en.stops) s();
         en.g.remove();
+        en.label.remove();
         entries.delete(id);
       }
       for (const id of ids) {
@@ -98,6 +165,7 @@ export function mountEdgeLayer(ctx: FlowContext): () => void {
     for (const en of entries.values()) {
       for (const s of en.stops) s();
       en.g.remove();
+      en.label.remove();
     }
     entries.clear();
   };

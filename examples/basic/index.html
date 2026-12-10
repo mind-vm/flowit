@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Basic</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.2/dist/css/tabler.min.css" />
+    <link rel="stylesheet" href="/dist/flowit.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <h1>Flowit</h1>
+        <p>Version: <code id="version"></code></p>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      document.getElementById('version').textContent = window.Flowit.version;
+    </script>
+  </body>
+</html>

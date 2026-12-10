@@ -1,0 +1,11 @@
+/**
+ * Oeffentliche ESM-Exporte des Cores. Plugins unter `src/plugins/<name>/` werden vom Build
+ * automatisch an `dist/flowit.js` angehaengt und stehen hier nicht.
+ */
+
+export * from './geometry/bounds.ts';
+export * from './geometry/coords.ts';
+export * from './geometry/paths.ts';
+export * from './geometry/snap.ts';
+export type * from './types.ts';
+export { version } from './version.ts';

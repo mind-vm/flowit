@@ -1,0 +1,54 @@
+{
+  "name": "@mind-vm/flowit",
+  "version": "0.0.0",
+  "description": "Framework-freier Node-Editor mit Blueprint-Modus, passend zu Tabler UI.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "main": "./dist/flowit.js",
+  "module": "./dist/flowit.js",
+  "types": "./dist/types/flowit.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/types/flowit.d.ts",
+      "default": "./dist/flowit.js"
+    },
+    "./iife": "./dist/flowit.iife.js",
+    "./css": "./dist/flowit.css",
+    "./flowit.css": "./dist/flowit.css"
+  },
+  "files": [
+    "dist/flowit.js",
+    "dist/flowit.js.map",
+    "dist/flowit.iife.js",
+    "dist/flowit.css",
+    "dist/types"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/dev.mjs",
+    "lint": "biome check .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "size": "node scripts/size.mjs",
+    "check": "npm run build && npm run lint && npm run typecheck && npm test && npm run size",
+    "e2e": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "@preact/signals-core": "^1.15.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@playwright/test": "~1.64.0",
+    "@tabler/core": "^1.8.2",
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

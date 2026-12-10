@@ -1,0 +1,698 @@
+/**
+ * Flowit – Typvertrag.
+ *
+ * Diese Datei ist der gemeinsame Vertrag aller Module, Plugins und Folge-PRs (plan.md 1.3 bis 1.9).
+ * Sie enthaelt ausschliesslich Typen (kein Laufzeitcode) und darf nur additiv geaendert werden.
+ *
+ * Gliederung:
+ *   1. Grundtypen und Datenmodell (FlowNode, FlowEdge, FlowJSON)
+ *   2. Changes (Dokumentaenderungen, 1.5)
+ *   3. Events (1.6)
+ *   4. Node-/Edge-Typen und Render-Kontext (1.3, FL-18)
+ *   5. Optionen und Flow-Instanz (1.3)
+ *   6. Store-Zustand (1.4)
+ *   7. Plugin-API und FlowContext mit Erweiterungspunkten (1.8, FL-16)
+ *   8. Blueprint (1.9, FL-21)
+ */
+
+import type { ReadonlySignal, Signal } from '@preact/signals-core';
+
+// ---------------------------------------------------------------------------
+// 1. Grundtypen und Datenmodell
+// ---------------------------------------------------------------------------
+
+/** Punkt oder Vektor. Je nach Kontext in Flow- oder Screen-Koordinaten. */
+export type XY = { x: number; y: number };
+
+/** Groesse in Flow-Koordinaten (Pixel bei Zoom 1). */
+export type Size = { width: number; height: number };
+
+/** Sichtbarer Ausschnitt: Verschiebung `x`/`y` in Screen-Pixeln, `zoom` als Faktor. */
+export type Viewport = { x: number; y: number; zoom: number };
+
+/** Seite eines Nodes, an der ein Handle sitzt. */
+export type Side = 'top' | 'right' | 'bottom' | 'left';
+
+/** Rechteck in Flow-Koordinaten (Ursprung links oben). */
+export type Rect = { x: number; y: number; width: number; height: number };
+
+/**
+ * Ein Node im Dokument. Serialisierbar (JSON); `width`/`height` sind gemessene Werte,
+ * `selected` ist lokaler Editor-State (FL-15) und wird beim Serialisieren nicht benoetigt.
+ */
+export interface FlowNode<T = unknown> {
+  /** Eindeutige ID innerhalb des Flows. */
+  id: string;
+  /** Schluessel in der Node-Type-Registry (`nodeTypes`), z. B. `'default'` oder `'blueprint'`. */
+  type: string;
+  /** Position der linken oberen Ecke in Flow-Koordinaten. */
+  position: XY;
+  /** Beliebige, JSON-serialisierbare Nutzdaten. Wird von `node.update` vollstaendig ersetzt. */
+  data: T;
+  /** Gemessene Breite (nicht pflichtig). Plugins wie der Resizer duerfen sie setzen. */
+  width?: number;
+  /** Gemessene Hoehe (nicht pflichtig). */
+  height?: number;
+  /** Selektionszustand (lokaler State, siehe `Flow.getSelection`). */
+  selected?: boolean;
+  /** `false` verbietet das Verschieben. Default: `true`. */
+  draggable?: boolean;
+  /** `false` verbietet das Loeschen. Default: `true`. */
+  deletable?: boolean;
+  /** `false` verbietet das Verbinden ueber Handles dieses Nodes. Default: `true`. */
+  connectable?: boolean;
+  /** Reserviert fuer Stufe 3 (Gruppen/Subflows). Wird im MVP ignoriert. */
+  parentId?: string;
+  /** Stapelreihenfolge; hoeher liegt oben. */
+  zIndex?: number;
+}
+
+/** Beschreibung eines Handles (Anschlusspunkt) eines Node-Typs. */
+export interface HandleDef {
+  /** ID, eindeutig innerhalb des Nodes. Edges referenzieren sie als `sourceHandle`/`targetHandle`. */
+  id: string;
+  /** `source` = Ausgang, `target` = Eingang. Verbunden wird immer source nach target. */
+  kind: 'source' | 'target';
+  /** Seite, an der das Handle automatisch platziert wird. */
+  side: Side;
+  /** Blueprint: Pin-Typ-ID. `'exec'` ist reserviert fuer Ausfuehrungs-Pins. */
+  dataType?: string;
+  /** Beschriftung (Blueprint-Pins, Tooltips). */
+  label?: string;
+  /** Maximale Anzahl Verbindungen. Blueprint hat Defaults je Pin-Art (siehe `BlueprintOptions`). */
+  maxConnections?: number;
+}
+
+/** Verbindung zwischen zwei Handles im Dokument. */
+export interface FlowEdge<T = unknown> {
+  /** Eindeutige ID innerhalb des Flows. */
+  id: string;
+  /** ID des Quell-Nodes. */
+  source: string;
+  /** ID des Quell-Handles (kind `source`). */
+  sourceHandle: string;
+  /** ID des Ziel-Nodes. */
+  target: string;
+  /** ID des Ziel-Handles (kind `target`). */
+  targetHandle: string;
+  /** Pfadart oder Name eines eigenen Edge-Types (`edgeTypes`). Default: `FlowOptions.defaultEdgeType`. */
+  type?: 'bezier' | 'straight' | 'step' | 'smoothstep' | (string & {});
+  /** Text am Labelpunkt der Kante (P10). */
+  label?: string;
+  /** Animierte Strichlinie (P10). */
+  animated?: boolean;
+  /** Selektionszustand (lokaler State). */
+  selected?: boolean;
+  /** Pfeilspitze am Ende (P10). Default: `'none'`. */
+  markerEnd?: 'arrow' | 'arrow-closed' | 'none';
+  /** Beliebige Nutzdaten, JSON-serialisierbar. */
+  data?: T;
+}
+
+/** Serialisiertes Dokument inklusive Viewport (`toJSON`/`fromJSON`). */
+export interface FlowJSON {
+  /** Schema-Version. Aktuell immer `1`; `fromJSON` lehnt andere Werte ab. */
+  version: 1;
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+  viewport: Viewport;
+}
+
+/** Eine (moegliche) Verbindung zwischen zwei Handles, noch ohne Edge-ID. */
+export interface Connection {
+  source: string;
+  sourceHandle: string;
+  target: string;
+  targetHandle: string;
+}
+
+/** Optionen fuer `fitView` und `fitViewport`. */
+export interface FitViewOptions {
+  /** Rand um die Nodes als Anteil der Viewport-Groesse (React-Flow-artig). Default: `0.1`. */
+  padding?: number;
+  /** Untergrenze des berechneten Zooms. Default: `FlowOptions.minZoom`. */
+  minZoom?: number;
+  /** Obergrenze des berechneten Zooms. Default: `FlowOptions.maxZoom`. */
+  maxZoom?: number;
+  /** Animationsdauer in ms; `0`/fehlend = sofort. */
+  duration?: number;
+  /** Nur diese Nodes beruecksichtigen; fehlend = alle. */
+  nodes?: string[];
+}
+
+// ---------------------------------------------------------------------------
+// 2. Changes (plan 1.5)
+// ---------------------------------------------------------------------------
+
+/** Urheber einer Aenderung: Nutzer-Interaktion, API-Aufruf, Remote (Yjs) oder History (Undo). */
+export type ChangeOrigin = 'user' | 'api' | 'remote' | 'history';
+
+/** Aenderbare Felder eines Nodes (`node.update`). `data` ersetzt vollstaendig (kein Deep-Merge). */
+export type NodePatch = Partial<
+  Pick<
+    FlowNode,
+    | 'type'
+    | 'position'
+    | 'data'
+    | 'width'
+    | 'height'
+    | 'zIndex'
+    | 'draggable'
+    | 'deletable'
+    | 'connectable'
+  >
+>;
+
+/** Aenderbare Felder einer Edge (`edge.update`). Endpunkte sind unveraenderlich (Reconnect = remove + add). */
+export type EdgePatch = Partial<
+  Pick<FlowEdge, 'type' | 'label' | 'animated' | 'markerEnd' | 'data'>
+>;
+
+/**
+ * Eine Aenderung am Dokument. JSON-serialisierbar; traegt den alten Wert (`prev`), damit
+ * Undo (Stufe 3) und Yjs (Stufe 4) ohne Umbau aufsetzen koennen.
+ * `node.remove` wird im selben `ChangeSet` von `edge.remove` fuer angrenzende Edges begleitet.
+ */
+export type FlowChange =
+  | { type: 'node.add'; node: FlowNode }
+  | { type: 'node.remove'; id: string; prev: FlowNode }
+  | { type: 'node.update'; id: string; patch: NodePatch; prev: NodePatch }
+  | { type: 'edge.add'; edge: FlowEdge }
+  | { type: 'edge.remove'; id: string; prev: FlowEdge }
+  | { type: 'edge.update'; id: string; patch: EdgePatch; prev: EdgePatch };
+
+/**
+ * Menge zusammengehoeriger Changes, die atomar angewendet wird.
+ * `transient: true` waehrend eines Drags (jedes Frame); am Ende folgt ein Set mit `transient: false`
+ * und dem Gesamt-Delta. Persistenz und History hoeren nur auf nicht-transiente Sets.
+ */
+export interface ChangeSet {
+  changes: FlowChange[];
+  origin: ChangeOrigin;
+  transient: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// 3. Events (plan 1.6, FL-17)
+// ---------------------------------------------------------------------------
+
+/** Verweis auf ein Handle, z. B. beim Start einer Verbindung. */
+export interface HandleRef {
+  nodeId: string;
+  handleId: string;
+  kind: 'source' | 'target';
+}
+
+/**
+ * Event-Map von `flow.on(name, cb)`. Namen klein und ohne Praefix;
+ * die Web Component spiegelt sie als `CustomEvent('flowit:<name>', { detail, bubbles: true })`.
+ */
+export interface FlowEventMap {
+  /** Nach dem Anwenden jeder Dokumentaenderung. */
+  changes: ChangeSet;
+  /** Handle-Drag beginnt. */
+  connectstart: HandleRef;
+  /** Handle-Drag endet; `connection` ist `null`, wenn nichts verbunden wurde. */
+  connectend: { connection: Connection | null };
+  /** Gueltige Verbindung, vor `edge.add`. */
+  connect: Connection;
+  nodeclick: { node: FlowNode; event: MouseEvent | PointerEvent };
+  nodedblclick: { node: FlowNode; event: MouseEvent | PointerEvent };
+  nodedragstart: { nodes: FlowNode[]; event: PointerEvent | KeyboardEvent };
+  nodedrag: { nodes: FlowNode[]; event: PointerEvent | KeyboardEvent };
+  nodedragstop: { nodes: FlowNode[]; event: PointerEvent | KeyboardEvent };
+  edgeclick: { edge: FlowEdge; event: MouseEvent | PointerEvent };
+  /** Klick ins Leere; `position` in Flow-Koordinaten. */
+  paneclick: { position: XY; event: MouseEvent | PointerEvent };
+  contextmenu: {
+    target: 'node' | 'edge' | 'pane';
+    /** ID des Nodes bzw. der Edge; bei `pane` nicht gesetzt. */
+    id?: string;
+    /** Position in Flow-Koordinaten. */
+    position: XY;
+    event: MouseEvent;
+  };
+  selectionchange: { nodes: string[]; edges: string[] };
+  /** Jedes Frame einer Viewport-Aenderung. */
+  viewportchange: Viewport;
+  /** Ende der Geste/Animation. */
+  viewportchangeend: Viewport;
+  /** Flow ist aufgebaut. */
+  init: Flow;
+  /** Flow wird abgebaut (vor dem Aufraeumen). */
+  destroy: Flow;
+}
+
+// ---------------------------------------------------------------------------
+// 4. Node-/Edge-Typen (plan 1.3, FL-18)
+// ---------------------------------------------------------------------------
+
+/** Kontext, den Node-Render-Funktionen erhalten. */
+export interface NodeRenderContext<T = unknown> {
+  /** Die Flow-Instanz. */
+  flow: Flow;
+  /** Handle-Element holen und selbst platzieren; sonst platziert der Core es automatisch an `side`. */
+  handle(id: string): HTMLElement;
+  /** Flacher Merge in `node.data`; erzeugt einen `node.update`-Change (Origin `user`). */
+  setData(patch: Partial<T>): void;
+}
+
+/**
+ * Definition eines Node-Typs. Daten gelangen nur per DOM-API (`textContent`, `append`) ins Element,
+ * nie per `innerHTML` (FL-05).
+ */
+export interface NodeType<T = unknown> {
+  /** Einmal beim Anlegen des Elements. */
+  render(node: Readonly<FlowNode<T>>, el: HTMLElement, ctx: NodeRenderContext<T>): void;
+  /** Bei `data`-Aenderung. Fehlt sie: Element leeren und `render` erneut aufrufen. */
+  update?(node: Readonly<FlowNode<T>>, el: HTMLElement, ctx: NodeRenderContext<T>): void;
+  /** Vor dem Entfernen des Elements (Listener/Observer aufraeumen). */
+  destroy?(el: HTMLElement): void;
+  /** Handles des Typs, statisch oder aus dem Node berechnet. */
+  handles?: HandleDef[] | ((node: FlowNode<T>) => HandleDef[]);
+  /** Zusaetzliche CSS-Klasse(n) am Node-Element. */
+  className?: string;
+}
+
+/** Eingabe der Pfadberechnung (Geometrie und Edge-Types). Koordinaten in Flow-Koordinaten. */
+export interface EdgePathInput {
+  sourceX: number;
+  sourceY: number;
+  /** Seite des Quell-Handles; bestimmt die Austrittsrichtung. */
+  sourcePosition: Side;
+  targetX: number;
+  targetY: number;
+  /** Seite des Ziel-Handles; bestimmt die Eintrittsrichtung. */
+  targetPosition: Side;
+  /** Bezier: Kruemmung, Default `0.25`. */
+  curvature?: number;
+  /** Step/Smoothstep: Abstand vom Handle bis zum ersten Knick in px, Default `20`. */
+  offset?: number;
+  /** Smoothstep: Eckenradius in px, Default `5`. */
+  borderRadius?: number;
+}
+
+/** Ergebnis der Pfadberechnung: SVG-Pfaddaten und Labelpunkt (Mitte des Pfads). */
+export interface PathResult {
+  d: string;
+  labelX: number;
+  labelY: number;
+}
+
+/** Eigener Edge-Type (`FlowOptions.edgeTypes`). */
+export interface EdgeType {
+  path(p: EdgePathInput): PathResult;
+}
+
+// ---------------------------------------------------------------------------
+// 5. Optionen und Flow-Instanz (plan 1.3)
+// ---------------------------------------------------------------------------
+
+/** Optionen von `createFlow`. Alle optional. */
+export interface FlowOptions {
+  nodes?: FlowNode[];
+  edges?: FlowEdge[];
+  /** Start-Viewport. Default: `{ x: 0, y: 0, zoom: 1 }`. */
+  viewport?: Viewport;
+  /** Node-Typen nach Name. `'default'` ist immer vorhanden (Titel aus `data.label`). */
+  nodeTypes?: Record<string, NodeType<any>>;
+  /** Eigene Edge-Typen nach Name (neben bezier/straight/step/smoothstep). */
+  edgeTypes?: Record<string, EdgeType>;
+  /** Typ fuer Edges ohne `type`. Default: `'bezier'`. */
+  defaultEdgeType?: string;
+  /** Kleinster Zoom. Default `0.1`. */
+  minZoom?: number;
+  /** Groesster Zoom. Default `4`. */
+  maxZoom?: number;
+  /** Raster `[x, y]` in Flow-Pixeln fuer Drag-Snap; `false` = aus. */
+  snapToGrid?: [number, number] | false;
+  /** Hintergrundmuster; `false` = keins. Default: `'dots'`. */
+  background?: 'dots' | 'lines' | 'cross' | false;
+  /** Beim Start den Ausschnitt auf alle Nodes anpassen. */
+  fitView?: boolean | FitViewOptions;
+  /** Letzte Validierungsstufe fuer Verbindungen, nach allen `ctx.connectionValidators`. */
+  isValidConnection?: (c: Connection, flow: Flow) => boolean;
+  /** Veto/Umbau vor dem Anwenden. Rueckgabe `[]` verwirft alles (FL-15, uncontrolled). */
+  filterChanges?: (changes: FlowChange[]) => FlowChange[];
+  /** Tasten, die die Selektion loeschen. Default: `['Backspace', 'Delete']`. */
+  deleteKeys?: string[];
+  /** Nur-Lesen: keine Drag-/Connect-/Loesch-Interaktion. */
+  readonly?: boolean;
+  /** ID-Generator. Default: `crypto.randomUUID()` (FL-27). */
+  generateId?: () => string;
+  /** Plugins, die bei `createFlow` installiert werden. */
+  plugins?: FlowPlugin[];
+  /** `aria-label` des Containers. */
+  ariaLabel?: string;
+  /** `aria-label` je Node (P9). Default: Titel bzw. `data.label`, sonst ID. */
+  nodeAriaLabel?: (node: FlowNode) => string;
+  /** Mausrad pannt statt zu zoomen (Ctrl/Cmd+Rad zoomt weiterhin; P5). Default: `false`. */
+  panOnScroll?: boolean;
+  /** Fangradius in px beim Verbinden (P7). Default `20`. */
+  connectionRadius?: number;
+  /** Beim Ziehen auf ein belegtes Handle mit `maxConnections` 1 die alte Edge ersetzen (P7). */
+  replaceOnMax?: boolean;
+}
+
+/** Auswahl nach IDs. */
+export interface Selection {
+  nodes: string[];
+  edges: string[];
+}
+
+/** Die Flow-Instanz: oeffentliche API (plan 1.3). Alle Schreibzugriffe laufen intern ueber Changes. */
+export interface Flow {
+  /** Das Container-Element, in dem der Editor aufgebaut ist. */
+  readonly container: HTMLElement;
+
+  // Lesen
+  getNodes(): FlowNode[];
+  getNode(id: string): FlowNode | undefined;
+  getEdges(): FlowEdge[];
+  getEdge(id: string): FlowEdge | undefined;
+  getViewport(): Viewport;
+  getSelection(): Selection;
+
+  // Schreiben
+  addNodes(n: FlowNode | FlowNode[]): void;
+  updateNode(id: string, patch: NodePatch): void;
+  /** Flacher Merge in `data`. */
+  updateNodeData(id: string, patch: object): void;
+  /** Entfernt Nodes samt angrenzender Edges. */
+  removeNodes(ids: string[]): void;
+  addEdges(e: FlowEdge | FlowEdge[]): void;
+  updateEdge(id: string, patch: EdgePatch): void;
+  removeEdges(ids: string[]): void;
+  /** Wendet Changes an (nach `filterChanges`). Default-Origin: `'api'`. */
+  applyChanges(changes: FlowChange[], origin?: ChangeOrigin): void;
+  setSelection(sel: { nodes?: string[]; edges?: string[] }): void;
+
+  // Viewport
+  setViewport(v: Viewport, opts?: { duration?: number }): void;
+  zoomIn(): void;
+  zoomOut(): void;
+  zoomTo(z: number): void;
+  fitView(opts?: FitViewOptions): void;
+  /** Screen-Koordinaten (relativ zum Container) nach Flow-Koordinaten. */
+  screenToFlow(p: XY): XY;
+  /** Flow-Koordinaten nach Screen-Koordinaten (relativ zum Container). */
+  flowToScreen(p: XY): XY;
+
+  // Serialisierung
+  toJSON(): FlowJSON;
+  fromJSON(json: FlowJSON): void;
+
+  // Events, Erweiterung, Lebenszyklus
+  /** Registriert einen Listener; Rueckgabe entfernt ihn wieder. */
+  on<K extends keyof FlowEventMap>(name: K, cb: (e: FlowEventMap[K]) => void): () => void;
+  off<K extends keyof FlowEventMap>(name: K, cb: (e: FlowEventMap[K]) => void): void;
+  /** Installiert ein Plugin; Rueckgabe deinstalliert es. */
+  use(plugin: FlowPlugin): () => void;
+  registerNodeType(name: string, t: NodeType<any>): void;
+  setReadonly(on: boolean): void;
+  /** Raeumt Effects, Listener, Observer und DOM vollstaendig ab. */
+  destroy(): void;
+}
+
+// ---------------------------------------------------------------------------
+// 6. Store-Zustand (plan 1.4)
+// ---------------------------------------------------------------------------
+
+/** Flags eines Nodes (fein-granular, aus `FlowNode` abgeleitet). */
+export interface NodeFlags {
+  draggable: boolean;
+  deletable: boolean;
+  connectable: boolean;
+}
+
+/** Gemessenes Handle: Rechteck relativ zum Node in Flow-Koordinaten (FL-19). */
+export interface HandleBounds {
+  id: string;
+  kind: 'source' | 'target';
+  side: Side;
+  dataType?: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Fein-granularer Zustand eines Nodes. */
+export interface NodeState {
+  id: string;
+  type: string;
+  position: Signal<XY>;
+  data: Signal<unknown>;
+  /** Gemessene Groesse; `null` bis zur ersten Messung. */
+  size: Signal<Size | null>;
+  selected: Signal<boolean>;
+  zIndex: Signal<number>;
+  flags: Signal<NodeFlags>;
+  /** Gemessene Handles (relativ zum Node). */
+  handles: Signal<HandleBounds[]>;
+}
+
+/** Veraenderliche Edge-Eigenschaften. */
+export type EdgeProps = Pick<FlowEdge, 'type' | 'label' | 'animated' | 'markerEnd' | 'data'>;
+
+/** Fein-granularer Zustand einer Edge. */
+export interface EdgeState {
+  id: string;
+  source: string;
+  sourceHandle: string;
+  target: string;
+  targetHandle: string;
+  props: Signal<EdgeProps>;
+  selected: Signal<boolean>;
+  /** Computed aus Positionen und Handle-Bounds beider Nodes; `null`, solange nicht messbar. */
+  path: ReadonlySignal<PathResult | null>;
+}
+
+/** Zustand einer laufenden Verbindung (Handle-Drag). */
+export interface ConnectionDraft {
+  from: HandleRef;
+  /** Zeigerposition in Flow-Koordinaten. */
+  pointer: XY;
+  /** Getroffenes Ziel-Handle, falls vorhanden. */
+  target: HandleRef | null;
+  /** `null` = kein Ziel; sonst Ergebnis der Validierung. */
+  valid: boolean | null;
+  /** Begruendung bei `valid === false` (Tooltip/Ansage). */
+  reason?: string;
+}
+
+/** Aktuelle Geste. */
+export type InteractionMode = 'idle' | 'pan' | 'drag' | 'connect' | 'select';
+
+/** Signal-Struktur des Stores (DOM-frei, implementiert in P2). */
+export interface Store {
+  /** Nur strukturelle Aenderungen (add/remove). */
+  nodeIds: Signal<readonly string[]>;
+  nodes: Map<string, NodeState>;
+  edgeIds: Signal<readonly string[]>;
+  edges: Map<string, EdgeState>;
+  /** Index Node-ID nach Edge-IDs (Loeschen, Validierung). */
+  edgesByNode: Map<string, Set<string>>;
+  viewport: Signal<Viewport>;
+  selectedNodeIds: ReadonlySignal<readonly string[]>;
+  selectedEdgeIds: ReadonlySignal<readonly string[]>;
+  connection: Signal<ConnectionDraft | null>;
+  interaction: Signal<InteractionMode>;
+  /** Alle Interaktionen pruefen dieses Signal. */
+  readonly: Signal<boolean>;
+}
+
+// ---------------------------------------------------------------------------
+// 7. Plugin-API und FlowContext mit Erweiterungspunkten (plan 1.8, FL-16)
+// ---------------------------------------------------------------------------
+
+/** Die Layer des Editors (DOM-Struktur siehe plan 1.7). */
+export interface FlowLayers {
+  /** `.flowit` */
+  root: HTMLElement;
+  /** `.flowit-bg` */
+  bg: HTMLElement;
+  /** `.flowit-viewport` (transformiert) */
+  viewport: HTMLElement;
+  /** `svg.flowit-edges` */
+  edges: SVGSVGElement;
+  /** `.flowit-nodes` */
+  nodes: HTMLElement;
+  /** `.flowit-edge-labels` */
+  edgeLabels: HTMLElement;
+  /** `svg.flowit-overlay` (Screen-Koordinaten: Connection-Line, Selektionsbox) */
+  overlay: SVGSVGElement;
+  /** `.flowit-ui` (nicht transformiert: Controls, MiniMap) */
+  ui: HTMLElement;
+  /** `.flowit-live` (ARIA-Live-Region) */
+  live: HTMLElement;
+}
+
+/** Laufende Pane-Geste, die ein `PaneGesture` bei `start` zurueckgibt. */
+export interface PaneGestureSession {
+  move(e: PointerEvent): void;
+  /** Normales Ende (Pointer losgelassen). */
+  end(e: PointerEvent): void;
+  /** Abbruch (zweiter Pointer/Pinch, Escape, destroy). */
+  cancel(): void;
+}
+
+/**
+ * Geste im Leeren (Pane). Der Pointer-Arbiter fragt die Gesten absteigend nach `priority`;
+ * die erste, deren `start` eine Session liefert, gewinnt. Pan hat die niedrigste Prioritaet (0),
+ * Box-Select (Shift+Drag) hoehere.
+ */
+export interface PaneGesture {
+  id: string;
+  priority: number;
+  /** Liefert `null`, wenn die Geste fuer dieses Event nicht zustaendig ist. */
+  start(e: PointerEvent): PaneGestureSession | null;
+}
+
+/** Drag-Modifier: veraendert die Zielposition eines Nodes waehrend des Drags (Snap, Helper Lines). */
+export type DragModifier = (pos: XY, node: FlowNode, ctx: FlowContext) => XY;
+
+/** Ergebnis einer Verbindungspruefung mit optionaler Begruendung. */
+export type ConnectionCheck = { ok: boolean; reason?: string };
+
+/**
+ * Validator fuer Verbindungen. `ctx.connectionValidators` bilden eine Kette, alle muessen
+ * `true`/`ok` liefern; danach folgt `options.isValidConnection`.
+ */
+export type ConnectionValidator = (c: Connection, ctx: FlowContext) => boolean | ConnectionCheck;
+
+/** Zusaetzliche Darstellung einer Edge. `style` sind CSS-Eigenschaften/Custom Properties (CSSOM). */
+export interface EdgeDecoration {
+  className?: string;
+  style?: Record<string, string>;
+}
+
+/** Edge-Decorator, z. B. Pin-Farbe (Blueprint). Rueckgabe `undefined` = keine Aenderung. */
+export type EdgeDecorator = (edge: FlowEdge) => EdgeDecoration | undefined;
+
+/** Beschreibung eines Handles fuer `HandleDecorator`. */
+export interface HandleInfo extends HandleDef {
+  nodeId: string;
+}
+
+/** Handle-Decorator (Pin-Form/Farbe): setzt Klassen/Attribute/Style am Handle-Element. */
+export type HandleDecorator = (handle: HandleInfo, el: HTMLElement) => void;
+
+/**
+ * Tastaturhandler. Rueckgabe `true` = behandelt (Standardaktion unterdrueckt).
+ * Wird nur aufgerufen, wenn der Fokus im Container und nicht in einem Eingabeelement liegt.
+ */
+export type KeyHandler = (e: KeyboardEvent, ctx: FlowContext) => boolean | undefined;
+
+/**
+ * Tastaturbefehle. `key` wie `KeyboardEvent.key` mit optionalen Praefixen `Mod+` (Ctrl oder Cmd),
+ * `Shift+`, `Alt+`, z. B. `'Mod+c'`, `'Shift+ArrowLeft'`, `'Escape'`.
+ */
+export interface Keymap {
+  /** Rueckgabe entfernt den Handler wieder. */
+  register(key: string, handler: KeyHandler): () => void;
+}
+
+/**
+ * Intern, aber fuer Plugins exportiert: gemeinsamer Kontext aller Module.
+ * Neue Features haengen sich ueber die Erweiterungspunkte ein, statt `flow.ts` zu aendern.
+ */
+export interface FlowContext {
+  readonly store: Store;
+  readonly flow: Flow;
+  readonly options: Readonly<FlowOptions>;
+  readonly layers: FlowLayers;
+  /** Loest ein Event aus (typisiert wie `flow.on`). */
+  emit<K extends keyof FlowEventMap>(name: K, payload: FlowEventMap[K]): void;
+  gestures: { register(g: PaneGesture): () => void };
+  /** Wird in Reihenfolge angewendet (Snap zuerst). */
+  dragModifiers: DragModifier[];
+  connectionValidators: ConnectionValidator[];
+  edgeDecorators: EdgeDecorator[];
+  handleDecorators: HandleDecorator[];
+  keymap: Keymap;
+  /** Text fuer die ARIA-Live-Region. */
+  announce(text: string): void;
+}
+
+/**
+ * Plugin (FL-16). `install` darf einen Cleanup zurueckgeben, der bei `destroy()` bzw. Deinstallation laeuft.
+ * Plugins unter `src/plugins/<name>/index.ts` werden vom Build automatisch erkannt.
+ */
+export interface FlowPlugin {
+  /** Eindeutiger Name. */
+  name: string;
+  // biome-ignore lint/suspicious/noConfusingVoidType: Plugins duerfen ohne Rueckgabe enden.
+  install(flow: Flow, ctx: FlowContext): void | (() => void);
+}
+
+// ---------------------------------------------------------------------------
+// 8. Blueprint (plan 1.9, FL-21)
+// ---------------------------------------------------------------------------
+
+/** Pin-Typ eines Blueprint-Editors. */
+export interface PinType {
+  /** ID; `'exec'` ist reserviert und immer registriert. */
+  id: string;
+  label?: string;
+  /** CSS-Farbe. Default: `var(--flowit-pin-<id>)`. */
+  color?: string;
+  /** Form des Pins; `exec` = Chevron. */
+  shape?: 'circle' | 'square' | 'diamond' | 'exec';
+  /** Implizite Konvertierung: dieser (Ziel-)Typ akzeptiert diese Quell-Typen. */
+  accepts?: string[];
+}
+
+/** Optionen des Plugins `blueprint(options)`. */
+export interface BlueprintOptions {
+  pinTypes: PinType[];
+  /** Zyklen erlauben. Default: Daten `false`, Exec `true` (Schleifen). */
+  allowCycles?: { data?: boolean; exec?: boolean };
+}
+
+/** Farbname eines Blueprint-Node-Headers (Tabler-Farben, `--tblr-<farbe>-lt`). */
+export type BlueprintColor =
+  | 'blue'
+  | 'azure'
+  | 'indigo'
+  | 'purple'
+  | 'pink'
+  | 'red'
+  | 'orange'
+  | 'yellow'
+  | 'lime'
+  | 'green'
+  | 'teal'
+  | 'cyan'
+  | 'secondary';
+
+/** Ein Pin eines Blueprint-Nodes: Handle mit Pin-Typ. Eingaenge links (target), Ausgaenge rechts (source). */
+export type BlueprintPin = HandleDef & { dataType: string; label?: string };
+
+/** Inline-Feld fuer einen unverbundenen Daten-Eingang. */
+export interface BlueprintField {
+  /** ID des zugehoerigen Pins. */
+  pin: string;
+  kind: 'text' | 'number' | 'checkbox' | 'select';
+  /** Auswahlwerte bei `kind: 'select'`. */
+  options?: string[];
+}
+
+/** `data` eines Nodes vom Typ `blueprint`. */
+export interface BlueprintNodeData {
+  title: string;
+  subtitle?: string;
+  color?: BlueprintColor;
+  /** CSS-Klasse(n) eines Icons, z. B. `'ti ti-bolt'` (Tabler Icons, optional). */
+  icon?: string;
+  pins: BlueprintPin[];
+  /** Inline-Werte fuer unverbundene Daten-Eingaenge. */
+  fields?: BlueprintField[];
+}
+
+/** Ergebnis der Blueprint-Kompatibilitaetspruefung (`compat.ts`, pure). */
+export interface CompatResult {
+  ok: boolean;
+  /** Wird als Tooltip an der Connection-Line und per `announce` ausgegeben. */
+  reason?: string;
+}

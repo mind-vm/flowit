@@ -89,3 +89,20 @@
 .flowit-ui > * {
   pointer-events: auto;
 }
+/* Pan: Greifen-Cursor im Leeren, waehrend des Pans geschlossene Hand. */
+.flowit {
+  cursor: grab;
+}
+.flowit-node,
+.flowit-edge,
+.flowit-ui {
+  cursor: default;
+}
+.flowit.is-panning,
+.flowit.is-panning * {
+  cursor: grabbing;
+}
+.flowit.is-panning .flowit-ui,
+.flowit.is-panning .flowit-ui * {
+  cursor: default;
+}

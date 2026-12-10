@@ -316,6 +316,7 @@
             }),
           ],
         });
+        offs.push(flow.on('drop', onDrop));
         window.flow = flow;
         offs.push(flow.on('selectionchange', renderInspector));
         offs.push(flow.on('changes', () => { syncInspector(); counts(); }));
@@ -384,28 +385,22 @@
       };
       const snap = (p) => ({ x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 });
 
-      // Drop auf die Flaeche: screenToFlow der oeffentlichen API, Koordinaten relativ zum Container.
+      // Drop auf die Flaeche: das Event `drop` liefert die Flow-Koordinaten (Highlight nur hier).
       const hasPalette = (e) => e.dataTransfer?.types.includes('application/x-flowit-palette');
       canvas.addEventListener('dragover', (e) => {
-        if (!hasPalette(e)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = 'copy';
-        canvas.classList.add('is-drop');
+        if (hasPalette(e)) canvas.classList.add('is-drop');
       });
       canvas.addEventListener('dragleave', (e) => {
         if (!canvas.contains(e.relatedTarget)) canvas.classList.remove('is-drop');
       });
-      canvas.addEventListener('drop', (e) => {
+      const onDrop = ({ position, dataTransfer }) => {
         canvas.classList.remove('is-drop');
-        if (!hasPalette(e)) return;
-        e.preventDefault();
-        const item = MODES[mode].palette.find((p) => p.title === e.dataTransfer.getData('application/x-flowit-palette'));
+        const item = MODES[mode].palette.find((p) => p.title === dataTransfer?.getData('application/x-flowit-palette'));
         if (!item) return;
-        const r = canvas.getBoundingClientRect();
         const o = MODES[mode].offset;
         touched = true;
-        addNode(item, snap(flow.screenToFlow({ x: e.clientX - r.left - o.x * flow.getViewport().zoom, y: e.clientY - r.top - o.y * flow.getViewport().zoom })));
-      });
+        addNode(item, snap({ x: position.x - o.x, y: position.y - o.y }));
+      };
 
       // ---------------------------------------------------------------- Inspector
       const inspector = document.getElementById('inspector');

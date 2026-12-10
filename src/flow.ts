@@ -11,7 +11,8 @@ import { createEmitter } from './events.ts';
 import { screenToFlow as toFlow, flowToScreen as toScreen } from './geometry/coords.ts';
 import { connect } from './interaction/connect.ts';
 import { drag } from './interaction/drag.ts';
-import { keyboard } from './interaction/keyboard.ts';
+import { hover } from './interaction/hover.ts';
+import { deleteSelection, keyboard } from './interaction/keyboard.ts';
 import { panzoom } from './interaction/panzoom.ts';
 import { createPointerArbiter } from './interaction/pointer.ts';
 import { select } from './interaction/select.ts';
@@ -47,7 +48,7 @@ import type {
 } from './types.ts';
 
 /** Interaktionsmodule in Installationsreihenfolge. P5 bis P7 ersetzen nur ihre Datei. */
-const INTERACTIONS: Interaction[] = [panzoom, drag, select, keyboard, connect];
+const INTERACTIONS: Interaction[] = [panzoom, drag, select, keyboard, connect, hover];
 
 const asArray = <T>(v: T | T[]): T[] => (Array.isArray(v) ? v : [v]);
 
@@ -122,6 +123,7 @@ export function createFlow(container: HTMLElement, options: FlowOptions = {}): F
     screenToFlow: (p) => toFlow(p, store.viewport.peek()),
     flowToScreen: (p) => toScreen(p, store.viewport.peek()),
 
+    deleteSelection: async () => (await deleteSelection(ctx)) === true,
     toJSON: () => toJSON(store),
     fromJSON(json) {
       // Handle-Pruefung gegen die Registry; die Nodes des Dokuments stehen noch nicht im Store.

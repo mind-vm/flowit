@@ -20,7 +20,17 @@ Erste Version, öffentlich unter MIT-Lizenz (P19). Zusammenfassung der PRs P1 bi
 - Doku: README, `docs/api.md`, `theming.md`, `blueprint.md`, `plugins.md`, `security.md`, `templ.md`;
   Demo-Übersicht `examples/index.html` und Gesamtdemo `examples/full/` (P16).
 
+- Web Component (P20): Attribut `plugins` (`controls minimap box-select helper-lines history clipboard context-menu
+  node-resizer`, Optionen per `<script data-plugin-options>`), `height` (CSP-sicher per CSSOM), `replace-on-max`;
+  Eigenschaft `messages`; `context-menu` mit eingebauten Standard-Einträgen (Löschen, Kopieren, Einfügen, Alles auswählen, Einpassen).
+- Natives `change`-Event (bubbles) nach jeder nicht-transienten Änderung, z. B. für `hx-trigger="change"`.
+- Texte auf Englisch und Deutsch (Option `locale`, sonst `lang` des nächsten Vorfahren; eigene Texte per `messages`).
+- Lizenz-Banner `/*! flowit vX.Y.Z | MIT */` in `flowit.iife.js`, `flowit.js` und `flowit.css`.
+
 ### Geändert
+- Die Web Component baut sich erst nach dem Parsen auf; ein Script im Head ohne `defer` ist damit sicher.
+- **Default-Sprache ist jetzt Englisch** (vorher fest Deutsch). Deutsch bekommt man mit `<html lang="de">` bzw. `locale: 'de'`;
+  die Demos unter `examples/` setzen es. Core-Budget auf 24 kB gzip angehoben (FL-29).
 - E2E-Läufe schreiben keine Screenshots mehr ins Repo; Doku-Screenshots nur mit `FLOWIT_DOC_SHOTS=1`.
 - Blueprint-Demo passt den Ausschnitt nach dem Layout an (zeigt auf dem Handy alle Nodes).
 - Paketname `@mind-vm/flowit` (vorläufig); Publish ist nicht entschieden.

@@ -9,6 +9,7 @@
 import type { Emitter } from './events.ts';
 import { fitViewport, nodesBounds } from './geometry/bounds.ts';
 import { clampZoom, zoomAt } from './geometry/coords.ts';
+import { CORE, localeOf, translator } from './i18n.ts';
 import type {
   Flow,
   FlowContext,
@@ -102,6 +103,8 @@ export function createContext(deps: ContextDeps): ContextHandle {
   const { layers, emitter } = deps;
   const keymap = new Map<string, KeyHandler[]>();
   let lastAnnounce = '';
+  const locale = localeOf(layers.root, deps.options.locale);
+  const t = translator(CORE, { locale, messages: deps.options.messages });
 
   const ctx: FlowContext = {
     store: deps.store,
@@ -136,12 +139,16 @@ export function createContext(deps: ContextDeps): ContextHandle {
     pointer: deps.pointer,
     viewportApi: defaultViewportApi(() => ctx),
     measureNode: deps.measureNode,
+    locale,
+    t,
     announce(text) {
       // Wiederholte Ansage desselben Texts muss erneut gelesen werden: Zeichen anhaengen.
       lastAnnounce = text === lastAnnounce ? `${text} ` : text;
       layers.live.textContent = lastAnnounce;
     },
   };
+
+  if (!deps.options.ariaLabel) layers.root.setAttribute('aria-label', t('editor'));
 
   // Keymap-Dispatch: nur bei Fokus im Container und nicht in Eingabeelementen; spaeter registrierte Handler zuerst.
   const onKeyDown = (e: KeyboardEvent) => {

@@ -15,9 +15,9 @@ export function definePinType(type: PinType): PinType {
 }
 
 /** Registry aus den Optionen; `exec` wird ergaenzt bzw. in der Form auf `exec` festgelegt. */
-export function createPinRegistry(types: PinType[]): PinRegistry {
+export function createPinRegistry(types: PinType[], execLabel = 'Execution'): PinRegistry {
   const reg: PinRegistry = new Map();
-  reg.set(EXEC, { id: EXEC, label: 'Ausführung', shape: 'exec' });
+  reg.set(EXEC, { id: EXEC, label: execLabel, shape: 'exec' });
   for (const t of types) {
     if (t.id === EXEC) reg.set(EXEC, { ...reg.get(EXEC), ...t, id: EXEC, shape: 'exec' });
     else reg.set(t.id, t);

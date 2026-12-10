@@ -63,7 +63,7 @@ describe('checkConnection', () => {
     expect(checkConnection(ctx, c('a', 'a')).ok).toBe(false);
     expect(checkConnection(ctx, c('a', 'lock')).ok).toBe(false);
     flow.addEdges({ id: 'e', ...c('a', 'b') });
-    expect(checkConnection(ctx, c('a', 'b')).reason).toMatch(/existiert/);
+    expect(checkConnection(ctx, c('a', 'b')).reason).toMatch(/already exists/);
     flow.destroy();
   });
 
@@ -78,7 +78,7 @@ describe('checkConnection', () => {
     a.flow.addEdges({ id: 'e', ...c('a', 'b') });
     const r = checkConnection(a.ctx, c('c', 'b'));
     expect(r.ok).toBe(false);
-    expect(r.reason).toMatch(/Höchstens 1/);
+    expect(r.reason).toMatch(/At most 1/);
     expect(checkConnection(a.ctx, c('c', 'b', 'in2')).ok).toBe(true);
     a.flow.destroy();
 

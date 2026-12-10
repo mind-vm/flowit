@@ -4,8 +4,28 @@
  */
 
 import { effect } from '@preact/signals-core';
+import { translator } from '../../i18n.ts';
 import { h, setClass, svg } from '../../render/dom.ts';
 import type { FitViewOptions, FlowPlugin } from '../../types.ts';
+
+const TEXTS = {
+  en: {
+    'controls.group': 'View',
+    'controls.zoomIn': 'Zoom in',
+    'controls.zoomOut': 'Zoom out',
+    'controls.fitView': 'Fit view',
+    'controls.lock': 'Lock editing',
+    'controls.unlock': 'Unlock editing',
+  },
+  de: {
+    'controls.group': 'Ansicht',
+    'controls.zoomIn': 'Vergrößern',
+    'controls.zoomOut': 'Verkleinern',
+    'controls.fitView': 'Alles einpassen',
+    'controls.lock': 'Bearbeiten sperren',
+    'controls.unlock': 'Bearbeiten freigeben',
+  },
+};
 
 export type CornerPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
@@ -81,18 +101,19 @@ export function controls(options: ControlsOptions = {}): FlowPlugin {
     name: 'controls',
     install(flow, ctx) {
       const o = options;
+      const t = translator(TEXTS, { locale: ctx.locale, messages: ctx.options.messages });
       const L = o.labels ?? {};
       const box = h('div', {
         class: `flowit-controls is-${o.position ?? 'bottom-left'} is-${o.orientation ?? 'vertical'}`,
         role: 'group',
-        'aria-label': 'Ansicht',
+        'aria-label': t('controls.group'),
       });
       const stops: (() => void)[] = [];
       const { viewport, readonly } = ctx.store;
 
       if (o.showZoom !== false) {
-        const zin = button('zoom-in', L.zoomIn ?? 'Vergrößern', icon('plus'));
-        const zout = button('zoom-out', L.zoomOut ?? 'Verkleinern', icon('minus'));
+        const zin = button('zoom-in', L.zoomIn ?? t('controls.zoomIn'), icon('plus'));
+        const zout = button('zoom-out', L.zoomOut ?? t('controls.zoomOut'), icon('minus'));
         zin.addEventListener('click', () => flow.zoomIn());
         zout.addEventListener('click', () => flow.zoomOut());
         box.append(zin, zout);
@@ -105,20 +126,18 @@ export function controls(options: ControlsOptions = {}): FlowPlugin {
         );
       }
       if (o.showFitView !== false) {
-        const fit = button('fit-view', L.fitView ?? 'Alles einpassen', icon('fit'));
+        const fit = button('fit-view', L.fitView ?? t('controls.fitView'), icon('fit'));
         fit.addEventListener('click', () => flow.fitView(o.fitViewOptions));
         box.append(fit);
       }
       if (o.showLock !== false) {
-        const lock = button('lock', L.lock ?? 'Bearbeiten sperren', icon('unlock'));
+        const lock = button('lock', L.lock ?? t('controls.lock'), icon('unlock'));
         lock.addEventListener('click', () => flow.setReadonly(!readonly.peek()));
         box.append(lock);
         stops.push(
           effect(() => {
             const on = readonly.value;
-            const label = on
-              ? (L.unlock ?? 'Bearbeiten freigeben')
-              : (L.lock ?? 'Bearbeiten sperren');
+            const label = on ? (L.unlock ?? t('controls.unlock')) : (L.lock ?? t('controls.lock'));
             lock.setAttribute('aria-pressed', String(on));
             lock.setAttribute('aria-label', label);
             lock.title = label;

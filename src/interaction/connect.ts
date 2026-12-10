@@ -42,18 +42,18 @@ const maxByCtx = new WeakMap<FlowContext, Map<string, number>>();
  * `ctx.connectionValidators`, `options.isValidConnection`, zuletzt `maxConnections` (mit `replaceOnMax`).
  */
 export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResult {
-  const { store, options } = ctx;
+  const { store, options, t } = ctx;
   const no = (reason: string): ConnectionResult => ({ ok: false, reason, replace: [] });
   const sn = store.nodes.get(c.source);
   const tn = store.nodes.get(c.target);
-  if (!sn || !tn) return no('Node nicht gefunden');
+  if (!sn || !tn) return no(t('conn.nodeMissing'));
   const has = (n: typeof sn, id: string, kind: 'source' | 'target') =>
     n.handles.peek().some((h) => h.id === id && h.kind === kind);
   if (!has(sn, c.sourceHandle, 'source') || !has(tn, c.targetHandle, 'target'))
-    return no('Ungültige Richtung');
-  if (c.source === c.target) return no('Keine Verbindung zum selben Node');
+    return no(t('conn.direction'));
+  if (c.source === c.target) return no(t('conn.self'));
   if (!sn.flags.peek().connectable || !tn.flags.peek().connectable)
-    return no('Node nicht verbindbar');
+    return no(t('conn.notConnectable'));
   const at = (nodeId: string, handleId: string) =>
     [...(store.edgesByNode.get(nodeId) ?? [])].flatMap((id) => {
       const e = store.edges.get(id);
@@ -66,7 +66,7 @@ export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResu
   const sEdges = at(c.source, c.sourceHandle);
   const tEdges = at(c.target, c.targetHandle);
   if (sEdges.some((e) => e.target === c.target && e.targetHandle === c.targetHandle))
-    return no('Verbindung existiert bereits');
+    return no(t('conn.exists'));
 
   for (const v of ctx.connectionValidators) {
     let r: ReturnType<typeof v>;
@@ -74,13 +74,13 @@ export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResu
       r = v(c, ctx);
     } catch (err) {
       console.error('[flowit] Fehler in connectionValidator', err);
-      return no('Validierung fehlgeschlagen');
+      return no(t('conn.failed'));
     }
-    if (r === false) return no('Verbindung nicht erlaubt');
-    if (typeof r === 'object' && !r.ok) return no(r.reason ?? 'Verbindung nicht erlaubt');
+    if (r === false) return no(t('conn.denied'));
+    if (typeof r === 'object' && !r.ok) return no(r.reason ?? t('conn.denied'));
   }
   if (options.isValidConnection && !options.isValidConnection(c, ctx.flow))
-    return no('Verbindung nicht erlaubt');
+    return no(t('conn.denied'));
 
   const max = maxByCtx.get(ctx);
   const replace: string[] = [];
@@ -91,7 +91,7 @@ export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResu
     const m = max?.get(key(nodeId, handleId));
     if (m === undefined || edges.length < m) continue;
     if (m === 1 && options.replaceOnMax) replace.push(...edges.map((e) => e.id));
-    else return no(`Höchstens ${m} Verbindung${m === 1 ? '' : 'en'}`);
+    else return no(t('conn.max', { n: m }));
   }
   return { ok: true, replace: [...new Set(replace)] };
 }

@@ -6,8 +6,14 @@
  */
 
 import { effect, untracked } from '@preact/signals-core';
+import { translator } from '../../i18n.ts';
 import { h, svg } from '../../render/dom.ts';
 import type { FlowContext, FlowNode, FlowPlugin, Side } from '../../types.ts';
+
+const TEXTS = {
+  en: { 'toolbar.label': 'Node actions' },
+  de: { 'toolbar.label': 'Node-Aktionen' },
+};
 
 export interface NodeToolbarOptions {
   /** Fuellt das Toolbar-Element. Darf eine Cleanup-Funktion zurueckgeben (laeuft beim Ausblenden). */
@@ -26,7 +32,7 @@ export interface NodeToolbarOptions {
   visible?: 'single' | 'selected' | 'always';
   /** Pro Node abschaltbar. */
   filter?: (node: FlowNode) => boolean;
-  /** `aria-label` der Toolbar. Default `Node-Aktionen`. */
+  /** `aria-label` der Toolbar. Default `Node actions` (de: `Node-Aktionen`). */
   label?: string;
 }
 
@@ -46,6 +52,7 @@ function mount(ctx: FlowContext, options: NodeToolbarOptions): () => void {
   const side = options.position ?? 'top';
   const a = ALIGN[options.align ?? 'center'];
   const gap = options.offset ?? 8;
+  const t = translator(TEXTS, { locale: ctx.locale, messages: ctx.options.messages });
   const bars = new Map<string, { el: HTMLElement; stop: () => void; cleanup?: () => void }>();
 
   const create = (id: string) => {
@@ -55,7 +62,7 @@ function mount(ctx: FlowContext, options: NodeToolbarOptions): () => void {
     const el = h('div', {
       class: `flowit-node-toolbar is-${side}`,
       role: 'toolbar',
-      'aria-label': options.label ?? 'Node-Aktionen',
+      'aria-label': options.label ?? t('toolbar.label'),
       'data-node-id': id,
     });
     const cleanup = options.render(el, node, ctx) || undefined;

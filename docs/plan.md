@@ -394,6 +394,8 @@ export interface BlueprintNodeData {
 | FL-26 | Demos laden `/dist/flowit.css` und `/dist/flowit.iife.js` (Vite liefert Repo-Root aus, `npm run dev` = esbuild-Watch + Vite); jede Demo nutzt die Demo-Shell aus `examples/shared/`. Je PR eine eigene Demo-Seite statt gemeinsamer Seiten. | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
 | FL-27 | IDs per `crypto.randomUUID()`, überschreibbar mit `options.generateId`. `fromJSON` prüft Version und Referenzen (Edges auf fehlende Nodes/Handles werden verworfen und gemeldet). | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
 | FL-28 | Core-Budget (FL-24) von 15 auf 20 kB gzip angehoben; IIFE (35 kB) und CSS (6 kB) bleiben. | Teamlead, 10.12.2026 |
+| FL-29 | Core-Budget darf für die Texte auf bis zu 24 kB gzip steigen (`scripts/size.mjs`), bleibt aber schlank: kompakte Texttabellen, Englisch Default, Deutsch als zweite Tabelle; Plugins tragen ihre eigenen Texte im Plugin-Bundle. | Teamlead, 10.12.2026 |
+| FL-30 | Sprache = `lang` des nächsten Vorfahren (bzw. Option `locale` bei `createFlow`), Default Englisch; nur `en`/`de`; eigene Texte per Option `messages` überschreibbar. Die Demos unter `examples/` setzen `<html lang="de">`. Das native `change`-Event der Web Component feuert nur für nicht-transiente Änderungen (für `hx-trigger="change"` ohne eval-Filter). | Teamlead, 10.12.2026 |
 
 ---
 
@@ -451,8 +453,9 @@ Status (Stand 10.12.2026):
 | P15 | gemergt | #16 |
 | P16 | in Arbeit (dieser PR) | #18 |
 | P17 | gemergt (History, Undo/Redo) | #17 |
-| P18 | in Arbeit (Performance, Pan/Zoom) | #19 |
-| P19 | in Arbeit (MIT-Lizenz, Release v0.1.0) | #20 |
+| P18 | gemergt (Performance, Pan/Zoom) | #19 |
+| P19 | gemergt (MIT-Lizenz, Release v0.1.0) | #20 |
+| P20 | in Arbeit (dieser PR: Web Component – Plugins, Höhe, Sprache) | #21 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in
@@ -703,6 +706,16 @@ Stand: umgesetzt in PR #9
 - **Dateien:** `src/render/background.ts`, `src/interaction/panzoom.ts`, `connect.ts`, `src/blueprint/index.ts`,
   CSS (`base`, `connect`, `blueprint`, `node-resizer`), `tests/e2e/*`, `docs/performance.md`.
 - **Stand:** umgesetzt in PR #19. Befund, Zahlen und Faustregel: [performance.md](performance.md).
+
+### P20 – Web Component: Plugins, Höhe, Sprache, Aufbau nach dem Parsen
+- **Ziel:** `<flowit-editor>` für das tabler-templ-Paket `flowit` tauglich machen (CSP-fest, ohne JavaScript konfigurierbar).
+- **Inhalt:** Aufbau erst nach `DOMContentLoaded`; Attribute `plugins` (+ `data-plugin-options`), `height`
+  (CSSOM), `replace-on-max`; Plugin `context-menu` mit eingebauten Standard-Einträgen; UI-Texte en/de (FL-29, FL-30,
+  `src/i18n.ts`); natives `change`-Event; Lizenz-Banner in `dist/`; Doku (`api.md`, `templ.md`), CHANGELOG 0.1.0.
+- **Akzeptanz:** `tests/e2e/web-component.spec.ts` (Plugins, Höhe, Sprache, `change`, Script im Head ohne `defer`,
+  strikte CSP mit Style-Nonce); Größenbudget (Core 24 kB).
+- **Dateien:** `src/wc/**`, `src/i18n.ts`, Texte in Core und Plugins, `scripts/build.mjs`, `scripts/size.mjs`, Docs, Spec.
+- **Stand:** umgesetzt in PR #21.
 
 ### Ausblick (Stufe 3/4, nicht geplant)
 - Undo/Redo auf Basis der Changes (`invertChange`, `origin: 'history'`)

@@ -1,1 +1,91 @@
-/* flowit: base (plan 1.7), wird im jeweiligen PR gefuellt */
+/* flowit: base (Container, Layer, Background) */
+.flowit {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  min-height: 200px;
+  color: var(--flowit-node-color);
+  background: var(--flowit-bg);
+  font-family: var(--flowit-font);
+  font-size: var(--flowit-font-size);
+  line-height: 1.4285714;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.flowit:focus-visible {
+  outline: none;
+  box-shadow: inset var(--flowit-focus-ring);
+}
+.flowit-bg,
+.flowit-overlay,
+.flowit-ui {
+  position: absolute;
+  inset: 0;
+}
+/* Background-Varianten: Dots (Default), is-lines, is-cross, is-none.
+   Der Renderer setzt --flowit-bg-size/-x/-y aus dem Viewport. */
+.flowit-bg {
+  --_s: var(--flowit-bg-size, var(--flowit-grid-gap));
+  pointer-events: none;
+  background-image: radial-gradient(circle, var(--flowit-grid-color) 1px, transparent 1.5px);
+  background-size: var(--_s) var(--_s);
+  background-position: var(--flowit-bg-x, 0) var(--flowit-bg-y, 0);
+}
+.flowit-bg.is-lines {
+  background-image:
+    linear-gradient(var(--flowit-grid-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--flowit-grid-color) 1px, transparent 1px);
+}
+.flowit-bg.is-cross {
+  background-image:
+    linear-gradient(var(--flowit-grid-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--flowit-grid-color) 1px, transparent 1px);
+  mask-image: radial-gradient(circle at 50% 50%, #000 3px, transparent 4px);
+  mask-size: var(--_s) var(--_s);
+  mask-position: var(--flowit-bg-x, 0) var(--flowit-bg-y, 0);
+}
+.flowit-bg.is-none {
+  background: none;
+}
+.flowit-viewport {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.flowit-edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.flowit-nodes {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.flowit-edge-labels {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+.flowit-overlay {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.flowit-ui {
+  pointer-events: none;
+}
+.flowit-ui > * {
+  pointer-events: auto;
+}

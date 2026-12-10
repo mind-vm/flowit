@@ -1,1 +1,47 @@
-/* flowit: edge (plan 1.7), wird im jeweiligen PR gefuellt */
+/* flowit: edge */
+.flowit-edge-path {
+  fill: none;
+  stroke: var(--flowit-edge-color);
+  stroke-width: var(--flowit-edge-width);
+  stroke-linecap: round;
+  transition: stroke 0.15s ease-in-out;
+}
+.flowit-edge-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 20px;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+.flowit-edge:hover .flowit-edge-path {
+  stroke: var(--flowit-accent);
+}
+.flowit-edge.is-selected .flowit-edge-path {
+  stroke: var(--flowit-accent);
+  stroke-width: calc(var(--flowit-edge-width) + 1px);
+}
+.flowit-edge.is-animated .flowit-edge-path {
+  stroke-dasharray: 5;
+  animation: flowit-dash 0.6s linear infinite;
+}
+.flowit-edge:focus {
+  outline: none;
+}
+.flowit-edge:focus-visible .flowit-edge-path {
+  stroke: var(--flowit-accent);
+  filter: drop-shadow(0 0 2px var(--flowit-accent));
+}
+.flowit-edge-marker {
+  fill: var(--flowit-edge-color);
+  stroke: none;
+}
+@keyframes flowit-dash {
+  to {
+    stroke-dashoffset: -10;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flowit-edge.is-animated .flowit-edge-path {
+    animation: none;
+  }
+}

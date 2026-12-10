@@ -1,1 +1,48 @@
-/* flowit: node (plan 1.7), wird im jeweiligen PR gefuellt */
+/* flowit: node (Tabler-Card-Optik) */
+.flowit-node {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  min-width: 140px;
+  padding: 0.5rem 0.75rem;
+  color: var(--flowit-node-color);
+  background: var(--flowit-node-bg);
+  border: 1px solid var(--flowit-node-border);
+  border-radius: var(--flowit-node-radius);
+  box-shadow: var(--flowit-node-shadow);
+  font-family: var(--flowit-font);
+  font-size: var(--flowit-font-size);
+  cursor: grab;
+  transition: box-shadow 0.15s ease-in-out, border-color 0.15s ease-in-out;
+}
+.flowit-node-title {
+  margin: 0;
+  font-weight: var(--tblr-font-weight-medium, 500);
+}
+.flowit-node:focus {
+  outline: none;
+}
+.flowit-node:focus-visible {
+  border-color: var(--flowit-accent);
+  box-shadow: var(--flowit-node-shadow), var(--flowit-focus-ring);
+}
+.flowit-node.is-selected {
+  border-color: var(--flowit-accent);
+  box-shadow: var(--flowit-node-shadow), 0 0 0 1px var(--flowit-accent);
+}
+.flowit-node.is-dragging {
+  z-index: 1000;
+  cursor: grabbing;
+  box-shadow: var(--tblr-shadow-lg, 0 8px 24px rgba(24, 36, 51, 0.16)), 0 0 0 1px var(--flowit-accent);
+}
+.flowit.is-readonly .flowit-node {
+  cursor: default;
+}
+.flowit-node input,
+.flowit-node textarea,
+.flowit-node select,
+.flowit-node button,
+.flowit-node .nodrag {
+  cursor: auto;
+}

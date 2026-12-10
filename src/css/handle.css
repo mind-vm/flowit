@@ -1,1 +1,57 @@
-/* flowit: handle (plan 1.7), wird im jeweiligen PR gefuellt */
+/* flowit: handle */
+.flowit-handle {
+  position: absolute;
+  box-sizing: border-box;
+  width: var(--flowit-handle-size);
+  height: var(--flowit-handle-size);
+  background: var(--flowit-handle-bg);
+  border: 2px solid var(--flowit-edge-color);
+  border-radius: 50%;
+  cursor: crosshair;
+  transform: translate(-50%, -50%);
+  transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out;
+}
+.flowit-handle[data-side="left"] {
+  top: 50%;
+  left: 0;
+}
+.flowit-handle[data-side="right"] {
+  top: 50%;
+  left: 100%;
+}
+.flowit-handle[data-side="top"] {
+  top: 0;
+  left: 50%;
+}
+.flowit-handle[data-side="bottom"] {
+  top: 100%;
+  left: 50%;
+}
+/* groessere Treffer-Flaeche fuer Touch, sichtbare Groesse bleibt */
+.flowit-handle::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+.flowit-handle:hover {
+  border-color: var(--flowit-accent);
+}
+.flowit-handle:focus {
+  outline: none;
+}
+.flowit-handle:focus-visible {
+  border-color: var(--flowit-accent);
+  box-shadow: var(--flowit-focus-ring);
+}
+.flowit-handle.is-connected {
+  background: var(--flowit-edge-color);
+}
+.flowit-handle.is-valid {
+  border-color: var(--flowit-accent);
+  background: var(--flowit-accent);
+}
+.flowit-handle.is-invalid {
+  border-color: var(--flowit-danger);
+  cursor: not-allowed;
+}

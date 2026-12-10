@@ -409,7 +409,7 @@ P33 hat es vorab ebenfalls gesetzt, weil das Layout den Stand auf 54,7 kB hebt.
 | FL-47 | **Blueprint:** Exec-Edges haben Vorrang (Exec-Pfad gerade, gleiche Querposition über die Lage des Exec-Pins); die Ordnung innerhalb der Ebene folgt der Pin-Reihenfolge. |
 | FL-48 | **Kommentar-Rahmen** bleiben zusammen (Inhalt wird als Cluster gelegt) und werden danach an den Inhalt angepasst (Bounding-Box + Rand); Reroute-Knoten sind kleine Nodes. |
 | FL-49 | **Plugin `layout`:** `flow.layout(opts)` (additive, optionale Methode, nur mit installiertem Plugin) → ein ChangeSet, optional animiert über transiente Changes (~250 ms, `prefers-reduced-motion` respektiert), danach optional `fitView`; `selectionOnly` ordnet nur die Auswahl, der Rest ist fix. Controls: Option `showLayout` (Button „Anordnen“), Kontextmenü-Eintrag, Tastenkürzel `Mod+Shift+L`; Web Component: Token `layout`, Attribut `layout-direction`. |
-| FL-50 | **Grenzen:** kein Edge-Routing, kein elkjs; ein elk-Adapter ist ein späteres optionales Plugin. Das Layout liegt nicht im Core (Core-Budget unberührt, Plugin `layout` 1,5 kB, Engine zählt zur IIFE). |
+| FL-50 | **Grenzen:** kein Edge-Routing, kein elkjs; ein elk-Adapter ist ein späteres optionales Plugin. Das Layout liegt nicht im Core (Core nur um das Hinweis-Feld größer, Plugin `layout` 1,5 kB, Engine zählt zur IIFE). |
 
 ---
 

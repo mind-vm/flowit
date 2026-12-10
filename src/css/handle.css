@@ -8,22 +8,23 @@
   border: 2px solid var(--flowit-edge-color);
   border-radius: 50%;
   cursor: crosshair;
-  transform: translate(-50%, -50%);
+  /* Zentrierung per Margin statt transform: die Messung (offsetLeft) bleibt exakt, FL-19. */
+  margin: calc(var(--flowit-handle-size) / -2) 0 0 calc(var(--flowit-handle-size) / -2);
   transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out;
 }
-.flowit-handle[data-side="left"] {
+.flowit-handle:not(.is-placed)[data-side="left"] {
   top: 50%;
   left: 0;
 }
-.flowit-handle[data-side="right"] {
+.flowit-handle:not(.is-placed)[data-side="right"] {
   top: 50%;
   left: 100%;
 }
-.flowit-handle[data-side="top"] {
+.flowit-handle:not(.is-placed)[data-side="top"] {
   top: 0;
   left: 50%;
 }
-.flowit-handle[data-side="bottom"] {
+.flowit-handle:not(.is-placed)[data-side="bottom"] {
   top: 100%;
   left: 50%;
 }
@@ -54,4 +55,12 @@
 .flowit-handle.is-invalid {
   border-color: var(--flowit-danger);
   cursor: not-allowed;
+}
+/* per ctx.handle(id) selbst platziert: im normalen Fluss, vom Node-Typ positioniert */
+.flowit-handle.is-placed {
+  position: relative;
+  top: auto;
+  left: auto;
+  flex: none;
+  margin: 0;
 }

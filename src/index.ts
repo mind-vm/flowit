@@ -3,9 +3,11 @@
  * automatisch an `dist/flowit.js` angehaengt und stehen hier nicht.
  */
 
+export { createFlow } from './flow.ts';
 export * from './geometry/bounds.ts';
 export * from './geometry/coords.ts';
 export * from './geometry/paths.ts';
 export * from './geometry/snap.ts';
+export { h, svg } from './render/dom.ts';
 export type * from './types.ts';
 export { version } from './version.ts';

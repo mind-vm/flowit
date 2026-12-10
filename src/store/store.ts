@@ -8,16 +8,26 @@ import { batch, computed, signal } from '@preact/signals-core';
 import type {
   EdgeProps,
   EdgeState,
+  EdgeType,
   FlowEdge,
   FlowNode,
   NodeFlags,
   NodeState,
+  PathResult,
+  Side,
   Store,
 } from '../types.ts';
 
 export { batch };
 
-export function createStore(): Store {
+export interface StoreOptions {
+  /** Liefert den Edge-Typ zu einem Namen (`undefined` = Default). Ohne Angabe bleibt `path` `null`. */
+  resolveEdgeType?: (name: string | undefined) => EdgeType;
+}
+
+const resolvers = new WeakMap<Store, NonNullable<StoreOptions['resolveEdgeType']>>();
+
+export function createStore(opts: StoreOptions = {}): Store {
   const nodes = new Map<string, NodeState>();
   const edges = new Map<string, EdgeState>();
   const nodeIds = signal<readonly string[]>([]);
@@ -30,7 +40,7 @@ export function createStore(): Store {
     edgeIds.value.filter((id) => edges.get(id)?.selected.value),
   );
 
-  return {
+  const store: Store = {
     nodeIds,
     nodes,
     edgeIds,
@@ -43,6 +53,8 @@ export function createStore(): Store {
     interaction: signal('idle'),
     readonly: signal(false),
   };
+  if (opts.resolveEdgeType) resolvers.set(store, opts.resolveEdgeType);
+  return store;
 }
 
 const flagsOf = (n: FlowNode): NodeFlags => ({
@@ -79,20 +91,49 @@ export const edgePropsOf = (e: FlowEdge): EdgeProps => {
   return p;
 };
 
+/** Mitte eines gemessenen Handles in Flow-Koordinaten, oder `null`, solange es nicht gemessen ist. */
+function handlePoint(
+  node: NodeState | undefined,
+  handleId: string,
+  kind: 'source' | 'target',
+): { x: number; y: number; side: Side } | null {
+  if (!node) return null;
+  const hb = node.handles.value.find((x) => x.id === handleId && x.kind === kind);
+  if (!hb) return null;
+  const p = node.position.value;
+  return { x: p.x + hb.x + hb.width / 2, y: p.y + hb.y + hb.height / 2, side: hb.side };
+}
+
 /**
- * Legt den EdgeState an. `path` ist hier ein Platzhalter (`null`); P4 ersetzt ihn durch das Computed
- * aus Positionen und Handle-Bounds (braucht Messung).
+ * Legt den EdgeState an. `path` ist ein Computed aus Positionen und gemessenen Handle-Bounds beider
+ * Nodes und dem Edge-Typ; `null`, solange nicht messbar (oder ohne `store`/Resolver).
  */
-export function createEdgeState(e: FlowEdge): EdgeState {
+export function createEdgeState(e: FlowEdge, store?: Store): EdgeState {
+  const props = signal(edgePropsOf(e));
+  const resolve = store ? resolvers.get(store) : undefined;
+  const path = computed<PathResult | null>(() => {
+    if (!store || !resolve) return null;
+    const s = handlePoint(store.nodes.get(e.source), e.sourceHandle, 'source');
+    const t = handlePoint(store.nodes.get(e.target), e.targetHandle, 'target');
+    if (!s || !t) return null;
+    return resolve(props.value.type).path({
+      sourceX: s.x,
+      sourceY: s.y,
+      sourcePosition: s.side,
+      targetX: t.x,
+      targetY: t.y,
+      targetPosition: t.side,
+    });
+  });
   return {
     id: e.id,
     source: e.source,
     sourceHandle: e.sourceHandle,
     target: e.target,
     targetHandle: e.targetHandle,
-    props: signal(edgePropsOf(e)),
+    props,
     selected: signal(e.selected === true),
-    path: computed(() => null),
+    path,
   };
 }
 

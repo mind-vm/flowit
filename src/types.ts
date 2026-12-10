@@ -593,6 +593,82 @@ export interface Keymap {
   register(key: string, handler: KeyHandler): () => void;
 }
 
+/** Art des Ziels, auf dem ein Pointer gedrueckt wurde (FL-20, Reihenfolge Handle, Node, Edge, Pane). */
+export type PointerTargetKind = 'handle' | 'node' | 'edge' | 'pane';
+
+/** Vom Pointer-Arbiter klassifiziertes Ziel eines `pointerdown`. */
+export interface PointerTarget {
+  kind: PointerTargetKind;
+  /** Getroffenes Element: Handle, Node, Edge-Gruppe bzw. der Root bei `pane`. */
+  el: Element;
+  /** Bei `handle` und `node`. */
+  nodeId?: string;
+  /** Nur bei `handle`. */
+  handleId?: string;
+  handleKind?: 'source' | 'target';
+  /** Nur bei `edge`. */
+  edgeId?: string;
+  /** Innerhalb eines Formularelements oder `.nodrag`: Node-Gesten werden nicht gestartet. */
+  noDrag: boolean;
+  /** Innerhalb von `.nopan`: Pane-Gesten werden nicht gestartet. */
+  noPan: boolean;
+}
+
+/**
+ * Geste auf einem oder mehreren Zieltypen. Der Arbiter fragt passende Gesten absteigend nach
+ * `priority` (bei Gleichstand: Registrierungsreihenfolge); die erste mit Session gewinnt.
+ * Node-Gesten laufen nicht bei `noDrag`, Pane-Gesten nicht bei `noPan`.
+ */
+export interface TargetGesture {
+  id: string;
+  priority: number;
+  targets: PointerTargetKind[];
+  /** Liefert `null`, wenn die Geste fuer dieses Event nicht zustaendig ist. */
+  start(e: PointerEvent, target: PointerTarget): PaneGestureSession | null;
+}
+
+/** Klick, Doppelklick oder Kontextmenue auf einem klassifizierten Ziel. */
+export interface TapEvent {
+  type: 'click' | 'dblclick' | 'contextmenu';
+  event: MouseEvent | PointerEvent;
+  target: PointerTarget;
+}
+
+/** Laufende Zwei-Finger-Geste (Pinch). */
+export interface PinchSession {
+  move(a: PointerEvent, b: PointerEvent): void;
+  end(): void;
+}
+
+/** Zwei-Finger-Geste. Beim zweiten Pointer werden laufende Gesten abgebrochen und Pinch gestartet. */
+export interface PinchGesture {
+  /** Liefert `null`, wenn nicht zustaendig. */
+  start(a: PointerEvent, b: PointerEvent): PinchSession | null;
+}
+
+/** Pointer-Arbiter (ein `pointerdown`-Listener am Container, FL-20). */
+export interface PointerApi {
+  /** Gesten registrieren; Rueckgabe entfernt sie. */
+  register(g: TargetGesture): () => void;
+  /** Klicks (Pointer < 3 px bewegt), Doppelklicks, Kontextmenue; unabhaengig davon, welche Geste gewann. */
+  onTap(cb: (t: TapEvent) => void): () => void;
+  registerPinch(g: PinchGesture): () => void;
+  /** Klassifiziert ein Event-Ziel; `null` ausserhalb der Canvas-Layer (z. B. in `.flowit-ui`). */
+  classify(target: EventTarget | null): PointerTarget | null;
+}
+
+/** Viewport-Operationen der Flow-Instanz. P4 liefert synchrone Defaults, P5 ersetzt Member (Animation). */
+export interface ViewportApi {
+  setViewport(v: Viewport, opts?: { duration?: number }): void;
+  zoomIn(): void;
+  zoomOut(): void;
+  zoomTo(z: number): void;
+  fitView(opts?: FitViewOptions): void;
+}
+
+/** Interaktionsmodul (panzoom, drag, select, keyboard, connect): installiert sich und liefert den Cleanup. */
+export type Interaction = (ctx: FlowContext) => () => void;
+
 /**
  * Intern, aber fuer Plugins exportiert: gemeinsamer Kontext aller Module.
  * Neue Features haengen sich ueber die Erweiterungspunkte ein, statt `flow.ts` zu aendern.
@@ -611,6 +687,12 @@ export interface FlowContext {
   edgeDecorators: EdgeDecorator[];
   handleDecorators: HandleDecorator[];
   keymap: Keymap;
+  /** Pointer-Arbiter: Gesten und Taps registrieren (FL-20). */
+  readonly pointer: PointerApi;
+  /** Viewport-Operationen; `flow.setViewport/zoomIn/...` delegieren hierher. */
+  readonly viewportApi: ViewportApi;
+  /** Misst Groesse und Handle-Positionen eines Nodes neu (nach Layoutaenderungen ohne Resize). */
+  measureNode(id: string): void;
   /** Text fuer die ARIA-Live-Region. */
   announce(text: string): void;
 }

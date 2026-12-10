@@ -225,7 +225,7 @@ export function applyChanges(
           const e = c.edge;
           if (store.edges.has(e.id) || !store.nodes.has(e.source) || !store.nodes.has(e.target))
             break;
-          store.edges.set(e.id, createEdgeState(e));
+          store.edges.set(e.id, createEdgeState(e, store));
           indexEdge(store, e);
           store.edgeIds.value = [...store.edgeIds.peek(), e.id];
           applied.push({ type: 'edge.add', edge: { ...e, ...edgePropsOf(e) } });

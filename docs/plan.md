@@ -393,6 +393,7 @@ export interface BlueprintNodeData {
 | FL-25 | Tests: Vitest-Specs neben dem Modul (`*.test.ts`, Umgebung `happy-dom` nur wo nötig); Playwright-Specs `tests/e2e/<feature>.spec.ts` gegen Vite (`--host 0.0.0.0`, Port aus `FLOWIT_PORT`, Default 5317). CDN-Anfragen werden in E2E auf `node_modules/@tabler/core/dist` umgeleitet (devDependency) – offline und deterministisch. Nur Chromium, Touch per `hasTouch`-Kontext. | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
 | FL-26 | Demos laden `/dist/flowit.css` und `/dist/flowit.iife.js` (Vite liefert Repo-Root aus, `npm run dev` = esbuild-Watch + Vite); jede Demo nutzt die Demo-Shell aus `examples/shared/`. Je PR eine eigene Demo-Seite statt gemeinsamer Seiten. | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
 | FL-27 | IDs per `crypto.randomUUID()`, überschreibbar mit `options.generateId`. `fromJSON` prüft Version und Referenzen (Edges auf fehlende Nodes/Handles werden verworfen und gemeldet). | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
+| FL-28 | Core-Budget (FL-24) von 15 auf 20 kB gzip angehoben; IIFE (35 kB) und CSS (6 kB) bleiben. | Teamlead, 10.12.2026 |
 
 ---
 
@@ -545,6 +546,7 @@ Stand: umgesetzt in PR #8
 - **Akzeptanz:** E2E `tests/e2e/connect.spec.ts`: Source→Target legt Edge an; Drop daneben (innerhalb Radius)
   trifft; Drop ins Leere legt nichts an; `isValidConnection` false verhindert; Max-Connections; keine Duplikate;
   Connection-Line folgt dem Pointer und verschwindet danach; per Touch.
+Stand: umgesetzt in PR #9
 - **Dateien:** `src/interaction/connect.ts`, `src/render/overlay.ts` (+ Tests), `src/css/connect.css`,
   `tests/e2e/connect.spec.ts`. **Umfang:** ca. 700 Zeilen.
 
@@ -586,6 +588,7 @@ Stand: umgesetzt in PR #8
 - Stand: umgesetzt in PR #6
 
 ### P11 – Plugins Controls + MiniMap
+- **Stand:** umgesetzt in PR #10
 - **Inhalt:** `src/plugins/controls/` (Zoom +/−, Fit View, Lock = `readonly`; Tabler-Button-Optik über Tokens,
   Icons als inline-SVG per DOM-API, Position per Option), `src/plugins/minimap/` (eigenes SVG in `ctx.layers.ui`,
   Rechtecke je Node, Viewport-Rechteck, Klick/Drag verschiebt Viewport, Pin-/Node-Farbe per Callback);

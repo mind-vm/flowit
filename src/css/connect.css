@@ -1,1 +1,22 @@
-/* flowit: connect (plan 1.7), wird im jeweiligen PR gefuellt */
+/* flowit: connect (Connection-Line, Zustaende waehrend des Verbindens) */
+.flowit-connection-path {
+  fill: none;
+  stroke: var(--flowit-accent);
+  stroke-width: var(--flowit-edge-width);
+  stroke-dasharray: 6 4;
+  stroke-linecap: round;
+}
+.flowit-connection-line.is-invalid .flowit-connection-path {
+  stroke: var(--flowit-danger);
+}
+.flowit.is-connecting,
+.flowit.is-connecting .flowit-handle {
+  cursor: crosshair;
+}
+.flowit.is-connecting .flowit-handle.is-invalid {
+  cursor: not-allowed;
+}
+.flowit-handle.is-connecting {
+  border-color: var(--flowit-accent);
+  box-shadow: var(--flowit-focus-ring);
+}

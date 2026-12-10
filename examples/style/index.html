@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Stil-Referenz</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Stil-Referenz</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Statisches Markup nach plan 1.7, ohne JS-Logik. Ohne Tabler: <code>?tabler=0</code>.
+        </p>
+        <div class="flowit-demo-canvas">
+          <div class="flowit" id="style-flow" role="group" aria-label="Stil-Referenz">
+            <div class="flowit-bg"></div>
+            <div class="flowit-viewport">
+              <svg class="flowit-edges">
+                <g class="flowit-edge" data-id="e1">
+                  <path class="flowit-edge-hit" d="M 156 72 C 176 72, 176 152, 196 152" />
+                  <path class="flowit-edge-path" d="M 156 72 C 176 72, 176 152, 196 152" />
+                </g>
+              </svg>
+              <div class="flowit-nodes">
+                <div class="flowit-node" data-id="a" data-type="default" tabindex="0"
+                     style="transform: translate(16px, 40px); width: 140px; height: 64px">
+                  <div class="flowit-node-title">Eingabe</div>
+                  <div>Quelle</div>
+                  <div class="flowit-handle is-connected" data-handle="out" data-kind="source" data-side="right"></div>
+                </div>
+                <div class="flowit-node is-selected" data-id="b" data-type="default" tabindex="0"
+                     style="transform: translate(196px, 120px); width: 140px; height: 64px">
+                  <div class="flowit-node-title">Verarbeiten</div>
+                  <div>Ausgewählt</div>
+                  <div class="flowit-handle is-connected" data-handle="in" data-kind="target" data-side="left"></div>
+                  <div class="flowit-handle" data-handle="out" data-kind="source" data-side="right"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,58 @@
+/* Gemeinsame Demo-Styles. Funktioniert mit und ohne Tabler. */
+.flowit-demo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.flowit-demo-bar h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.flowit-demo-canvas {
+  height: min(70vh, 420px);
+  border: 1px solid var(--tblr-border-color-translucent, rgba(24, 36, 51, 0.12));
+  border-radius: var(--tblr-border-radius-lg, 8px);
+  overflow: hidden;
+}
+.flowit-demo-switch {
+  display: inline-flex;
+}
+.flowit-demo-switch button {
+  padding: 0.25rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--tblr-border-color, #dce1e7);
+  cursor: pointer;
+}
+.flowit-demo-switch button + button {
+  margin-left: -1px;
+}
+.flowit-demo-switch button:first-child {
+  border-radius: 4px 0 0 4px;
+}
+.flowit-demo-switch button:last-child {
+  border-radius: 0 4px 4px 0;
+}
+.flowit-demo-switch button.active {
+  color: #fff;
+  background: var(--tblr-primary, #066fd1);
+  border-color: var(--tblr-primary, #066fd1);
+}
+
+/* Ohne Tabler: minimale Seitenbasis, damit Light/Dark sichtbar ist. */
+[data-flowit-no-tabler] body {
+  margin: 0;
+  padding: 1rem;
+  color: #182433;
+  background: #fff;
+  font-family: system-ui, sans-serif;
+  font-size: 0.875rem;
+}
+[data-flowit-no-tabler][data-bs-theme="dark"] body {
+  color: #dce1e7;
+  background: #0f1722;
+}

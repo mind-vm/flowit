@@ -7,13 +7,14 @@
  */
 
 import { computed, effect, signal, untracked } from '@preact/signals-core';
-import type { Emitter } from './events.ts';
+import { type Emitter, emitSingles } from './events.ts';
 import { fitViewport } from './geometry/bounds.ts';
 import { clampZoom, zoomAt } from './geometry/coords.ts';
 import { createSpatialIndex } from './geometry/spatial.ts';
 import { CORE, localeOf, translator } from './i18n.ts';
 import { nodeRectOf, resolveEstimate } from './store/spatial.ts';
 import type {
+  ChangeSet,
   CullingApi,
   Flow,
   FlowContext,
@@ -224,6 +225,7 @@ export function createContext(deps: ContextDeps): ContextHandle {
   const { layers, emitter } = deps;
   const keymap = new Map<string, KeyHandler[]>();
   let lastAnnounce = '';
+  let ready = false;
   const locale = localeOf(layers.root, deps.options.locale);
   const t = translator(CORE, { locale, messages: deps.options.messages });
 
@@ -232,7 +234,17 @@ export function createContext(deps: ContextDeps): ContextHandle {
     flow: deps.flow,
     options: deps.options,
     layers,
-    emit: (name, payload) => emitter.emit(name, payload),
+    emit(name, payload) {
+      emitter.emit(name, payload);
+      // Einzel-Events (P35) folgen auf `changes`, egal wer es ausloest (API, Drag, Resizer, History).
+      if (name === 'changes') emitSingles(emitter.emit, deps.flow, payload as ChangeSet);
+      else if (name === 'rendered' && !ready) {
+        ready = true;
+        emitter.emit('ready', payload as FlowEventMap['rendered']);
+      }
+    },
+    collect: (name, payload) => emitter.collect(name, payload),
+    hasListeners: (name) => emitter.has(name),
     gestures: {
       register: (g) =>
         deps.pointer.register({

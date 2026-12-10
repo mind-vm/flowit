@@ -93,6 +93,7 @@ describe('checkConnection', () => {
     ctx.connectionValidators.push(() => ({ ok: false, reason: 'Typ passt nicht' }));
     expect(checkConnection(ctx, c('a', 'b'))).toEqual({
       ok: false,
+      code: 'validator',
       reason: 'Typ passt nicht',
       replace: [],
     });

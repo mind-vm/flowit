@@ -210,6 +210,14 @@ export interface HandleRef {
  * Event-Map von `flow.on(name, cb)`. Namen klein und ohne Praefix;
  * die Web Component spiegelt sie als `CustomEvent('flowit:<name>', { detail, bubbles: true })`.
  */
+export interface BeforeDeleteEvent {
+  nodes: FlowNode[];
+  edges: FlowEdge[];
+  preventDefault(): void;
+  /** Haengt eine asynchrone Bestaetigung an; `false` lehnt ab. */
+  waitUntil(p: Promise<unknown>): void;
+}
+
 export interface FlowEventMap {
   /** Nach dem Anwenden jeder Dokumentaenderung. */
   changes: ChangeSet;
@@ -247,6 +255,48 @@ export interface FlowEventMap {
   selectionchange: { nodes: string[]; edges: string[] };
   /** Doppelklick auf eine Edge (Etappe 2, FL-39); `position` in Flow-Koordinaten. */
   edgedblclick: { edge: FlowEdge; position: XY; event: MouseEvent };
+  /** Zeiger betritt/verlaesst einen Node bzw. eine Edge (P35; Delegation am Root, nicht fuer Touch). */
+  nodemouseenter: { id: string; event: PointerEvent };
+  nodemouseleave: { id: string; event: PointerEvent };
+  edgemouseenter: { id: string; event: PointerEvent };
+  edgemouseleave: { id: string; event: PointerEvent };
+  /** Einzel-Events aus nicht-transienten `changes` (P35), je Change eines, nach `changes`. */
+  nodeadd: { node: FlowNode; origin: ChangeOrigin };
+  noderemove: { node: FlowNode; origin: ChangeOrigin };
+  /** `fields` = geaenderte Schluessel von `patch`; `node` = Stand nach der Aenderung (falls noch vorhanden). */
+  nodeupdate: {
+    id: string;
+    node?: FlowNode;
+    patch: NodePatch;
+    prev: NodePatch;
+    fields: string[];
+    origin: ChangeOrigin;
+  };
+  edgeadd: { edge: FlowEdge; origin: ChangeOrigin };
+  edgeremove: { edge: FlowEdge; origin: ChangeOrigin };
+  edgeupdate: {
+    id: string;
+    edge?: FlowEdge;
+    patch: EdgePatch;
+    prev: EdgePatch;
+    fields: string[];
+    origin: ChangeOrigin;
+  };
+  /**
+   * Eine Verbindung wurde beim Loslassen abgelehnt (P35). `reason` ist lokalisiert, `code` stabil:
+   * `node-missing`, `direction`, `self`, `not-connectable`, `exists`, `validator`, `validator-error`, `custom`, `max`.
+   */
+  connectreject: { connection: Connection; reason: string; code: string };
+  /**
+   * Vor dem Loeschen per Taste, Kontextmenue oder `flow.deleteSelection()` (P35). Nichts wird geloescht, bis alle
+   * Antworten da sind. Ablehnen: `preventDefault()`, Rueckgabe `false`/`Promise<false>` oder `waitUntil(p)` mit `false`.
+   */
+  beforedelete: BeforeDeleteEvent;
+  /** HTML5-Drop auf die Flaeche (P35); `position` in Flow-Koordinaten. */
+  drop: { position: XY; dataTransfer: DataTransfer | null; event: DragEvent };
+  panedblclick: { position: XY; event: MouseEvent };
+  /** Einmal, nach dem ersten `rendered` (P35). */
+  ready: { mounted: number; total: number };
   /**
    * Die Mount-Warteschlange ist leer (Etappe 2, FL-39): ohne Culling einmal nach dem synchronen Aufbau
    * (per Microtask, Listener direkt nach `createFlow` sehen es), mit Culling (P23) nach dem gestueckelten
@@ -354,6 +404,10 @@ export interface FlowOptions {
   isValidConnection?: (c: Connection, flow: Flow) => boolean;
   /** Veto/Umbau vor dem Anwenden. Rueckgabe `[]` verwirft alles (FL-15, uncontrolled). */
   filterChanges?: (changes: FlowChange[]) => FlowChange[];
+  /** Alternative zu `flow.on('beforedelete')`: `false` oder `Promise<false>` verhindert das Loeschen (P35). */
+  onBeforeDelete?: (e: BeforeDeleteEvent) => unknown;
+  /** `dragover` annehmen (und `drop` ermoeglichen), auch ohne `drop`-Listener (P35). */
+  acceptDrop?: boolean;
   /** Tasten, die die Selektion loeschen. Default: `['Backspace', 'Delete']`. */
   deleteKeys?: string[];
   /** Nur-Lesen: keine Drag-/Connect-/Loesch-Interaktion. */
@@ -463,6 +517,8 @@ export interface Flow {
   // Serialisierung
   toJSON(): FlowJSON;
   fromJSON(json: FlowJSON): void;
+  /** Loescht die Selektion (mit `beforedelete`); `true`, wenn geloescht wurde (P35). */
+  deleteSelection(): Promise<boolean>;
 
   // Events, Erweiterung, Lebenszyklus
   /** Registriert einen Listener; Rueckgabe entfernt ihn wieder. */
@@ -615,7 +671,8 @@ export interface PaneGesture {
 export type DragModifier = (pos: XY, node: FlowNode, ctx: FlowContext) => XY;
 
 /** Ergebnis einer Verbindungspruefung mit optionaler Begruendung. */
-export type ConnectionCheck = { ok: boolean; reason?: string };
+/** `code` (optional, stabil, z. B. `bp-cycle`) landet in `connectreject.code`; Default `validator`. */
+export type ConnectionCheck = { ok: boolean; reason?: string; code?: string };
 
 /**
  * Validator fuer Verbindungen. `ctx.connectionValidators` bilden eine Kette, alle muessen
@@ -744,6 +801,10 @@ export interface FlowContext {
   readonly layers: FlowLayers;
   /** Loest ein Event aus (typisiert wie `flow.on`). */
   emit<K extends keyof FlowEventMap>(name: K, payload: FlowEventMap[K]): void;
+  /** Wie `emit`, liefert aber die Rueckgaben der Listener (fuer `beforedelete`). */
+  collect<K extends keyof FlowEventMap>(name: K, payload: FlowEventMap[K]): unknown[];
+  /** Ob fuer das Event mindestens ein Listener haengt. */
+  hasListeners(name: keyof FlowEventMap): boolean;
   gestures: { register(g: PaneGesture): () => void };
   /** Wird in Reihenfolge angewendet (Snap zuerst). */
   dragModifiers: DragModifier[];

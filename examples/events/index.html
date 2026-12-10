@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Events</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Live-Log aller Events von <code>flow.on(...)</code>. Referenz: <code>docs/events.md</code>. Nodes verbinden
+          (auch absichtlich falsch: Ausgang auf Ausgang), löschen (Entf), ziehen, hovern; das Chip unten auf die Fläche
+          ziehen löst <code>drop</code> aus.
+        </p>
+        <div class="row row-cards">
+          <div class="col-lg-8">
+            <div class="flowit-demo-canvas" id="canvas"></div>
+            <div class="mt-3 d-flex flex-wrap gap-3 align-items-center">
+              <span class="badge bg-blue-lt" id="chip" draggable="true">Chip auf die Fläche ziehen</span>
+              <label class="form-label mb-0" for="del">Löschen (<code>beforedelete</code>):</label>
+              <select id="del" class="form-select form-select-sm w-auto">
+                <option value="allow">erlauben</option>
+                <option value="deny">ablehnen (preventDefault)</option>
+                <option value="async">async bestätigen (400 ms)</option>
+                <option value="asyncdeny">async ablehnen (400 ms)</option>
+              </select>
+            </div>
+          </div>
+          <div class="col-lg-4">
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title">Event-Log</h3>
+                <div class="card-actions"><button class="btn btn-sm" id="clear">Leeren</button></div>
+              </div>
+              <div class="card-body border-bottom py-2" id="filters"></div>
+              <div class="list-group list-group-flush overflow-auto" id="log" style="max-height: 420px" aria-live="off"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const GROUPS = {
+        Zeiger: ['nodeclick', 'nodedblclick', 'edgeclick', 'edgedblclick', 'paneclick', 'panedblclick', 'contextmenu', 'nodemouseenter', 'nodemouseleave', 'edgemouseenter', 'edgemouseleave'],
+        Dokument: ['changes', 'nodeadd', 'noderemove', 'nodeupdate', 'edgeadd', 'edgeremove', 'edgeupdate'],
+        Verbinden: ['connectstart', 'connect', 'connectend', 'connectreject'],
+        Ziehen: ['nodedragstart', 'nodedrag', 'nodedragstop'],
+        Auswahl: ['selectionchange'],
+        Löschen: ['beforedelete', 'drop'],
+        Ansicht: ['viewportchange', 'viewportchangeend'],
+        Lebenszyklus: ['init', 'rendered', 'ready'],
+      };
+      // Laute Gruppen starten ausgeblendet.
+      const enabled = new Set(Object.keys(GROUPS).filter((g) => g !== 'Ansicht'));
+      const groupOf = (name) => Object.keys(GROUPS).find((g) => GROUPS[g].includes(name));
+
+      const log = document.getElementById('log');
+      const summary = (name, e) => {
+        if (e?.id) return e.id;
+        if (e?.node) return e.node.id;
+        if (e?.edge) return e.edge.id;
+        if (name === 'changes') return `${e.changes.length} · ${e.origin}${e.transient ? ' · transient' : ''}`;
+        if (name === 'connectreject') return `${e.code}: ${e.reason}`;
+        if (name === 'beforedelete') return `${e.nodes.length} Nodes, ${e.edges.length} Edges`;
+        if (e?.position) return `${Math.round(e.position.x)}, ${Math.round(e.position.y)}`;
+        if (e?.nodes) return e.nodes.map((n) => n.id ?? n).join(',');
+        return '';
+      };
+      const add = (name, e) => {
+        const row = document.createElement('div');
+        row.className = 'list-group-item py-1 d-flex justify-content-between gap-2';
+        row.dataset.event = name;
+        row.dataset.group = groupOf(name);
+        row.classList.toggle('d-none', !enabled.has(row.dataset.group));
+        const a = document.createElement('code');
+        a.textContent = name;
+        const b = document.createElement('span');
+        b.className = 'text-secondary text-truncate';
+        b.textContent = summary(name, e);
+        row.append(a, b);
+        log.prepend(row);
+        while (log.children.length > 200) log.lastChild.remove();
+      };
+      // Filter je Gruppe.
+      const filters = document.getElementById('filters');
+      for (const g of Object.keys(GROUPS)) {
+        const label = document.createElement('label');
+        label.className = 'form-check form-check-inline mb-0';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.className = 'form-check-input';
+        input.checked = enabled.has(g);
+        input.dataset.group = g;
+        input.addEventListener('change', () => {
+          if (input.checked) enabled.add(g);
+          else enabled.delete(g);
+          for (const row of log.children) row.classList.toggle('d-none', !enabled.has(row.dataset.group));
+        });
+        const span = document.createElement('span');
+        span.className = 'form-check-label';
+        span.textContent = g;
+        label.append(input, span);
+        filters.append(label);
+      }
+      document.getElementById('clear').addEventListener('click', () => log.replaceChildren());
+
+      const flow = createFlow(document.getElementById('canvas'), {
+        nodes: [
+          { id: 'a', type: 'default', position: { x: 40, y: 60 }, data: { label: 'Start' } },
+          { id: 'b', type: 'default', position: { x: 300, y: 40 }, data: { label: 'Mitte' } },
+          { id: 'c', type: 'default', position: { x: 300, y: 160 }, data: { label: 'Ende' } },
+        ],
+        edges: [{ id: 'e1', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' }],
+        snapToGrid: [10, 10],
+        plugins: [plugins.history.history(), plugins.contextMenu.contextMenu()],
+      });
+      window.flow = flow;
+      for (const names of Object.values(GROUPS)) {
+        for (const name of names) {
+          if (name === 'beforedelete') continue;
+          flow.on(name, (e) => add(name, e));
+        }
+      }
+      const del = document.getElementById('del');
+      flow.on('beforedelete', (e) => {
+        add('beforedelete', e);
+        const mode = del.value;
+        if (mode === 'deny') e.preventDefault();
+        else if (mode === 'async' || mode === 'asyncdeny')
+          e.waitUntil(new Promise((r) => setTimeout(() => r(mode === 'async'), 400)));
+      });
+      // Drop-Chip: `drop` liefert die Flow-Koordinaten.
+      document.getElementById('chip').addEventListener('dragstart', (e) => {
+        e.dataTransfer.setData('text/plain', 'chip');
+        e.dataTransfer.effectAllowed = 'copy';
+      });
+      let n = 0;
+      flow.on('drop', ({ position }) =>
+        flow.addNodes({ id: `drop-${++n}`, type: 'default', position, data: { label: `Drop ${n}` } }),
+      );
+    </script>
+  </body>
+</html>

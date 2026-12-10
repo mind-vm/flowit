@@ -57,6 +57,21 @@ const EVENTS: Record<keyof FlowEventMap, true> = {
   selectionchange: true,
   edgedblclick: true,
   rendered: true,
+  nodemouseenter: true,
+  nodemouseleave: true,
+  edgemouseenter: true,
+  edgemouseleave: true,
+  nodeadd: true,
+  noderemove: true,
+  nodeupdate: true,
+  edgeadd: true,
+  edgeremove: true,
+  edgeupdate: true,
+  connectreject: true,
+  beforedelete: true,
+  drop: true,
+  panedblclick: true,
+  ready: true,
   viewportchange: true,
   viewportchangeend: true,
   init: true,
@@ -377,12 +392,28 @@ export class FlowitEditorElement extends HTMLElement {
     this.#mounted = true;
 
     for (const name of Object.keys(EVENTS) as (keyof FlowEventMap)[]) {
+      if (name === 'beforedelete') continue;
       this.#offs.push(
         flow.on(name, (detail) => {
           this.dispatchEvent(new CustomEvent(`flowit:${name}`, { detail, bubbles: true }));
         }),
       );
     }
+    // `beforedelete`: cancelable DOM-Event; `detail.waitUntil(promise)` fuer asynchrone Bestaetigung.
+    this.#offs.push(
+      flow.on('beforedelete', (e) => {
+        const waits: Promise<unknown>[] = [];
+        const detail = { ...e, waitUntil: (p: Promise<unknown>) => void waits.push(p) };
+        const ev = new CustomEvent('flowit:beforedelete', {
+          detail,
+          bubbles: true,
+          cancelable: true,
+        });
+        this.dispatchEvent(ev);
+        if (ev.defaultPrevented) return false;
+        return waits.length ? Promise.all(waits).then((r) => r.every((v) => v !== false)) : true;
+      }),
+    );
     this.#offs.push(
       flow.on('changes', (set) => {
         this.#syncInput();

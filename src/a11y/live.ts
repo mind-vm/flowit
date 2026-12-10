@@ -63,6 +63,18 @@ export function describeChanges(
   return out.join('. ');
 }
 
+/** Sagt „Node n von N: Titel“ an (Tab-Navigation ueber gecullte Nodes, P24). */
+export function announcePosition(ctx: FlowContext, id: string): void {
+  const node = getNode(ctx.store, id);
+  if (!node) return;
+  const label = (ctx.options.nodeAriaLabel ?? defaultNodeLabel)(node);
+  const n = ctx.store.nodeIds.peek().indexOf(id) + 1;
+  const fmt = (v: number) => v.toLocaleString(ctx.locale);
+  ctx.announce(
+    ctx.t('live.position', { n: fmt(n), total: fmt(ctx.store.nodeIds.peek().length), label }),
+  );
+}
+
 export function mountA11y(ctx: FlowContext): () => void {
   const { store, layers, flow } = ctx;
   const label = ctx.options.nodeAriaLabel ?? defaultNodeLabel;

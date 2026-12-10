@@ -271,6 +271,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   nächsten (außerhalb des Viewports), Viewport pannt, Live-Region-Text; Shift+Tab zurück; Pfeiltasten am Rand
   pannen mit; Delete per Tastatur auf einem per Tab erreichten Node; `a11y.spec.ts` unverändert grün.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 350 Zeilen.
+- **Stand:** umgesetzt in PR #31
 
 ### P25 – Plugins auf Store und Index
 - **Ziel:** MiniMap, Box-Select und Helper Lines skalieren auf 10.000 Nodes und arbeiten nur auf Store/Index (FL-35).

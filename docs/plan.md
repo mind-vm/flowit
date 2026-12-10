@@ -502,6 +502,7 @@ P1/P4/P8/P10/P15 (Plugins werden automatisch gefunden).
 - **Dateien:** `src/flow.ts`, `src/context.ts`, `src/registry.ts`, `src/render/**`, `src/interaction/**`,
   `src/store/store.ts` (nur `path`-Computed), `src/index.ts`, `examples/basic/**`, `tests/e2e/render.spec.ts`.
 - **Umfang:** ca. 1.400 Zeilen.
+- **Stand:** umgesetzt in PR #5
 
 ### P5 – Pan, Zoom, Pinch, Fit View
 - **Inhalt:** `src/interaction/panzoom.ts`: Pan per Pane-Drag (Geste über `ctx.gestures`, niedrigste Priorität),

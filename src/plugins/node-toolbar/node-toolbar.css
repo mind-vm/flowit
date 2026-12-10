@@ -1,0 +1,63 @@
+/* flowit: node-toolbar (Tabler-Button-Group-Optik, Tokens --flowit-toolbar-*) */
+.flowit {
+  --flowit-toolbar-bg: var(--tblr-bg-surface, #fff);
+  --flowit-toolbar-border: var(--tblr-border-color, #dce1e7);
+  --flowit-toolbar-radius: var(--tblr-border-radius, 4px);
+  --flowit-toolbar-shadow: var(--tblr-shadow, 0 4px 12px rgba(24, 36, 51, 0.12));
+  --flowit-toolbar-color: var(--tblr-body-color, #182433);
+  --flowit-toolbar-hover-bg: var(--tblr-active-bg, rgba(6, 111, 209, 0.06));
+}
+.flowit-ui > .flowit-node-toolbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  color: var(--flowit-toolbar-color);
+  background: var(--flowit-toolbar-bg);
+  border: 1px solid var(--flowit-toolbar-border);
+  border-radius: var(--flowit-toolbar-radius);
+  box-shadow: var(--flowit-toolbar-shadow);
+  font-family: var(--flowit-font);
+  font-size: var(--flowit-font-size);
+  white-space: nowrap;
+  cursor: default;
+}
+.flowit-node-toolbar[hidden] {
+  display: none;
+}
+.flowit-tb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.375rem;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--flowit-toolbar-radius) - 1px);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s ease-in-out, color 0.15s ease-in-out;
+}
+.flowit-tb-btn:hover {
+  background: var(--flowit-toolbar-hover-bg);
+  color: var(--flowit-accent);
+}
+.flowit-tb-btn.is-danger:hover {
+  background: color-mix(in srgb, var(--flowit-danger) 10%, transparent);
+  color: var(--flowit-danger);
+}
+.flowit-tb-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--flowit-focus-ring);
+}
+@media (pointer: coarse) {
+  .flowit-tb-btn {
+    min-width: 2.5rem;
+    height: 2.5rem;
+  }
+}

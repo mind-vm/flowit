@@ -1,0 +1,138 @@
+/**
+ * Plugin `controls` (P11): Zoom +/-, Fit View und Lock (= `readonly`) als Tabler-artige Button-Gruppe in `ctx.layers.ui`.
+ * Alles Zustandsbehaftete laeuft ueber Store-Signale; Icons sind per DOM-API gebaute Inline-SVGs.
+ */
+
+import { effect } from '@preact/signals-core';
+import { h, setClass, svg } from '../../render/dom.ts';
+import type { FitViewOptions, FlowPlugin } from '../../types.ts';
+
+export type CornerPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+export interface ControlsOptions {
+  /** Ecke im Editor. Default `'bottom-left'`. */
+  position?: CornerPosition;
+  /** Zoom-Buttons (+/-). Default `true`. */
+  showZoom?: boolean;
+  /** Fit-View-Button. Default `true`. */
+  showFitView?: boolean;
+  /** Lock-Button (schaltet `readonly`). Default `true`. */
+  showLock?: boolean;
+  /** `'horizontal'` stellt die Buttons nebeneinander. Default `'vertical'`. */
+  orientation?: 'vertical' | 'horizontal';
+  /** Optionen fuer den Fit-View-Button. */
+  fitViewOptions?: FitViewOptions;
+  /** Beschriftungen (aria-label/title). */
+  labels?: Partial<Record<'zoomIn' | 'zoomOut' | 'fitView' | 'lock' | 'unlock', string>>;
+}
+
+/** Tabler-Icons-artige Pfade (24x24, Strich 2). */
+const ICONS = {
+  plus: ['M12 5l0 14', 'M5 12l14 0'],
+  minus: ['M5 12l14 0'],
+  fit: [
+    'M4 8v-2a2 2 0 0 1 2 -2h2',
+    'M4 16v2a2 2 0 0 0 2 2h2',
+    'M16 4h2a2 2 0 0 1 2 2v2',
+    'M16 20h2a2 2 0 0 0 2 -2v-2',
+  ],
+  lock: ['M8 11v-4a4 4 0 1 1 8 0v4'],
+  unlock: ['M8 11v-5a4 4 0 0 1 8 0'],
+} as const;
+
+function icon(kind: keyof typeof ICONS): SVGSVGElement {
+  const s = svg('svg', {
+    class: 'flowit-icon',
+    viewBox: '0 0 24 24',
+    width: 20,
+    height: 20,
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 2,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  });
+  if (kind === 'lock' || kind === 'unlock') {
+    s.append(svg('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }));
+    s.append(svg('circle', { cx: 12, cy: 16, r: 1 }));
+  }
+  for (const d of ICONS[kind]) s.append(svg('path', { d }));
+  return s;
+}
+
+function button(kind: string, label: string, ic: SVGSVGElement): HTMLButtonElement {
+  return h(
+    'button',
+    {
+      type: 'button',
+      class: `flowit-controls-btn is-${kind} nodrag nopan`,
+      'aria-label': label,
+      title: label,
+    },
+    ic,
+  );
+}
+
+/** Legt die Controls an. Verwendung: `flow.use(controls({ position: 'bottom-left' }))`. */
+export function controls(options: ControlsOptions = {}): FlowPlugin {
+  return {
+    name: 'controls',
+    install(flow, ctx) {
+      const o = options;
+      const L = o.labels ?? {};
+      const box = h('div', {
+        class: `flowit-controls is-${o.position ?? 'bottom-left'} is-${o.orientation ?? 'vertical'}`,
+        role: 'group',
+        'aria-label': 'Ansicht',
+      });
+      const stops: (() => void)[] = [];
+      const { viewport, readonly } = ctx.store;
+
+      if (o.showZoom !== false) {
+        const zin = button('zoom-in', L.zoomIn ?? 'Vergrößern', icon('plus'));
+        const zout = button('zoom-out', L.zoomOut ?? 'Verkleinern', icon('minus'));
+        zin.addEventListener('click', () => flow.zoomIn());
+        zout.addEventListener('click', () => flow.zoomOut());
+        box.append(zin, zout);
+        stops.push(
+          effect(() => {
+            const z = viewport.value.zoom;
+            zin.disabled = z >= (ctx.options.maxZoom ?? 4) - 1e-6;
+            zout.disabled = z <= (ctx.options.minZoom ?? 0.1) + 1e-6;
+          }),
+        );
+      }
+      if (o.showFitView !== false) {
+        const fit = button('fit-view', L.fitView ?? 'Alles einpassen', icon('fit'));
+        fit.addEventListener('click', () => flow.fitView(o.fitViewOptions));
+        box.append(fit);
+      }
+      if (o.showLock !== false) {
+        const lock = button('lock', L.lock ?? 'Bearbeiten sperren', icon('unlock'));
+        lock.addEventListener('click', () => flow.setReadonly(!readonly.peek()));
+        box.append(lock);
+        stops.push(
+          effect(() => {
+            const on = readonly.value;
+            const label = on
+              ? (L.unlock ?? 'Bearbeiten freigeben')
+              : (L.lock ?? 'Bearbeiten sperren');
+            lock.setAttribute('aria-pressed', String(on));
+            lock.setAttribute('aria-label', label);
+            lock.title = label;
+            setClass(lock, 'is-active', on);
+            lock.replaceChildren(icon(on ? 'lock' : 'unlock'));
+          }),
+        );
+      }
+
+      ctx.layers.ui.append(box);
+      return () => {
+        for (const s of stops) s();
+        box.remove();
+      };
+    },
+  };
+}

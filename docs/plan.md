@@ -588,6 +588,7 @@ Stand: umgesetzt in PR #9
 - Stand: umgesetzt in PR #6
 
 ### P11 – Plugins Controls + MiniMap
+- **Stand:** umgesetzt in PR #10
 - **Inhalt:** `src/plugins/controls/` (Zoom +/−, Fit View, Lock = `readonly`; Tabler-Button-Optik über Tokens,
   Icons als inline-SVG per DOM-API, Position per Option), `src/plugins/minimap/` (eigenes SVG in `ctx.layers.ui`,
   Rechtecke je Node, Viewport-Rechteck, Klick/Drag verschiebt Viewport, Pin-/Node-Farbe per Callback);
@@ -605,6 +606,7 @@ Stand: umgesetzt in PR #9
 - **Dateien:** `src/plugins/{box-select,helper-lines}/**`, `examples/comfort-edit/**`, Spec. **Umfang:** ca. 700 Zeilen.
 
 ### P13 – Plugins Node-Toolbar + Node-Resizer
+- **Stand:** umgesetzt in PR #11
 - **Inhalt:** `src/plugins/node-toolbar/` (Overlay über selektiertem Node in `ui`-Layer, Position aus
   `flowToScreen`, Inhalt per Render-Callback mit Element), `src/plugins/node-resizer/` (Ecken-/Kanten-Griffe,
   min/max, schreibt `width/height` als `node.update`, Node-Element bekommt feste Größe);

@@ -1,0 +1,60 @@
+/* flowit: node-resizer (Tabler-Optik, Tokens --flowit-resizer-*) */
+.flowit {
+  --flowit-resizer-color: var(--flowit-accent);
+  --flowit-resizer-handle-size: 9px;
+  --flowit-resizer-handle-bg: var(--tblr-bg-surface, #fff);
+}
+.flowit-ui > .flowit-resizer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 1px solid var(--flowit-resizer-color);
+  border-radius: var(--flowit-node-radius);
+  pointer-events: none;
+}
+.flowit-resizer[hidden] {
+  display: none;
+}
+.flowit-resize-handle {
+  --_s: var(--flowit-resizer-handle-size);
+  position: absolute;
+  box-sizing: border-box;
+  width: var(--_s);
+  height: var(--_s);
+  margin: calc(var(--_s) / -2);
+  background: var(--flowit-resizer-handle-bg);
+  border: 1.5px solid var(--flowit-resizer-color);
+  border-radius: 3px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.flowit-resize-handle::before {
+  /* groessere Trefferflaeche, v. a. fuer Touch */
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+@media (pointer: coarse) {
+  .flowit-resize-handle {
+    --_s: 14px;
+  }
+  .flowit-resize-handle::before {
+    inset: -10px;
+  }
+}
+.flowit-resize-handle:hover,
+.flowit-resize-handle.is-active {
+  background: var(--flowit-resizer-color);
+}
+.flowit-resize-handle.is-nw { top: 0; left: 0; cursor: nwse-resize; }
+.flowit-resize-handle.is-ne { top: 0; left: 100%; cursor: nesw-resize; }
+.flowit-resize-handle.is-se { top: 100%; left: 100%; cursor: nwse-resize; }
+.flowit-resize-handle.is-sw { top: 100%; left: 0; cursor: nesw-resize; }
+.flowit-resize-handle.is-n { top: 0; left: 50%; cursor: ns-resize; }
+.flowit-resize-handle.is-s { top: 100%; left: 50%; cursor: ns-resize; }
+.flowit-resize-handle.is-e { top: 50%; left: 100%; cursor: ew-resize; }
+.flowit-resize-handle.is-w { top: 50%; left: 0; cursor: ew-resize; }
+.flowit.is-panning .flowit-resize-handle {
+  cursor: inherit;
+}

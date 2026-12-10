@@ -3,7 +3,7 @@
 Vanilla-JS-Bibliothek für node-basierte Editoren (React-Flow-artig, plus Blueprint-Modus), passend zu Tabler UI.
 Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 
-- Konzept: `docs/fachkonzept.md`. **Plan, Architektur, Entscheidungen (FL-xx) und PR-Schnitt: `docs/plan.md`** – vor jeder Arbeit lesen.
+- Konzept: `docs/fachkonzept.md`. **Plan, Architektur, Entscheidungen (FL-xx) und PR-Schnitt: `docs/plan.md`** – vor jeder Arbeit lesen; Etappe 2 (P22..): `docs/plan-etappe2.md`.
 - Arbeitsweise: Teamlead plant, Subagenten setzen um; ein Thema = ein Worktree = ein PR. Kein Rebase/Force-Push, aktualisieren mit `git merge origin/main`.
 - Tests, Lint und Checks laufen lokal vor jedem PR; GitHub Actions baut nur.
 - Dev-Server an 0.0.0.0 binden, freien Port wählen, Link als `http://dolphin:<port>`.

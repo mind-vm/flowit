@@ -323,6 +323,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   nichts an; Leertaste auf der Fläche öffnet ungefiltert, Leertaste in einem Inline-Feld nicht; Texte de und en
   (`lang`); Screenshot Light/Dark mit und ohne Tabler.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 700 Zeilen.
+- **Stand:** umgesetzt in PR #26.
 
 ### P28 – Blueprint: Reroute-Knoten
 - **Ziel:** Edges lassen sich über Reroute-Punkte führen (FL-41).

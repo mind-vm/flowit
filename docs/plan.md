@@ -626,6 +626,7 @@ Stand: umgesetzt in PR #9
   kopierten Nodes, Duplizieren, Einfügen aus fremdem Text wird ignoriert; Menü öffnet an Position, Eintrag
   führt Aktion aus, schließt bei Escape/Klick außen.
 - **Dateien:** `src/plugins/{clipboard,context-menu}/**`, `examples/comfort-menu/**`, Spec. **Umfang:** ca. 700 Zeilen.
+- Stand: umgesetzt in PR #13
 
 ### P15 – Web Component `<flowit-editor>`
 - **Inhalt:** `src/wc/flowit-editor.ts` (light DOM; Startdaten aus Kind `<script type="application/json">`

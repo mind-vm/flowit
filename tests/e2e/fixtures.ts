@@ -1,0 +1,50 @@
+import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test as base, expect } from '@playwright/test';
+
+const tablerDist = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../../node_modules/@tabler/core/dist',
+);
+
+const types: Record<string, string> = {
+  css: 'text/css',
+  js: 'text/javascript',
+  map: 'application/json',
+};
+
+/**
+ * Test-Fixture für alle E2E-Specs (FL-25): leitet CDN-Anfragen für Tabler
+ * (jsDelivr/unpkg) auf das lokale devDependency `@tabler/core` um (offline,
+ * deterministisch) und sammelt Konsolenfehler in `consoleErrors`.
+ */
+export const test = base.extend<{ consoleErrors: string[] }>({
+  consoleErrors: async ({ page }, use) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(`console: ${m.text()}`);
+    });
+    await use(errors);
+  },
+  page: async ({ page }, use) => {
+    await page.route(
+      /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com)\/npm\/@tabler\/core[^/]*\/dist\//,
+      async (route) => {
+        const url = new URL(route.request().url());
+        const file = url.pathname.replace(/^.*\/dist\//, '');
+        try {
+          const body = await readFile(join(tablerDist, file));
+          const ext = file.split('.').pop() ?? '';
+          await route.fulfill({ body, contentType: types[ext] ?? 'application/octet-stream' });
+        } catch {
+          await route.fulfill({ status: 404, body: '' });
+        }
+      },
+    );
+    await use(page);
+  },
+});
+
+export { expect };

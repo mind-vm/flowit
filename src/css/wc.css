@@ -1,1 +1,13 @@
-/* flowit: wc (plan 1.7), wird im jeweiligen PR gefuellt */
+/* flowit: wc (<flowit-editor>, light DOM). Hoehe ueber --flowit-wc-height oder eigenes CSS am Element. */
+flowit-editor {
+  display: block;
+  position: relative;
+  height: var(--flowit-wc-height, 400px);
+  border: 1px solid var(--tblr-border-color-translucent, rgba(24, 36, 51, 0.12));
+  border-radius: var(--tblr-border-radius-lg, 8px);
+  overflow: hidden;
+}
+flowit-editor > script,
+flowit-editor > input[type="hidden"] {
+  display: none;
+}

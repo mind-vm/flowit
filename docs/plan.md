@@ -631,6 +631,7 @@ Stand: umgesetzt in PR #9
 - Stand: umgesetzt in PR #13
 
 ### P15 – Web Component `<flowit-editor>`
+- **Stand:** umgesetzt in PR #16.
 - **Inhalt:** `src/wc/flowit-editor.ts` (light DOM; Startdaten aus Kind `<script type="application/json">`
   oder Property `value`; Attribute `min-zoom`, `max-zoom`, `snap-grid`, `background`, `readonly`, `fit-view`,
   `blueprint` (Pin-Typen aus JSON-Kind `<script type="application/json" data-pin-types>`), `name` → verstecktes

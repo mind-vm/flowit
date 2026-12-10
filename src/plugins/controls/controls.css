@@ -1,0 +1,75 @@
+/* flowit plugin controls: Tabler-Button-Optik ueber --flowit-*-Tokens (Defaults auf --tblr-*). */
+.flowit-controls,
+.flowit-minimap {
+  --flowit-ui-bg: var(--tblr-bg-surface, #fff);
+  --flowit-ui-color: var(--tblr-body-color, #182433);
+  --flowit-ui-border: var(--tblr-border-color, #dce1e7);
+  --flowit-ui-radius: var(--tblr-border-radius, 4px);
+  --flowit-ui-shadow: var(--tblr-shadow-card, 0 1px 2px 0 rgba(24, 36, 51, 0.12));
+  --flowit-ui-hover: var(--tblr-bg-surface-secondary, #f6f8fb);
+  --flowit-ui-gap: 12px;
+}
+[data-bs-theme="dark"] .flowit-controls,
+[data-bs-theme="dark"] .flowit-minimap {
+  --flowit-ui-bg: var(--tblr-bg-surface, #182433);
+  --flowit-ui-color: var(--tblr-body-color, #dce1e7);
+  --flowit-ui-border: var(--tblr-border-color, #2c3a4d);
+  --flowit-ui-hover: var(--tblr-bg-surface-secondary, #151f2c);
+  --flowit-ui-shadow: var(--tblr-shadow-card, 0 1px 2px 0 rgba(0, 0, 0, 0.4));
+}
+.flowit-controls {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--flowit-ui-bg);
+  border: 1px solid var(--flowit-ui-border);
+  border-radius: var(--flowit-ui-radius);
+  box-shadow: var(--flowit-ui-shadow);
+  font-family: var(--flowit-font, inherit);
+}
+.flowit-controls.is-horizontal {
+  flex-direction: row;
+}
+.flowit-controls.is-top-left { top: var(--flowit-ui-gap); left: var(--flowit-ui-gap); }
+.flowit-controls.is-top-right { top: var(--flowit-ui-gap); right: var(--flowit-ui-gap); }
+.flowit-controls.is-bottom-left { bottom: var(--flowit-ui-gap); left: var(--flowit-ui-gap); }
+.flowit-controls.is-bottom-right { bottom: var(--flowit-ui-gap); right: var(--flowit-ui-gap); }
+.flowit-controls-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  color: var(--flowit-ui-color);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.flowit-controls-btn + .flowit-controls-btn {
+  border-top: 1px solid var(--flowit-ui-border);
+}
+.flowit-controls.is-horizontal .flowit-controls-btn + .flowit-controls-btn {
+  border-top: 0;
+  border-left: 1px solid var(--flowit-ui-border);
+}
+.flowit-controls-btn:hover:not(:disabled) {
+  background: var(--flowit-ui-hover);
+}
+.flowit-controls-btn:focus-visible {
+  outline: none;
+  box-shadow: inset var(--flowit-focus-ring);
+}
+.flowit-controls-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.flowit-controls-btn.is-active {
+  color: #fff;
+  background: var(--flowit-accent);
+}
+@media (max-width: 480px) {
+  .flowit-controls-btn { width: 2.75rem; height: 2.75rem; }
+}

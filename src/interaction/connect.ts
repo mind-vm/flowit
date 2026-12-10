@@ -1,10 +1,302 @@
-import type { Interaction } from '../types.ts';
+/**
+ * Verbinden (P7): Handle-Drag als Geste am Pointer-Arbiter (`targets: ['handle']`).
+ *
+ * Ablauf: Drag ab 3 px startet (`connectstart`, Draft in `store.connection`, den `render/overlay.ts` zeichnet),
+ * Treffer = Handle unter dem Zeiger (`elementFromPoint`), sonst naechster Gegen-Handle im Fangradius.
+ * Beim Loslassen: `connect`, dann EIN ChangeSet (`edge.remove` der ersetzten Edges + `edge.add`), `connectend`.
+ *
+ * Erweiterung (P8): `ctx.connectionValidators` (Kette, `boolean | {ok, reason}`), `options.isValidConnection`,
+ * `ctx.handleDecorators` (erhalten `maxConnections`/`dataType` der HandleDef). `checkConnection` ist exportiert.
+ */
+
+import { effect, untracked } from '@preact/signals-core';
+import { createId } from '../ids.ts';
+import { setClass } from '../render/dom.ts';
+import type {
+  Connection,
+  FlowChange,
+  FlowContext,
+  HandleRef,
+  Interaction,
+  PaneGestureSession,
+  PointerTarget,
+  XY,
+} from '../types.ts';
+
+const DEFAULT_RADIUS = 20;
+const START_SLOP = 3;
+const key = (nodeId: string, handleId: string) => `${nodeId}\0${handleId}`;
+
+/** Ergebnis von `checkConnection`; `replace` = Edges, die beim Anlegen ersetzt werden (replaceOnMax). */
+export interface ConnectionResult {
+  ok: boolean;
+  reason?: string;
+  replace: string[];
+}
+
+/** `maxConnections` je Handle, gefuellt ueber einen HandleDecorator (ctx kennt die Registry nicht). */
+const maxByCtx = new WeakMap<FlowContext, Map<string, number>>();
 
 /**
- * Stub (P7 fuellt nur diese Datei). Signatur: `(ctx: FlowContext) => cleanup`.
- * Anbindung ueber `ctx.pointer`, `ctx.gestures`, `ctx.keymap`, `ctx.dragModifiers` usw. (plan 1.8);
- * `flow.ts` bleibt unveraendert.
+ * Prueft eine Verbindung: Handles vorhanden und Richtung, kein Self-Loop, `connectable`, Duplikat,
+ * `ctx.connectionValidators`, `options.isValidConnection`, zuletzt `maxConnections` (mit `replaceOnMax`).
  */
-export const connect: Interaction = (_ctx) => {
-  return () => {};
+export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResult {
+  const { store, options } = ctx;
+  const no = (reason: string): ConnectionResult => ({ ok: false, reason, replace: [] });
+  const sn = store.nodes.get(c.source);
+  const tn = store.nodes.get(c.target);
+  if (!sn || !tn) return no('Node nicht gefunden');
+  const has = (n: typeof sn, id: string, kind: 'source' | 'target') =>
+    n.handles.peek().some((h) => h.id === id && h.kind === kind);
+  if (!has(sn, c.sourceHandle, 'source') || !has(tn, c.targetHandle, 'target'))
+    return no('Ungültige Richtung');
+  if (c.source === c.target) return no('Keine Verbindung zum selben Node');
+  if (!sn.flags.peek().connectable || !tn.flags.peek().connectable)
+    return no('Node nicht verbindbar');
+  const at = (nodeId: string, handleId: string) =>
+    [...(store.edgesByNode.get(nodeId) ?? [])].flatMap((id) => {
+      const e = store.edges.get(id);
+      return e &&
+        ((e.source === nodeId && e.sourceHandle === handleId) ||
+          (e.target === nodeId && e.targetHandle === handleId))
+        ? [e]
+        : [];
+    });
+  const sEdges = at(c.source, c.sourceHandle);
+  const tEdges = at(c.target, c.targetHandle);
+  if (sEdges.some((e) => e.target === c.target && e.targetHandle === c.targetHandle))
+    return no('Verbindung existiert bereits');
+
+  for (const v of ctx.connectionValidators) {
+    let r: ReturnType<typeof v>;
+    try {
+      r = v(c, ctx);
+    } catch (err) {
+      console.error('[flowit] Fehler in connectionValidator', err);
+      return no('Validierung fehlgeschlagen');
+    }
+    if (r === false) return no('Verbindung nicht erlaubt');
+    if (typeof r === 'object' && !r.ok) return no(r.reason ?? 'Verbindung nicht erlaubt');
+  }
+  if (options.isValidConnection && !options.isValidConnection(c, ctx.flow))
+    return no('Verbindung nicht erlaubt');
+
+  const max = maxByCtx.get(ctx);
+  const replace: string[] = [];
+  for (const [nodeId, handleId, edges] of [
+    [c.source, c.sourceHandle, sEdges],
+    [c.target, c.targetHandle, tEdges],
+  ] as const) {
+    const m = max?.get(key(nodeId, handleId));
+    if (m === undefined || edges.length < m) continue;
+    if (m === 1 && options.replaceOnMax) replace.push(...edges.map((e) => e.id));
+    else return no(`Höchstens ${m} Verbindung${m === 1 ? '' : 'en'}`);
+  }
+  return { ok: true, replace: [...new Set(replace)] };
+}
+
+/** Maximaler Abstand bis zum Treffer: Handle unter dem Zeiger, sonst naechster passender im Radius. */
+function findTarget(
+  ctx: FlowContext,
+  from: HandleRef,
+  e: PointerEvent,
+  flowPoint: XY,
+): HandleRef | null {
+  const want = from.kind === 'source' ? 'target' : 'source';
+  const el = document
+    .elementFromPoint(e.clientX, e.clientY)
+    ?.closest<HTMLElement>('.flowit-handle');
+  const nodeEl = el?.closest<HTMLElement>('.flowit-node');
+  if (el && nodeEl && ctx.layers.root.contains(el) && el.dataset.kind === want) {
+    return { nodeId: nodeEl.dataset.id ?? '', handleId: el.dataset.handle ?? '', kind: want };
+  }
+  const { store, options } = ctx;
+  const zoom = store.viewport.peek().zoom || 1;
+  let best: HandleRef | null = null;
+  let bestD = ((options.connectionRadius ?? DEFAULT_RADIUS) / zoom) ** 2;
+  for (const [nodeId, n] of store.nodes) {
+    if (nodeId === from.nodeId) continue;
+    const p = n.position.peek();
+    for (const hb of n.handles.peek()) {
+      if (hb.kind !== want) continue;
+      const d =
+        (p.x + hb.x + hb.width / 2 - flowPoint.x) ** 2 +
+        (p.y + hb.y + hb.height / 2 - flowPoint.y) ** 2;
+      if (d <= bestD) {
+        bestD = d;
+        best = { nodeId, handleId: hb.id, kind: want };
+      }
+    }
+  }
+  return best;
+}
+
+const handleEl = (ctx: FlowContext, r: HandleRef): HTMLElement | null => {
+  for (const n of ctx.layers.nodes.querySelectorAll<HTMLElement>('.flowit-node')) {
+    if (n.dataset.id !== r.nodeId) continue;
+    for (const h of n.querySelectorAll<HTMLElement>('.flowit-handle'))
+      if (h.dataset.handle === r.handleId) return h;
+  }
+  return null;
+};
+
+const toConnection = (a: HandleRef, b: HandleRef): Connection => {
+  const [s, t] = a.kind === 'source' ? [a, b] : [b, a];
+  return {
+    source: s.nodeId,
+    sourceHandle: s.handleId,
+    target: t.nodeId,
+    targetHandle: t.handleId,
+  };
+};
+
+export const connect: Interaction = (ctx) => {
+  const { store, layers } = ctx;
+  const max = new Map<string, number>();
+  maxByCtx.set(ctx, max);
+
+  // maxConnections der HandleDef merken; Eintraege entfernter Nodes verfallen mit dem Node.
+  const decorator = (h: { nodeId: string; id: string; maxConnections?: number }) => {
+    if (h.maxConnections === undefined) max.delete(key(h.nodeId, h.id));
+    else max.set(key(h.nodeId, h.id), h.maxConnections);
+  };
+  ctx.handleDecorators.unshift(decorator);
+  const stopPrune = effect(() => {
+    const ids = new Set(store.nodeIds.value);
+    untracked(() => {
+      for (const k of max.keys()) if (!ids.has(k.split('\0')[0] ?? '')) max.delete(k);
+    });
+  });
+
+  let active: PaneGestureSession | null = null;
+
+  const toFlow = (e: PointerEvent): XY => {
+    const r = layers.root.getBoundingClientRect();
+    return ctx.flow.screenToFlow({ x: e.clientX - r.left, y: e.clientY - r.top });
+  };
+
+  const start = (e: PointerEvent, t: PointerTarget): PaneGestureSession | null => {
+    if (store.readonly.peek() || !t.nodeId || !t.handleId || !t.el) return null;
+    const node = store.nodes.get(t.nodeId);
+    if (!node?.flags.peek().connectable) return null;
+    const from: HandleRef = {
+      nodeId: t.nodeId,
+      handleId: t.handleId,
+      kind: t.handleKind ?? 'source',
+    };
+    if (!node.handles.peek().some((h) => h.id === from.handleId && h.kind === from.kind))
+      return null;
+
+    let begun = false;
+    let done = false;
+    let marked: HTMLElement | null = null;
+    let result: ConnectionResult | null = null;
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+
+    const mark = (el: HTMLElement | null, ok: boolean | null) => {
+      if (marked && marked !== el) {
+        setClass(marked, 'is-valid', false);
+        setClass(marked, 'is-invalid', false);
+      }
+      marked = el;
+      if (el) {
+        setClass(el, 'is-valid', ok === true);
+        setClass(el, 'is-invalid', ok === false);
+      }
+    };
+
+    const update = (ev: PointerEvent) => {
+      const pointer = toFlow(ev);
+      const target = findTarget(ctx, from, ev, pointer);
+      result = target ? checkConnection(ctx, toConnection(from, target)) : null;
+      store.connection.value = {
+        from,
+        pointer,
+        target,
+        valid: result ? result.ok : null,
+        ...(result && !result.ok && result.reason ? { reason: result.reason } : {}),
+      };
+      mark(target ? handleEl(ctx, target) : null, result ? result.ok : null);
+    };
+
+    const finish = (ev: PointerEvent | null) => {
+      if (!begun || done) return;
+      done = true;
+      const draft = store.connection.peek();
+      const startEl = t.el as HTMLElement;
+      mark(null, null);
+      setClass(startEl, 'is-connecting', false);
+      setClass(layers.root, 'is-connecting', false);
+      store.connection.value = null;
+      store.interaction.value = 'idle';
+      active = null;
+      let made: Connection | null = null;
+      if (ev && draft?.target && result?.ok) {
+        const c = toConnection(from, draft.target);
+        ctx.emit('connect', c);
+        const id = (ctx.options.generateId ?? createId)();
+        const changes: FlowChange[] = [];
+        for (const rid of result.replace) {
+          const prev = ctx.flow.getEdge(rid);
+          if (prev) changes.push({ type: 'edge.remove', id: rid, prev });
+        }
+        changes.push({
+          type: 'edge.add',
+          edge: { id, ...c },
+        });
+        ctx.flow.applyChanges(changes, 'user');
+        if (ctx.flow.getEdge(id)) made = c;
+      }
+      ctx.emit('connectend', { connection: made });
+    };
+
+    const session: PaneGestureSession = {
+      move(ev) {
+        if (done) return;
+        if (!begun) {
+          if (Math.hypot(ev.clientX - x0, ev.clientY - y0) <= START_SLOP) return;
+          begun = true;
+          active = session;
+          store.interaction.value = 'connect';
+          setClass(t.el as HTMLElement, 'is-connecting', true);
+          setClass(layers.root, 'is-connecting', true);
+          ctx.emit('connectstart', from);
+        }
+        update(ev);
+      },
+      end(ev) {
+        if (!begun || done) return;
+        update(ev);
+        finish(ev);
+      },
+      cancel() {
+        finish(null);
+      },
+    };
+    return session;
+  };
+
+  const offGesture = ctx.pointer.register({
+    id: 'connect',
+    priority: 100,
+    targets: ['handle'],
+    start,
+  });
+  const offEsc = ctx.keymap.register('Escape', () => {
+    if (!active) return false;
+    active.cancel();
+    return true;
+  });
+
+  return () => {
+    active?.cancel();
+    offGesture();
+    offEsc();
+    stopPrune();
+    const i = ctx.handleDecorators.indexOf(decorator);
+    if (i >= 0) ctx.handleDecorators.splice(i, 1);
+    maxByCtx.delete(ctx);
+  };
 };

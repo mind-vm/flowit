@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Node-Toolbar und Node-Resizer</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Node-Toolbar und Node-Resizer</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Node anklicken: Toolbar (Kopieren, Löschen) und Griffe erscheinen. Größe: min 100×60, max 360×240.
+          Node „Frei“ hat keine Grenzen außer dem Standard.
+        </p>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const { nodeToolbar, toolbarButton } = plugins.nodeToolbar;
+      const { nodeResizer } = plugins.nodeResizer;
+      const io = [
+        { id: 'in', kind: 'target', side: 'left' },
+        { id: 'out', kind: 'source', side: 'right' },
+      ];
+      const flow = createFlow(document.getElementById('canvas'), {
+        nodeTypes: { default: { handles: io, render(node, el) {
+          const t = document.createElement('div');
+          t.className = 'flowit-node-title';
+          t.textContent = node.data.label ?? '';
+          el.append(t);
+        } } },
+        fitView: true,
+        nodes: [
+          { id: 'a', type: 'default', position: { x: 60, y: 200 }, data: { label: 'A' } },
+          { id: 'b', type: 'default', position: { x: 360, y: 160 }, data: { label: 'B (begrenzt)' }, width: 180, height: 100 },
+          { id: 'c', type: 'default', position: { x: 360, y: 340 }, data: { label: 'Frei' } },
+        ],
+        edges: [
+          { id: 'e1', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' },
+          { id: 'e2', source: 'a', sourceHandle: 'out', target: 'c', targetHandle: 'in' },
+        ],
+        plugins: [
+          nodeToolbar({
+            render(el, node, ctx) {
+              el.append(
+                toolbarButton({
+                  label: 'Kopieren',
+                  icon: 'copy',
+                  onClick: () =>
+                    ctx.flow.addNodes({
+                      ...node,
+                      id: `${node.id}-${Date.now()}`,
+                      position: { x: node.position.x + 30, y: node.position.y + 30 },
+                      selected: false,
+                    }),
+                }),
+                toolbarButton({
+                  label: 'Löschen',
+                  icon: 'trash',
+                  danger: true,
+                  onClick: () => ctx.flow.removeNodes([node.id]),
+                }),
+              );
+            },
+          }),
+          nodeResizer({
+            minWidth: 80,
+            minHeight: 40,
+            limits: (n) => (n.id === 'b' ? { minWidth: 100, minHeight: 60, maxWidth: 360, maxHeight: 240 } : undefined),
+          }),
+        ],
+      });
+      window.flow = flow;
+      window.changes = [];
+      flow.on('changes', (s) => window.changes.push(s));
+    </script>
+  </body>
+</html>

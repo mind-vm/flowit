@@ -464,6 +464,7 @@ P1/P4/P8/P10/P15 (Plugins werden automatisch gefunden).
   (normalisiert), ungültige Edges verworfen, falsche Version → Fehler, Emitter (on/off/once, Unsubscribe),
   `batch` löst Effects einmal aus.
 - **Dateien:** `src/store/**`, `src/events.ts`, `src/ids.ts` (+ Tests). **Umfang:** ca. 800 Zeilen.
+- Stand: umgesetzt in PR #4
 
 ### P3 – Theme-Tokens und Demo-Shell
 - **Ziel:** Tabler-passendes Aussehen der Grundelemente und eine einheitliche Demo-Umgebung.

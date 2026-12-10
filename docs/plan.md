@@ -479,6 +479,7 @@ P1/P4/P8/P10/P15 (Plugins werden automatisch gefunden).
   Light/Dark der Stil-Seite. `npm run size` CSS im Budget.
 - **Dateien:** `src/css/{tokens,base,node,handle,edge}.css`, `examples/shared/**`, `examples/style/**`,
   `tests/e2e/theme.spec.ts`. **Umfang:** ca. 400 Zeilen.
+- **Stand:** umgesetzt in PR #3
 
 ### P4 – Renderer und `createFlow`
 - **Ziel:** Ein Flow wird aus Optionen gerendert, folgt dem Store, ist per API änderbar und erweiterbar.

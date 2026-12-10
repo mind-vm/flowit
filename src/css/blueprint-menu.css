@@ -1,1 +1,86 @@
-/* Blueprint-Palette (P27): Positionierung und Max-Hoehe des Such-/Erstellmenues. */
+/* flowit: Blueprint-Palette (P27). Tabler-dropdown-menu-Optik; ohne Tabler lesbar ueber die Fallbacks. */
+.flowit {
+  --flowit-palette-bg: var(--tblr-bg-surface, #fff);
+  --flowit-palette-color: var(--tblr-body-color, #182433);
+  --flowit-palette-border: var(--tblr-border-color-translucent, rgba(24, 36, 51, 0.12));
+  --flowit-palette-radius: var(--tblr-border-radius, 4px);
+  --flowit-palette-shadow: var(--tblr-shadow-dropdown, 0 16px 24px rgba(24, 36, 51, 0.16));
+  --flowit-palette-hover: var(--tblr-active-bg, rgba(32, 107, 196, 0.08));
+  --flowit-palette-muted: var(--tblr-secondary, #667382);
+  --flowit-palette-width: 18rem;
+}
+[data-bs-theme="dark"] .flowit,
+.flowit[data-bs-theme="dark"] {
+  --flowit-palette-bg: var(--tblr-bg-surface, #182433);
+  --flowit-palette-color: var(--tblr-body-color, #dce1e7);
+  --flowit-palette-border: var(--tblr-border-color-translucent, rgba(255, 255, 255, 0.12));
+  --flowit-palette-hover: var(--tblr-active-bg, rgba(255, 255, 255, 0.08));
+  --flowit-palette-muted: var(--tblr-secondary, #8b97ab);
+}
+.flowit .flowit-palette {
+  position: absolute;
+  display: block;
+  z-index: 10;
+  inset: auto;
+  transform: none;
+  width: min(var(--flowit-palette-width), calc(100% - 8px));
+  margin: 0;
+  padding: 0.25rem;
+  color: var(--flowit-palette-color);
+  background: var(--flowit-palette-bg);
+  border: 1px solid var(--flowit-palette-border);
+  border-radius: var(--flowit-palette-radius);
+  box-shadow: var(--flowit-palette-shadow);
+  font-size: var(--flowit-font-size);
+  cursor: default;
+}
+.flowit .flowit-palette-search { padding: 0.25rem; }
+.flowit .flowit-palette-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.3rem 0.5rem;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--flowit-palette-border);
+  border-radius: calc(var(--flowit-palette-radius) - 1px);
+  font: inherit;
+}
+.flowit .flowit-palette-input:focus { outline: none; border-color: var(--flowit-accent); box-shadow: var(--flowit-focus-ring); }
+.flowit .flowit-palette-list { max-height: var(--flowit-palette-max-h, 18rem); overflow-y: auto; }
+.flowit .flowit-palette .dropdown-header {
+  margin: 0;
+  padding: 0.4rem 0.6rem 0.2rem;
+  color: var(--flowit-palette-muted);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.flowit .flowit-palette-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.35rem 0.6rem;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--flowit-palette-radius) - 1px);
+  cursor: pointer;
+}
+.flowit .flowit-palette-item.is-active,
+.flowit .flowit-palette-item:hover { background: var(--flowit-palette-hover); color: inherit; }
+.flowit .flowit-palette-pin {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--flowit-pin-color, var(--flowit-edge-color));
+  box-shadow: 0 0 0 1px var(--flowit-palette-muted);
+}
+.flowit .flowit-palette-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flowit .flowit-palette-note { flex: none; font-size: 0.75rem; color: var(--flowit-palette-muted); }
+.flowit .flowit-palette-more,
+.flowit .flowit-palette-empty { padding: 0.4rem 0.6rem; color: var(--flowit-palette-muted); }

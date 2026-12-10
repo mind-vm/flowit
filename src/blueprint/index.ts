@@ -18,7 +18,9 @@ import type {
   EdgeDecorator,
   FlowContext,
   FlowPlugin,
+  HandleRef,
   Store,
+  XY,
 } from '../types.ts';
 import { checkPins, type GraphEdge, needsConversion, wouldCycle } from './compat.ts';
 import { BP, bpT } from './messages.ts';
@@ -50,7 +52,14 @@ function pinType(
   return Array.isArray(data?.pins) ? data.pins.find((p) => p.id === handleId)?.dataType : undefined;
 }
 
-export function blueprint(options: BlueprintOptions): FlowPlugin {
+/** Blueprint-Plugin mit API (P27). */
+export interface BlueprintPlugin extends FlowPlugin {
+  /** Oeffnet das Such-/Erstellmenue an `at` (Flow-Koordinaten), mit `from` verbindet die Auswahl den Pin. */
+  openPalette(at: XY, from?: HandleRef): void;
+}
+
+export function blueprint(options: BlueprintOptions): BlueprintPlugin {
+  let openPalette: (at: XY, from?: HandleRef) => void = () => {};
   let tr: Translate = bpT;
   let reg: PinRegistry = createPinRegistry(options.pinTypes, tr('bp.exec'));
   const cycles = { data: false, exec: true, ...options.allowCycles };
@@ -76,6 +85,7 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
 
   return {
     name: 'blueprint',
+    openPalette: (at, from) => openPalette(at, from),
     install(flow, ctx) {
       const { store, layers } = ctx;
       tr = translator(BP, { locale: ctx.locale, messages: ctx.options.messages });
@@ -195,11 +205,13 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
       });
 
       const stopPalette = installPalette(ctx, options, tr);
+      openPalette = stopPalette.open;
       const stopReroute = installReroute(ctx, options, tr);
 
       return () => {
         stopReroute();
         stopPalette();
+        openPalette = () => {};
         stopHighlight();
         clear();
         hint.remove();

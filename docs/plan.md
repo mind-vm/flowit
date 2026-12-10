@@ -459,6 +459,7 @@ Status (Stand 10.12.2026):
 | P20 | in Arbeit (dieser PR: Web Component – Plugins, Höhe, Sprache) | #21 |
 | P21 | in Arbeit (dieser PR: defer-Fix, fitView-Rand, 0.1.1) | #22 |
 | P22–P30 | geplant (Etappe 2: Culling/LOD, Blueprint-Komfort), Schnitt und Akzeptanz in [plan-etappe2.md](plan-etappe2.md) | – |
+| P31 | in Arbeit (dieser PR: FlowJSON-Schema, validate, Builder mit Auto-Anordnung), Doku [format.md](format.md) | – |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

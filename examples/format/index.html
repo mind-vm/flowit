@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – FlowJSON, validate, builder</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .fmt-canvas { height: 460px; }
+      #json { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; height: 300px; resize: vertical; }
+      #code { font-size: 0.75rem; max-height: 300px; overflow: auto; margin: 0; }
+      #errors .alert { margin-bottom: 0.5rem; padding: 0.5rem 0.75rem; }
+      #errors code { font-size: 0.75rem; }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>FlowJSON: load, validate, build</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Edit the JSON and press <em>Load</em>: it is checked with <code>Flowit.validate</code> first, and problems are
+          listed below instead of being loaded. <em>Export</em> writes the editor content back. The builder button
+          creates a graph from code (shown below) and lays it out automatically.
+        </p>
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <textarea id="json" class="form-control" spellcheck="false" aria-label="FlowJSON"></textarea>
+            <div class="btn-list mt-2">
+              <button id="load" class="btn btn-primary" type="button">Load</button>
+              <button id="export" class="btn" type="button">Export</button>
+              <button id="build" class="btn" type="button">Create example with builder</button>
+            </div>
+            <div id="errors" class="mt-3" aria-live="polite"></div>
+          </div>
+          <div class="col-lg-6">
+            <div class="flowit-demo-canvas fmt-canvas" id="canvas"></div>
+          </div>
+        </div>
+        <h2 class="h4 mt-4">Builder code</h2>
+        <pre id="code" class="card card-body"></pre>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, graph, validate } = window.Flowit;
+      const { blueprint, definePinType } = window.Flowit.plugins.blueprint;
+      const { comment } = window.Flowit.plugins.comment;
+
+      const pinTypes = [
+        definePinType({ id: 'exec', label: 'Execution' }),
+        definePinType({ id: 'boolean', label: 'Boolean', shape: 'diamond' }),
+        definePinType({ id: 'number', label: 'Number', accepts: ['boolean'] }),
+        definePinType({ id: 'string', label: 'Text', accepts: ['number', 'boolean'] }),
+        definePinType({ id: 'object', label: 'Object', shape: 'square' }),
+      ];
+
+      const flow = createFlow(document.getElementById('canvas'), {
+        plugins: [blueprint({ pinTypes }), comment()],
+        replaceOnMax: true,
+      });
+      window.flow = flow;
+
+      const area = document.getElementById('json');
+      const errors = document.getElementById('errors');
+
+      function showErrors(list) {
+        errors.replaceChildren();
+        for (const e of list) {
+          const div = document.createElement('div');
+          div.className = 'alert alert-danger';
+          div.setAttribute('role', 'alert');
+          const code = document.createElement('code');
+          code.textContent = e.code;
+          const path = document.createElement('code');
+          path.textContent = e.path || '(root)';
+          div.append(code, ' ', path, ' ', e.message);
+          errors.append(div);
+        }
+      }
+
+      function load(text) {
+        let doc;
+        try {
+          doc = JSON.parse(text);
+        } catch (err) {
+          showErrors([{ code: 'parse', path: '', message: String(err.message) }]);
+          return false;
+        }
+        const result = validate(doc, { pinTypes });
+        showErrors(result.errors);
+        if (!result.ok) return false;
+        // Two steps: replacing nodes with the same id in one go leaves stale DOM (core issue, see PR text).
+        flow.fromJSON({ version: 1, nodes: [], edges: [] });
+        flow.fromJSON(doc);
+        requestAnimationFrame(() => flow.fitView({ padding: 0.1 }));
+        return true;
+      }
+
+      // The builder example. Its source is displayed next to the editor (Function.toString).
+      function buildExample() {
+        return graph()
+          .blueprint('request', {
+            title: 'On request',
+            color: 'blue',
+            outputs: ['then:exec', 'body:string'],
+          })
+          .blueprint('long', {
+            title: 'Text longer than',
+            color: 'indigo',
+            inputs: ['text:string', { id: 'limit', type: 'number', field: 'number', value: 20 }],
+            outputs: ['result:boolean'],
+          })
+          .blueprint('branch', {
+            title: 'Branch',
+            color: 'orange',
+            inputs: ['exec:exec', 'cond:boolean'],
+            outputs: [{ id: 'yes', type: 'exec', label: 'True' }, { id: 'no', type: 'exec', label: 'False' }],
+          })
+          .blueprint('answer', {
+            title: 'Send answer',
+            color: 'green',
+            inputs: ['exec:exec', { id: 'text', type: 'string', field: 'text', value: 'OK' }],
+          })
+          .blueprint('reject', {
+            title: 'Send error',
+            color: 'red',
+            inputs: ['exec:exec', { id: 'text', type: 'string', field: 'text', value: 'Too long' }],
+          })
+          .edge('request:then', 'branch:exec')
+          .edge('request:body', 'long:text')
+          .edge('long:result', 'branch:cond')
+          .edge('branch:yes', 'answer:exec')
+          .edge('branch:no', 'reject:exec')
+          .toJSON();
+      }
+      document.getElementById('code').textContent = `${buildExample.toString()}\n\nconst doc = buildExample();`;
+
+      document.getElementById('load').addEventListener('click', () => load(area.value));
+      document.getElementById('export').addEventListener('click', () => {
+        area.value = JSON.stringify(flow.toJSON(), null, 2);
+        showErrors([]);
+      });
+      document.getElementById('build').addEventListener('click', () => {
+        area.value = JSON.stringify(buildExample(), null, 2);
+        load(area.value);
+      });
+
+      // Start: a minimal document.
+      area.value = JSON.stringify(
+        graph().node('a', { label: 'Start' }).node('b', { label: 'Process' }).node('c', { label: 'End' })
+          .edge('a:out', 'b:in').edge('b:out', 'c:in').toJSON(),
+        null,
+        2,
+      );
+      load(area.value);
+    </script>
+  </body>
+</html>

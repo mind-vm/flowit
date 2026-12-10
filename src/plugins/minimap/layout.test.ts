@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { centerViewport, minimapToFlow, minimapViewBox, viewRect } from './layout.ts';
+import { buildPaths, centerViewport, minimapToFlow, minimapViewBox, viewRect } from './layout.ts';
 
 describe('minimap layout', () => {
   it('viewRect rechnet den Viewport in Flow-Koordinaten um', () => {
@@ -39,5 +39,26 @@ describe('minimap layout', () => {
     expect(p).toEqual({ x: 300, y: 150 });
     const vp = centerViewport(p, 2, { width: 800, height: 600 });
     expect(vp).toEqual({ x: -200, y: 0, zoom: 2 });
+  });
+
+  it('buildPaths: ein Pfad je Farbe, Selektion eigen und zuletzt, Grenzen stimmen', () => {
+    const r = (x: number, y: number) => ({ x, y, width: 10, height: 5 });
+    const { groups, bounds } = buildPaths([
+      { rect: r(0, 0), color: '', selected: false },
+      { rect: r(20, 10), color: 'red', selected: false },
+      { rect: r(40, 20), color: '', selected: false },
+      { rect: r(60, 30), color: '', selected: true },
+    ]);
+    expect(groups.map((g) => [g.color, g.selected])).toEqual([
+      ['', false],
+      ['red', false],
+      ['', true],
+    ]);
+    expect(groups[0]?.d).toBe('M0 0h10v5h-10zM40 20h10v5h-10z');
+    expect(bounds).toEqual({ x: 0, y: 0, width: 70, height: 35 });
+  });
+
+  it('buildPaths ohne Nodes: keine Gruppen, keine Grenzen', () => {
+    expect(buildPaths([])).toEqual({ groups: [], bounds: null });
   });
 });

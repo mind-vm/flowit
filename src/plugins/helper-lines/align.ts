@@ -76,3 +76,17 @@ export function computeAlignment(
     hLines: collect(anchors(y, rect.height), oy, x, x + rect.width),
   };
 }
+
+/**
+ * Suchbereich fuer Kandidaten (FL-35): der Sichtbereich `view` (Flow-Koordinaten) vereinigt mit `rect`, beide um
+ * `tolerance` erweitert. Nur Nodes, die sichtbar oder in Reichweite sind, taugen als Ausrichtungsziel; ein Treffer
+ * auf der Mittelachse kann weit entfernt in der anderen Achse liegen, darum reicht die Nachbarschaft allein nicht.
+ */
+export function candidateRect(rect: Rect, view: Rect | null, tolerance: number): Rect {
+  const v = view ?? rect;
+  const x0 = Math.min(rect.x, v.x) - tolerance;
+  const y0 = Math.min(rect.y, v.y) - tolerance;
+  const x1 = Math.max(rect.x + rect.width, v.x + v.width) + tolerance;
+  const y1 = Math.max(rect.y + rect.height, v.y + v.height) + tolerance;
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
+}

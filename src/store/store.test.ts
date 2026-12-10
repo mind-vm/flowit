@@ -356,4 +356,51 @@ describe('Serialisierung', () => {
     expect(store.nodeIds.value).toEqual(['a', 'b', 'c']);
     expect(store.edgeIds.value).toEqual(['e1', 'e2']);
   });
+  it('Nodes ohne type: toJSON schreibt "default", fromJSON verwirft sie nicht, Round-Trip ist stabil', () => {
+    const store = createStore();
+    const doc = {
+      version: 1,
+      nodes: [
+        { id: 'a', position: { x: 1, y: 2 }, data: { label: 'A' } },
+        { id: 'b', position: { x: 3, y: 4 }, data: { label: 'B' } },
+      ],
+      edges: [{ id: 'e', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' }],
+    };
+    const res = fromJSON(store, doc);
+    expect(res.dropped).toEqual([]);
+    expect(getNode(store, 'a')?.type).toBe('default');
+    const j1 = toJSON(store);
+    expect(j1.nodes.map((n) => n.type)).toEqual(['default', 'default']);
+    const store2 = createStore();
+    expect(fromJSON(store2, j1).dropped).toEqual([]);
+    expect(toJSON(store2)).toEqual(j1);
+    // Ein type, der kein String ist, bleibt ungueltig.
+    expect(
+      parseFlowJSON({ ...doc, edges: [], nodes: [{ ...doc.nodes[0], type: 5 }] }).dropped,
+    ).toHaveLength(1);
+  });
+
+  it('Remove+Add derselben ID im ChangeSet erzeugt neue States und behaelt die ID', () => {
+    const store = setup();
+    const oldNode = store.nodes.get('a');
+    const oldEdge = store.edges.get('e1');
+    const set = fromJSON(
+      store,
+      {
+        version: 1,
+        nodes: [node('a', 50), node('b', 100)],
+        edges: [edge('e1', 'a', 'b')],
+      },
+      {},
+    ).changeSet;
+    const types = set?.changes.map((c) => `${c.type}`) ?? [];
+    expect(types).toContain('node.remove');
+    expect(types).toContain('node.add');
+    expect(store.nodes.get('a')).not.toBe(oldNode);
+    expect(store.edges.get('e1')).not.toBe(oldEdge);
+    expect(store.nodes.get('a')?.position.value).toEqual({ x: 50, y: 0 });
+    expect(store.nodeIds.value).toEqual(['a', 'b']);
+    expect(store.edgeIds.value).toEqual(['e1']);
+    expect(connectedEdgeIds(store, 'a')).toEqual(['e1']);
+  });
 });

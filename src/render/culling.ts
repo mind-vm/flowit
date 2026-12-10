@@ -170,6 +170,30 @@ export function mountCulling(ctx: FlowContext): Culling {
   const pins = new Map<string, number>();
   const shownNodes = new Set<string>();
   const shownEdges = new Set<string>();
+  // Zustandsobjekt je angezeigter ID: Remove+Add derselben ID (z. B. `fromJSON`) ersetzt den State; die ID
+  // gilt dann als nicht mehr angezeigt, damit die Layer das Element neu anlegen.
+  const seenNodeStates = new Map<string, unknown>();
+  const seenEdgeStates = new Map<string, unknown>();
+  const trackStates = (): void => {
+    for (const id of shownNodes)
+      if (!seenNodeStates.has(id)) seenNodeStates.set(id, store.nodes.get(id));
+    for (const id of shownEdges)
+      if (!seenEdgeStates.has(id)) seenEdgeStates.set(id, store.edges.get(id));
+  };
+  const dropReplaced = (): void => {
+    for (const [id, st] of seenNodeStates)
+      if (!shownNodes.has(id)) seenNodeStates.delete(id);
+      else if (store.nodes.get(id) !== st) {
+        shownNodes.delete(id);
+        seenNodeStates.delete(id);
+      }
+    for (const [id, st] of seenEdgeStates)
+      if (!shownEdges.has(id)) seenEdgeStates.delete(id);
+      else if (store.edges.get(id) !== st) {
+        shownEdges.delete(id);
+        seenEdgeStates.delete(id);
+      }
+  };
   let nodes: NodePort | null = null;
   let edges: EdgePort | null = null;
   let raf = 0;
@@ -252,6 +276,7 @@ export function mountCulling(ctx: FlowContext): Culling {
   };
 
   const finish = (pending: boolean): void => {
+    trackStates();
     publish();
     if (pending) {
       schedule();
@@ -382,6 +407,7 @@ export function mountCulling(ctx: FlowContext): Culling {
         // Entfernte Nodes/Edges aus dem eigenen Zustand nehmen (die Layer bauen sie selbst ab).
         for (const id of shownNodes) if (!store.nodes.has(id)) shownNodes.delete(id);
         for (const id of shownEdges) if (!store.edges.has(id)) shownEdges.delete(id);
+        dropReplaced();
         // Synchroner Aufbau wie bisher, solange Culling nicht wirkt und der Flow klein ist.
         if (!act && nIds.length <= SYNC_LIMIT && nodes) run();
         else schedule();

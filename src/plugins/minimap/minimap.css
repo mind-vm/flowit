@@ -1,0 +1,41 @@
+/* flowit plugin minimap. Die --flowit-ui-*-Tokens stehen in controls.css; Fallbacks, damit die MiniMap auch allein funktioniert. */
+.flowit-minimap {
+  position: absolute;
+  overflow: hidden;
+  background: var(--flowit-ui-bg, var(--tblr-bg-surface, #fff));
+  border: 1px solid var(--flowit-ui-border, var(--tblr-border-color, #dce1e7));
+  border-radius: var(--flowit-ui-radius, var(--tblr-border-radius, 4px));
+  box-shadow: var(--flowit-ui-shadow, var(--tblr-shadow-card, 0 1px 2px 0 rgba(24, 36, 51, 0.12)));
+  --flowit-minimap-node: var(--tblr-secondary, #6c7a91);
+  --flowit-minimap-mask: color-mix(in srgb, var(--flowit-bg, #f6f8fb) 75%, transparent);
+}
+.flowit-minimap.is-top-left { top: var(--flowit-ui-gap, 12px); left: var(--flowit-ui-gap, 12px); }
+.flowit-minimap.is-top-right { top: var(--flowit-ui-gap, 12px); right: var(--flowit-ui-gap, 12px); }
+.flowit-minimap.is-bottom-left { bottom: var(--flowit-ui-gap, 12px); left: var(--flowit-ui-gap, 12px); }
+.flowit-minimap.is-bottom-right { bottom: var(--flowit-ui-gap, 12px); right: var(--flowit-ui-gap, 12px); }
+.flowit-minimap-svg {
+  display: block;
+  touch-action: none;
+}
+.flowit-minimap.is-pannable .flowit-minimap-svg {
+  cursor: pointer;
+}
+.flowit-minimap-node {
+  fill: var(--flowit-minimap-node);
+  opacity: 0.75;
+}
+.flowit-minimap-node.is-selected {
+  stroke: var(--flowit-accent);
+  stroke-width: 6;
+  opacity: 1;
+}
+.flowit-minimap-mask {
+  fill: var(--flowit-minimap-mask);
+}
+.flowit-minimap-view {
+  fill: none;
+  stroke: var(--flowit-accent);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}

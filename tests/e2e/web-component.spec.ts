@@ -70,3 +70,17 @@ test('Tabler-Styles greifen (Hintergrund = Tabler-Variable)', async ({ page }) =
   expect(r.actual).toBe(r.expected);
   expect(r.actual).not.toBe('rgba(0, 0, 0, 0)');
 });
+
+test('blueprint-Attribut mit Pin-Typen aus data-pin-types', async ({ page, consoleErrors }) => {
+  await open(page);
+  await page.evaluate(() => {
+    const ed = document.createElement('flowit-editor');
+    ed.id = 'bp';
+    ed.setAttribute('blueprint', '');
+    ed.innerHTML = `<script type="application/json" data-pin-types>[{"id":"exec","label":"Ausf"},{"id":"string","label":"Text"}]</script>
+      <script type="application/json">{"version":1,"edges":[],"viewport":{"x":0,"y":0,"zoom":1},"nodes":[{"id":"n","type":"blueprint","position":{"x":20,"y":20},"data":{"title":"BP","pins":[{"id":"o","kind":"source","side":"right","dataType":"string","label":"Text"}]}}]}</script>`;
+    document.body.append(ed);
+  });
+  await expect(page.locator('#bp .flowit-node')).toHaveCount(1);
+  expect(consoleErrors).toEqual([]);
+});

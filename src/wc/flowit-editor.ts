@@ -82,7 +82,7 @@ const flag = (el: Element, name: string): boolean => {
 };
 
 export class FlowitEditorElement extends HTMLElement {
-  /** Factory fuer `blueprint(options)`; Default: `globalThis.Flowit.blueprint` (IIFE). */
+  /** Factory fuer `blueprint(options)`; Default: `Flowit.plugins.blueprint.blueprint` (IIFE). */
   static blueprintFactory?: BlueprintFactory;
 
   static get observedAttributes(): string[] {
@@ -203,7 +203,8 @@ export class FlowitEditorElement extends HTMLElement {
     if (flag(this, 'blueprint')) {
       const factory =
         FlowitEditorElement.blueprintFactory ??
-        (globalThis as { Flowit?: { blueprint?: BlueprintFactory } }).Flowit?.blueprint;
+        (globalThis as { Flowit?: { plugins?: { blueprint?: { blueprint?: BlueprintFactory } } } })
+          .Flowit?.plugins?.blueprint?.blueprint;
       let pinTypes: PinType[] = [];
       try {
         const pt = this.#script(true);

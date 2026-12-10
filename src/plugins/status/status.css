@@ -1,0 +1,163 @@
+/* flowit: status (Plugin status, Tokens --flowit-status-*) */
+.flowit {
+  --flowit-status-queued: var(--tblr-secondary, #6c7a91);
+  --flowit-status-running: var(--tblr-blue, #206bc4);
+  --flowit-status-done: var(--tblr-green, #2fb344);
+  --flowit-status-warning: var(--tblr-yellow, #f59f00);
+  --flowit-status-error: var(--tblr-red, #d63939);
+}
+.flowit-node[data-flowit-status="queued"],
+.flowit-node[data-flowit-status="skipped"] {
+  --flowit-status-c: var(--flowit-status-queued);
+}
+.flowit-node[data-flowit-status="running"] {
+  --flowit-status-c: var(--flowit-status-running);
+}
+.flowit-node[data-flowit-status="done"] {
+  --flowit-status-c: var(--flowit-status-done);
+}
+.flowit-node[data-flowit-status="warning"] {
+  --flowit-status-c: var(--flowit-status-warning);
+}
+.flowit-node[data-flowit-status="error"] {
+  --flowit-status-c: var(--flowit-status-error);
+}
+.flowit-node[data-flowit-status] {
+  border-color: var(--flowit-status-c);
+  box-shadow: inset 3px 0 0 var(--flowit-status-c), var(--flowit-node-shadow);
+}
+.flowit-node[data-flowit-status="skipped"] {
+  opacity: 0.6;
+}
+.flowit-node[data-flowit-status].is-selected {
+  border-color: var(--flowit-accent);
+  box-shadow: inset 3px 0 0 var(--flowit-status-c), var(--flowit-node-shadow), 0 0 0 1px var(--flowit-accent);
+}
+.flowit-status {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.flowit-status-pill {
+  position: absolute;
+  top: -0.6rem;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  box-sizing: border-box;
+  color: #fff;
+  background: var(--flowit-status-c);
+  border-radius: 1rem;
+  font-size: 0.6875rem;
+  line-height: 1;
+  pointer-events: auto;
+}
+.flowit-status-dot::before {
+  display: block;
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.flowit-node[data-flowit-status="running"] .flowit-status-dot::before {
+  width: 0.7rem;
+  height: 0.7rem;
+  background: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: flowit-status-spin 0.75s linear infinite;
+}
+.flowit-node[data-flowit-status="done"] .flowit-status-dot::before {
+  content: "\2713";
+  width: auto;
+  height: auto;
+  background: none;
+  font-weight: 700;
+}
+.flowit-node[data-flowit-status="warning"] .flowit-status-dot::before,
+.flowit-node[data-flowit-status="error"] .flowit-status-dot::before {
+  content: "!";
+  width: auto;
+  height: auto;
+  background: none;
+  font-weight: 700;
+}
+.flowit-status-bar {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 0 0 var(--flowit-node-radius) var(--flowit-node-radius);
+  background: color-mix(in srgb, var(--flowit-status-c) 20%, transparent);
+}
+.flowit-status-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--flowit-status-c);
+  transition: width 0.2s ease-out;
+}
+.flowit-status-msg {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+  padding: 0.125rem 0.5rem;
+  overflow: hidden;
+  color: var(--flowit-node-color);
+  background: color-mix(in srgb, var(--flowit-status-c) 14%, var(--flowit-node-bg));
+  border: 1px solid var(--flowit-status-c);
+  border-radius: var(--flowit-node-radius);
+  font: inherit;
+  font-size: 0.75rem;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.flowit-status-msg.is-open {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.flowit-status-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.flowit-edge.is-status-active .flowit-edge-path {
+  stroke: var(--flowit-status-running);
+  stroke-dasharray: 6 4;
+  animation: flowit-dash 0.5s linear infinite;
+}
+.flowit-edge.is-status-done .flowit-edge-path {
+  stroke: var(--flowit-status-done);
+}
+.flowit-edge.is-status-error .flowit-edge-path {
+  stroke: var(--flowit-status-error);
+}
+@keyframes flowit-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flowit-edge.is-status-active .flowit-edge-path,
+  .flowit-node[data-flowit-status="running"] .flowit-status-dot::before {
+    animation: none;
+  }
+  .flowit-status-bar > span {
+    transition: none;
+  }
+}

@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Node status</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .st-canvas { height: 360px; }
+      .st-canvas.is-small { height: 300px; }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Node status: a simulated workflow run</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Plugin <code>status</code>: <em>Start</em> runs the nodes one after another (queued, running, done). The
+          <em>Transform</em> node fails once with a message under the node; <em>Retry</em> continues from there.
+          Status is runtime state: it is not part of the JSON and not in the undo history.
+        </p>
+        <div class="btn-list mb-2">
+          <button id="start" class="btn btn-primary" type="button">Start</button>
+          <button id="retry" class="btn btn-warning" type="button" hidden>Retry</button>
+          <button id="reset" class="btn" type="button">Reset</button>
+          <span id="log" class="text-secondary ms-2" aria-live="polite"></span>
+        </div>
+        <div class="flowit-demo-canvas st-canvas" id="run"></div>
+
+        <h2 class="h4 mt-4">Show validation errors</h2>
+        <p class="text-secondary">
+          <code>flow.showValidation(Flowit.validate(json), json)</code> marks the affected nodes and edges.
+        </p>
+        <div class="btn-list mb-2">
+          <button id="check" class="btn btn-primary" type="button">Validate broken document</button>
+          <button id="fix" class="btn" type="button">Clear</button>
+        </div>
+        <div class="flowit-demo-canvas st-canvas is-small" id="check-canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, validate } = window.Flowit;
+      const { status } = window.Flowit.plugins.status;
+      const { history } = window.Flowit.plugins.history;
+      const fast = new URLSearchParams(location.search).has('fast');
+      const delay = (ms) => new Promise((r) => setTimeout(r, fast ? ms / 10 : ms));
+
+      const wf = (id, label, x, y) => ({ id, type: 'default', position: { x, y }, data: { label } });
+      const link = (a, b) => ({ id: `${a}-${b}`, source: a, sourceHandle: 'out', target: b, targetHandle: 'in' });
+      const doc = {
+        nodes: [
+          wf('fetch', 'Fetch data', 0, 60),
+          wf('parse', 'Parse', 240, 0),
+          wf('transform', 'Transform', 240, 160),
+          wf('load', 'Load', 480, 80),
+          wf('notify', 'Notify', 720, 80),
+        ],
+        edges: [link('fetch', 'parse'), link('fetch', 'transform'), link('parse', 'load'), link('transform', 'load'), link('load', 'notify')],
+      };
+
+      const hist = history();
+      const flow = createFlow(document.getElementById('run'), {
+        ...doc,
+        plugins: [status({ edgesFollowNodes: true }), hist],
+        fitView: true,
+      });
+      window.flow = flow;
+      window.hist = hist;
+
+      const log = document.getElementById('log');
+      const startBtn = document.getElementById('start');
+      const retryBtn = document.getElementById('retry');
+      let failOnce = true;
+      let running = false;
+      // Execution order (parse and transform run one after another to keep the simulation simple).
+      const order = ['fetch', 'parse', 'transform', 'load', 'notify'];
+
+      async function run(from) {
+        if (running) return;
+        running = true;
+        startBtn.disabled = true;
+        retryBtn.hidden = true;
+        const todo = order.slice(order.indexOf(from));
+        for (const id of todo) flow.setNodeStatus(id, 'queued');
+        for (const id of todo) {
+          const t0 = performance.now();
+          flow.setNodeStatus(id, 'running', { progress: 0 });
+          for (let i = 1; i <= 4; i++) {
+            await delay(250);
+            if (id === 'transform' && failOnce && i === 3) {
+              flow.setNodeStatus(id, 'error', { message: 'Row 42: expected a number, got "n/a"', badge: 'failed' });
+              for (const rest of todo.slice(todo.indexOf(id) + 1)) flow.setNodeStatus(rest, 'skipped');
+              failOnce = false;
+              log.textContent = 'Failed at Transform. Press Retry.';
+              retryBtn.hidden = false;
+              running = false;
+              startBtn.disabled = false;
+              return;
+            }
+            flow.setNodeStatus(id, 'running', { progress: i / 4 });
+          }
+          const s = ((performance.now() - t0) / (fast ? 100 : 1000)).toFixed(1).replace('.', ',');
+          flow.setNodeStatus(id, 'done', { badge: `${s} s` });
+        }
+        log.textContent = 'Run finished.';
+        running = false;
+        startBtn.disabled = false;
+      }
+      startBtn.addEventListener('click', () => {
+        failOnce = true;
+        flow.clearStatus();
+        log.textContent = 'Running ...';
+        run('fetch');
+      });
+      retryBtn.addEventListener('click', () => {
+        log.textContent = 'Retrying ...';
+        run('transform');
+      });
+      document.getElementById('reset').addEventListener('click', () => {
+        flow.clearStatus();
+        retryBtn.hidden = true;
+        log.textContent = '';
+      });
+      flow.on('statusclick', (e) => (log.textContent = `Clicked message of ${e.id}: ${e.message}`));
+
+      // --- validation example ---
+      const broken = {
+        version: 1,
+        nodes: [
+          { id: 'a', type: 'default', position: { x: 0, y: 60 }, data: { label: 'Source' } },
+          { id: 'b', type: 'mystery', position: { x: 260, y: 0 }, data: { label: 'Unknown type' } },
+          { id: 'c', type: 'default', position: { x: 260, y: 140 }, data: { label: 'Target' } },
+        ],
+        edges: [
+          { id: 'ab', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' },
+          { id: 'ac', source: 'a', sourceHandle: 'out', target: 'c', targetHandle: 'nope' },
+        ],
+        viewport: { x: 0, y: 0, zoom: 1 },
+      };
+      const checkFlow = createFlow(document.getElementById('check-canvas'), {
+        nodes: broken.nodes.map((n) => (n.type === 'default' ? n : { ...n, type: 'default' })),
+        edges: broken.edges,
+        plugins: [status()],
+        fitView: true,
+      });
+      window.checkFlow = checkFlow;
+      document.getElementById('check').addEventListener('click', () => {
+        checkFlow.showValidation(validate(broken, { nodeTypes: { default: {} } }), broken);
+      });
+      document.getElementById('fix').addEventListener('click', () => checkFlow.showValidation({ errors: [] }));
+    </script>
+  </body>
+</html>

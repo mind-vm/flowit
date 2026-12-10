@@ -455,7 +455,7 @@ Status (Stand 10.12.2026):
 | P17 | gemergt (History, Undo/Redo) | #17 |
 | P18 | gemergt (Performance, Pan/Zoom) | #19 |
 | P19 | gemergt (MIT-Lizenz, Release v0.1.0) | #20 |
-| P20 | in Arbeit (dieser PR: Web Component – Plugins, Höhe, Sprache) | – |
+| P20 | in Arbeit (dieser PR: Web Component – Plugins, Höhe, Sprache) | #21 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in
@@ -715,6 +715,7 @@ Stand: umgesetzt in PR #9
 - **Akzeptanz:** `tests/e2e/web-component.spec.ts` (Plugins, Höhe, Sprache, `change`, Script im Head ohne `defer`,
   strikte CSP mit Style-Nonce); Größenbudget (Core 24 kB).
 - **Dateien:** `src/wc/**`, `src/i18n.ts`, Texte in Core und Plugins, `scripts/build.mjs`, `scripts/size.mjs`, Docs, Spec.
+- **Stand:** umgesetzt in PR #21.
 
 ### Ausblick (Stufe 3/4, nicht geplant)
 - Undo/Redo auf Basis der Changes (`invertChange`, `origin: 'history'`)

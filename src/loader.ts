@@ -19,8 +19,6 @@ export interface PluginLoaderEnv {
   inject?: (script: HTMLScriptElement) => void;
 }
 
-/** `boxSelect` -> `box-select`; kebab-case bleibt unveraendert. */
-export const kebab = (s: string): string => s.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 /** `box-select` -> `boxSelect` (Schluessel unter `Flowit.plugins`). */
 export const camel = (s: string): string =>
   s.replace(/-([a-z0-9])/g, (_, c: string) => c.toUpperCase());
@@ -28,8 +26,7 @@ export const camel = (s: string): string =>
 export function createPluginLoader(env: PluginLoaderEnv): (names: string[]) => Promise<void> {
   const pending = new Map<string, Promise<void>>();
 
-  const load = (raw: string): Promise<void> => {
-    const name = kebab(raw);
+  const load = (name: string): Promise<void> => {
     const key = camel(name);
     if (env.registry()?.[key]) return Promise.resolve();
     const known = pending.get(name);
@@ -42,7 +39,6 @@ export function createPluginLoader(env: PluginLoaderEnv): (names: string[]) => P
       const url = new URL(`${name}.iife.js`, env.base()).href;
       const s = document.createElement('script');
       s.src = url;
-      s.async = true;
       const nonce = env.nonce?.();
       if (nonce) s.nonce = nonce;
       const sri = env.integrity?.()[name];
@@ -51,12 +47,10 @@ export function createPluginLoader(env: PluginLoaderEnv): (names: string[]) => P
         s.crossOrigin = 'anonymous';
       }
       s.addEventListener('load', () => {
-        s.remove();
         if (env.registry()?.[key]) resolve();
         else fail(`${url} did not register`);
       });
       s.addEventListener('error', () => {
-        s.remove();
         fail(`${url} failed (network, SRI or CSP)`);
       });
       (env.inject ?? ((el) => document.head.append(el)))(s);
@@ -65,10 +59,5 @@ export function createPluginLoader(env: PluginLoaderEnv): (names: string[]) => P
     return p;
   };
 
-  return async (names) => {
-    const unique = [...new Set(names)];
-    const results = await Promise.allSettled(unique.map(load));
-    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-    if (failed) throw failed.reason;
-  };
+  return (names) => Promise.all([...new Set(names)].map(load)).then(() => undefined);
 }

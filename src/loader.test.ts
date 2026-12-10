@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { camel, createPluginLoader, kebab } from './loader.ts';
+import { camel, createPluginLoader } from './loader.ts';
 
 describe('loadPlugins', () => {
   let registry: Record<string, unknown>;
@@ -25,9 +25,8 @@ describe('loadPlugins', () => {
     scripts = [];
   });
 
-  it('wandelt Namen zwischen kebab-case und camelCase', () => {
+  it('wandelt kebab-case in camelCase', () => {
     expect(camel('box-select')).toBe('boxSelect');
-    expect(kebab('boxSelect')).toBe('box-select');
   });
 
   it('laedt per script relativ zur Basis, mit nonce, integrity und crossorigin', async () => {

@@ -431,7 +431,6 @@ export class FlowitEditorElement extends HTMLElement {
       .Flowit?.loadPlugins;
     const missing = this.#missing();
     if (missing.length === 0 || !load || this.#loadFailed) return false;
-    if (this.#loading) return true;
     this.#loading = true;
     this.setAttribute('aria-busy', 'true');
     const done = () => {
@@ -441,10 +440,7 @@ export class FlowitEditorElement extends HTMLElement {
     };
     load(missing).then(done, (error) => {
       this.#loadFailed = true;
-      this.#fail(
-        error instanceof Error ? error.message : 'Plugins konnten nicht geladen werden',
-        error,
-      );
+      this.#fail(error.message, error);
       done();
     });
     return true;
@@ -452,8 +448,7 @@ export class FlowitEditorElement extends HTMLElement {
 
   #mount(): void {
     if (this.#flow) return;
-    if (!this.#loading && this.#loadThenMount()) return;
-    if (this.#loading) return;
+    if (this.#loading || this.#loadThenMount()) return;
     if (!this.#doc) {
       const s = this.#script('doc');
       this.#doc = s ? this.#parse(s.textContent || '', 'script[type="application/json"]') : null;

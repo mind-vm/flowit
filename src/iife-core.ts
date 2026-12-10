@@ -28,7 +28,7 @@ const pluginBase = (): string => {
 
 const load = createPluginLoader({
   base: pluginBase,
-  nonce: () => coreScript?.nonce || coreScript?.getAttribute('nonce') || undefined,
+  nonce: () => coreScript?.nonce || undefined,
   integrity: () => __FLOWIT_INTEGRITY__,
   registry: () =>
     (globalThis as { Flowit?: { plugins?: Record<string, unknown> } }).Flowit?.plugins,

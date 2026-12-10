@@ -51,7 +51,7 @@ const panPath = async (page: Page): Promise<Pos[]> => {
   return path;
 };
 
-test('10.000/10.000: Erstaufbau, gemountete Nodes, Pan, Zoom, Hover, Drag', async ({
+test('10.000/10.000: Erstaufbau, gemountete Nodes, Pan, Zoom, Hover, Drag @perf', async ({
   page,
   consoleErrors,
 }) => {

@@ -9,7 +9,7 @@ Framework-freier, node-basierter Graph-Editor für das Web – im Stil von React
 - Plugins: Controls, MiniMap, Box-Select, Helper Lines, Node-Toolbar, Node-Resizer, Copy/Paste, Kontextmenü, History, Blueprint (mit Suchmenü und Reroute), LOD (Detailstufen), Kommentar-Rahmen
 - Große Flows: Viewport-Culling (automatisch ab 1.000 Nodes) und Spatial Index, 10.000 Nodes / 10.000 Edges flüssig ([Performance](docs/performance.md))
 - Web Component `<flowit-editor>` für Go/templ- und htmx-Apps
-- Einzige Runtime-Abhängigkeit: `@preact/signals-core`. Größenbudget (gzip): Core ≤ 26 kB, IIFE gesamt ≤ 50 kB, CSS ≤ 7 kB, je Plugin ≤ 5 kB (Blueprint 8 kB)
+- Einzige Runtime-Abhängigkeit: `@preact/signals-core`. Größenbudget (gzip): Core ≤ 28 kB, IIFE gesamt ≤ 70 kB, CSS ≤ 7 kB, je Plugin-Datei ≤ 6 kB (Blueprint 9 kB)
 
 ![Gesamtdemo, Light](docs/screenshots/p16/full-desktop-light.png)
 
@@ -105,10 +105,20 @@ entscheidet der Benutzer. `npm run build` erzeugt `dist/flowit.js` (ESM), `dist/
 | Laden: eine Datei, Core + Plugins, dynamisch (CSP, SRI) | [`docs/loading.md`](docs/loading.md) |
 | Einbindung in Go/templ-Apps mit tabler-templ | [`docs/templ.md`](docs/templ.md) |
 | Konzept und Plan | [`docs/fachkonzept.md`](docs/fachkonzept.md), [`docs/plan.md`](docs/plan.md) |
+| Agenten: Referenz und Skill | [`llms.txt`](llms.txt), [`llms-full.txt`](llms-full.txt), [`skills/flowit/`](skills/flowit/SKILL.md) |
 | Änderungen | [`CHANGELOG.md`](CHANGELOG.md) |
 
 Die Code-Beispiele der Doku entsprechen den Demos unter `examples/` (Verweise in den Dokumenten); die
 Demos laufen in `tests/e2e/examples.spec.ts` in Light und Dark ohne Konsolenfehler.
+
+## For coding agents
+
+- [`llms.txt`](llms.txt): index in the [llmstxt.org](https://llmstxt.org) format with links to every doc.
+- [`llms-full.txt`](llms-full.txt): the whole API on one page (loading, options, node types, FlowJSON, events, plugins, web
+  component, theming, performance, common mistakes). Read it before writing code.
+- [`skills/flowit/`](skills/flowit/SKILL.md): a skill (`SKILL.md` plus [recipes](skills/flowit/reference/recipes.md)) that
+  decides when and how to integrate Flowit and ends with a checklist. Copy the folder into `.claude/skills/` of the project
+  that uses Flowit. The recipes run as a page in `examples/agent-recipes/`.
 
 ## Entwicklung
 

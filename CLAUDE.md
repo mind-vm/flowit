@@ -13,7 +13,7 @@ Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 - `npm run dev` – Build-Watch + Vite, Port per `FLOWIT_PORT` (Default 5317), Demos unter `/examples/<name>/`
 - `npm run build` – `dist/flowit.js`, `dist/flowit.iife.js`, `dist/flowit.core.iife.js`, `dist/plugins/<name>.iife.js`, `dist/integrity.json`, `dist/flowit.css`, `dist/types/`
 - `npm run check` – Build, Biome, `tsc --noEmit`, Vitest, Größenbudget
-- `npm run e2e` – Playwright (nur Chromium; ist installiert, nicht `playwright install` ausführen). Schreibt außerhalb von `test-results/` nichts ins Repo; Doku-Screenshots (`docs/screenshots/…`) entstehen nur mit `FLOWIT_DOC_SHOTS=1 npm run e2e`
+- `npm run e2e` – Playwright (nur Chromium; ist installiert, nicht `playwright install` ausführen). Zwei Läufe: Projekt `chromium` parallel, danach Projekte `perf` und `perf-10k` mit `--workers=1` (`tests/e2e/perf*.spec.ts` und alle mit `{ tag: '@perf' }` markierten 10k-Tests, auch in `lod`, `status`, `culling`). Neue Lastmessungen als `@perf` markieren; einzeln: `npx playwright test --project=perf-10k --workers=1 <spec>`. Schreibt außerhalb von `test-results/` nichts ins Repo; Doku-Screenshots (`docs/screenshots/…`) entstehen nur mit `FLOWIT_DOC_SHOTS=1 npm run e2e`
 
 ## Regeln für Subagenten
 - Nur den eigenen PR aus `docs/plan.md` umsetzen; nur die dort genannten Dateien ändern. Brauchst du eine Änderung an einer fremden Datei (`types.ts`, `context.ts`, `flow.ts`), stoppe und melde es statt sie still zu ändern.
@@ -24,4 +24,5 @@ Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 - Während Gesten nie `class`/`style` an `.flowit` oder `.flowit-viewport` ändern (Tabler-Selektoren invalidieren den ganzen Teilbaum); Zustände auf Overlay, Node oder Edge, siehe `docs/performance.md`.
 - Dokumentänderungen laufen immer als Change-Objekte durch den Store (plan 1.5), nie direkt am DOM.
 - Tests: Unit neben dem Modul (`*.test.ts`), E2E je PR in `tests/e2e/<feature>.spec.ts` gegen eine Demo unter `examples/`. Demos in Light und Dark prüfen.
+- API-Änderungen (Optionen, Events, Plugins, Attribute, Tokens, Verhalten) ziehen `llms-full.txt` und `skills/flowit/` (inkl. `reference/recipes.md` und `examples/agent-recipes/`) im selben PR nach; `src/llms.test.ts` erzwingt das für Plugins, Events und Web-Component-Attribute, den Rest prüft das Review.
 - Vor dem PR: `npm run check` und `npm run e2e` grün. Commit-Messages enden mit der Co-Authored-By-Zeile.

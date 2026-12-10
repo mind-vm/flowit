@@ -85,7 +85,7 @@ const center = async (page: Page): Promise<Pos> => {
   };
 };
 
-test('10.000/10.000 mit lod: Wheel-Zoom ueber den ganzen Bereich (FL-38)', async ({
+test('10.000/10.000 mit lod: Wheel-Zoom ueber den ganzen Bereich (FL-38) @perf', async ({
   page,
   consoleErrors,
 }) => {
@@ -109,7 +109,7 @@ test('10.000/10.000 mit lod: Wheel-Zoom ueber den ganzen Bereich (FL-38)', async
   expect(consoleErrors).toEqual([]);
 });
 
-test('10.000/10.000 mit lod: Pan bei Zoom 0,4 und 0,15, Uebersicht, Auswahl, Doppelklick', async ({
+test('10.000/10.000 mit lod: Pan bei Zoom 0,4 und 0,15, Uebersicht, Auswahl, Doppelklick @perf', async ({
   page,
   consoleErrors,
 }) => {

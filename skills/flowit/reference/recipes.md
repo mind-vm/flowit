@@ -1,0 +1,244 @@
+# Flowit recipes
+
+Every JS snippet here is the code of `examples/agent-recipes/index.html` and is tested by `tests/e2e/agent-recipes.spec.ts`.
+All snippets assume `window.Flowit` (IIFE build, `flowit.css` loaded) and a container with a height. API details: `llms-full.txt`.
+
+## (a) Workflow editor in a tabler-templ page with form submit and htmx
+
+Go side (tabler-templ package `flowit`):
+
+```go
+mux.Handle("GET "+flowit.Prefix, flowit.Handler()) // serve the embedded files once
+mux.HandleFunc("POST /save", func(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+	doc, err := flowit.ParseForm(r, "flow") // reads the field, Parse + Validate (IDs, edges)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
+		return
+	}
+	// store doc; treat Node.Data as user input
+	w.WriteHeader(http.StatusNoContent)
+})
+```
+
+```templ
+templ WorkflowPage(doc flowit.Doc) {
+	<head> @assets.Head() @flowit.Library() </head>
+	<body>
+		<form hx-post="/save" hx-trigger="change" hx-swap="none" method="post" action="/save">
+			@flowit.Editor(flowit.Props{ Name: "flow", Doc: doc, Plugins: flowit.Standard, Height: "480px", FitView: true, Label: "Workflow" })
+			<button class="btn btn-primary mt-2">Save</button>
+		</form>
+	</body>
+}
+```
+
+`hx-trigger="change"` fires after every final change (not during a drag) and needs no eval filter; the hidden field `flow` is already current.
+Without the Go package it is the same page in plain HTML, plus JS that reads the field:
+
+```html
+<form id="a-form" hx-post="/save" hx-trigger="change" hx-swap="none">
+  <flowit-editor name="flow" fit-view height="300px" aria-label="Workflow" plugins="controls history clipboard context-menu">
+    <script type="application/json">
+      {
+        "version": 1,
+        "nodes": [
+          { "id": "a", "type": "default", "position": { "x": 0, "y": 40 }, "data": { "label": "Start" } },
+          { "id": "b", "type": "default", "position": { "x": 260, "y": 40 }, "data": { "label": "Review" } }
+        ],
+        "edges": [{ "id": "e1", "source": "a", "sourceHandle": "out", "target": "b", "targetHandle": "in" }]
+      }
+    </script>
+  </flowit-editor>
+  <button type="submit" class="btn btn-primary mt-2">Save</button>
+  <span id="a-state" class="text-secondary ms-2" aria-live="polite"></span>
+</form>
+```
+
+```js
+// (a) Web component in a form. The hidden field "flow" always holds the current FlowJSON.
+// `change` bubbles to the form after every final change (not during a drag), so htmx needs no filter:
+//   <form hx-post="/save" hx-trigger="change" hx-swap="none">
+const form = document.getElementById('a-form');
+const state = document.getElementById('a-state');
+const editor = form.querySelector('flowit-editor');
+form.addEventListener('change', () => {
+  state.textContent = `${JSON.parse(new FormData(form).get('flow')).nodes.length} nodes, unsaved`;
+});
+form.addEventListener('submit', (e) => {
+  e.preventDefault(); // here instead of a real POST; the server parses the same field (Go: flowit.ParseForm)
+  const doc = JSON.parse(new FormData(form).get('flow'));
+  const { ok, errors } = Flowit.validate(doc);
+  state.textContent = ok ? 'saved' : `invalid: ${errors[0].message}`;
+});
+editor.addEventListener('flowit:error', (e) => console.warn(e.detail.message));
+```
+
+## (b) Blueprint editor with pin types and palette
+
+Drag a pin into empty space or press Space to open the palette; Enter creates and connects the node (one undo step).
+
+```js
+// (b) Blueprint editor: exec pins, typed data pins, a palette for "drag a pin into empty space" / Space.
+const { createFlow, plugins } = Flowit;
+const { blueprint, definePinType } = plugins.blueprint;
+const pinTypes = [
+  definePinType({ id: 'exec', label: 'Execution' }),
+  definePinType({ id: 'boolean', label: 'Boolean', shape: 'diamond' }),
+  definePinType({ id: 'number', label: 'Number', accepts: ['boolean'] }), // number inputs accept boolean sources
+  definePinType({ id: 'string', label: 'Text', accepts: ['number', 'boolean'] }),
+];
+const inp = (id, dataType, label = '') => ({ id, kind: 'target', side: 'left', dataType, label });
+const out = (id, dataType, label = '') => ({ id, kind: 'source', side: 'right', dataType, label });
+const palette = [
+  { id: 'print', title: 'Print', category: 'Output', keywords: ['log'],
+    data: { title: 'Print', color: 'green', pins: [inp('exec', 'exec'), inp('text', 'string', 'Text'), out('then', 'exec')],
+      fields: [{ pin: 'text', kind: 'text' }] } },
+  { id: 'branch', title: 'Branch', category: 'Flow', keywords: ['if'],
+    data: { title: 'Branch', color: 'orange', pins: [inp('exec', 'exec'), inp('cond', 'boolean', 'Condition'), out('true', 'exec', 'True'), out('false', 'exec', 'False')] } },
+];
+const flow = createFlow(document.getElementById('r-b'), {
+  plugins: [blueprint({ pinTypes, palette }), plugins.controls.controls(), plugins.history.history()],
+  replaceOnMax: true, // dropping on an occupied data input replaces the old edge
+  fitView: true,
+  nodes: [
+    { id: 'start', type: 'blueprint', position: { x: 0, y: 0 },
+      data: { title: 'On start', color: 'blue', pins: [out('then', 'exec'), out('msg', 'string', 'Message')] } },
+    { id: 'print', type: 'blueprint', position: { x: 300, y: 0 },
+      data: { title: 'Print', color: 'green', pins: [inp('exec', 'exec'), inp('text', 'string', 'Text'), out('then', 'exec')],
+        fields: [{ pin: 'text', kind: 'text' }], values: { text: 'hello' } } },
+  ],
+  edges: [{ id: 'e1', source: 'start', sourceHandle: 'then', target: 'print', targetHandle: 'exec' }],
+});
+flow.on('connectreject', ({ reason, code }) => console.info('rejected', code, reason));
+```
+
+## (c) Graph from data with the builder, validate and layout
+
+```js
+// (c) Graph from data: builder (no editor, no DOM) -> validate -> load -> arrange later.
+const { graph, validate, createFlow, plugins } = Flowit;
+const steps = [['fetch', 'Fetch'], ['parse', 'Parse'], ['store', 'Store'], ['notify', 'Notify']];
+const links = [['fetch', 'parse'], ['parse', 'store'], ['parse', 'notify']];
+const g = graph({ direction: 'LR' });
+for (const [id, label] of steps) g.node(id, { label }); // no position: toJSON() lays the nodes out
+for (const [from, to] of links) g.edge(from, to); // handles default to out -> in
+const doc = g.toJSON();
+const result = validate(doc, { nodeTypes: { default: {} } });
+if (!result.ok) throw new Error(result.errors.map((e) => `${e.path}: ${e.code}`).join('\n'));
+const flow = createFlow(document.getElementById('r-c'), {
+  nodes: doc.nodes, edges: doc.edges, fitView: true,
+  plugins: [plugins.layout.layout({ direction: 'LR' }), plugins.controls.controls({ showLayout: true })],
+});
+// Re-arrange after the user (or code) moved or added nodes: one undo step.
+document.getElementById('c-layout').addEventListener('click', () => flow.layout({ fitView: true }));
+```
+
+Only generating (server or test, no DOM): `const doc = graph().node(...).edge(...).toJSON(); validate(doc)`. For blueprint documents pass `validate(doc, { pinTypes })`.
+
+## (d) Show run status (status plugin, SSE)
+
+The server sends one event per node change, for example `event: node` with `data: {"id":"b","status":"running","progress":0.4}`.
+
+```js
+// (d) Run status: map each event of a stream onto the status plugin. Status is runtime state, not FlowJSON.
+const { createFlow, graph, plugins } = Flowit;
+const doc = graph().node('a', { label: 'Fetch' }).node('b', { label: 'Parse' }).node('c', { label: 'Load' })
+  .edge('a', 'b').edge('b', 'c').toJSON();
+const flow = createFlow(document.getElementById('r-d'), {
+  nodes: doc.nodes, edges: doc.edges, fitView: true,
+  plugins: [plugins.status.status({ edgesFollowNodes: true })],
+});
+// evt = { id, status: 'queued'|'running'|'done'|'warning'|'error'|'skipped'|'idle', progress?, message?, badge? }
+const applyRunEvent = (evt) =>
+  flow.setNodeStatus(evt.id, evt.status, { progress: evt.progress, message: evt.message, badge: evt.badge });
+// Real page:
+//   const es = new EventSource(`/runs/${runId}/events`);
+//   es.addEventListener('node', (m) => applyRunEvent(JSON.parse(m.data)));
+//   es.addEventListener('end', () => es.close());
+const replay = [
+  { id: 'a', status: 'running', progress: 0.5 }, { id: 'a', status: 'done', badge: '1.2 s' },
+  { id: 'b', status: 'running' }, { id: 'b', status: 'error', message: 'Row 42: expected a number' },
+  { id: 'c', status: 'skipped' },
+];
+document.getElementById('d-start').addEventListener('click', () => {
+  flow.clearStatus();
+  replay.forEach((evt, i) => setTimeout(() => applyRunEvent(evt), i * 150));
+});
+```
+
+Without a stream (htmx polling): answer with JSON and call `flow.setStatuses({ a: 'done', b: { status: 'error', message: '...' } }, { 'a-b': 'done' })`.
+Show validation errors the same way: `flow.showValidation(Flowit.validate(doc), doc)`.
+
+## (e) Custom node type
+
+DOM API only, Tabler classes, handles declared in the type, state in `node.data`. `.nodrag` keeps typing in the input from dragging the node.
+Style the `recipe-task` class in your own stylesheet (`.recipe-task { min-width: 11rem; }`).
+
+```js
+// (e) Custom node type: DOM API only (h), Tabler classes, handles, data kept in node.data.
+const { createFlow, h } = Flowit;
+const nodeTypes = {
+  task: {
+    className: 'recipe-task',
+    handles: [
+      { id: 'in', kind: 'target', side: 'left' },
+      { id: 'out', kind: 'source', side: 'right' },
+    ],
+    render(node, el, ctx) {
+      const badge = h('span', { class: 'badge bg-blue-lt mb-1' }, String(node.data.owner ?? 'unassigned'));
+      const input = h('input', { class: 'form-control form-control-sm nodrag', type: 'text', 'aria-label': 'Task title' });
+      input.value = String(node.data.title ?? '');
+      input.addEventListener('input', () => ctx.setData({ title: input.value }));
+      el.append(h('div', { class: 'p-2' }, badge, input));
+    },
+    update(node, el) {
+      // Called on every data change, including the ones typed into this input: never reset what matches.
+      const input = el.querySelector('input');
+      const title = String(node.data.title ?? '');
+      if (input.value !== title) input.value = title;
+      el.querySelector('.badge').textContent = String(node.data.owner ?? 'unassigned');
+    },
+  },
+};
+const flow = createFlow(document.getElementById('r-e'), {
+  nodeTypes, fitView: true,
+  nodes: [
+    { id: 't1', type: 'task', position: { x: 0, y: 0 }, data: { title: 'Write spec', owner: 'Ada' } },
+    { id: 't2', type: 'task', position: { x: 300, y: 40 }, data: { title: 'Build it' } },
+  ],
+  edges: [{ id: 'e1', source: 't1', sourceHandle: 'out', target: 't2', targetHandle: 'in' }],
+});
+```
+
+## (f) Custom plugin
+
+Style `.recipe-counter` in your own stylesheet (`position: absolute; top: .75rem; left: .75rem`).
+
+```js
+// (f) Custom plugin: { name, install(flow, ctx) } returning a cleanup function.
+const { createFlow, h } = Flowit;
+const counter = () => ({
+  name: 'counter',
+  install(flow, ctx) {
+    const badge = h('div', { class: 'recipe-counter badge bg-blue-lt nodrag nopan' });
+    const show = () => (badge.textContent = `${flow.getNodes().length} nodes`);
+    ctx.layers.ui.append(badge); // .flowit-ui is not transformed by pan/zoom
+    const off = flow.on('changes', ({ transient }) => !transient && show());
+    const offReady = flow.on('ready', show); // the start nodes of createFlow() are not a change
+    const offKey = ctx.keymap.register('Mod+Shift+k', () => {
+      ctx.announce(badge.textContent ?? ''); // screen reader live region
+      return true; // handled
+    });
+    show();
+    return () => { off(); offReady(); offKey(); badge.remove(); };
+  },
+});
+const flow = createFlow(document.getElementById('r-f'), {
+  plugins: [counter()], fitView: true,
+  nodes: [
+    { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'A' } },
+    { id: 'b', type: 'default', position: { x: 240, y: 40 }, data: { label: 'B' } },
+  ],
+});
+```

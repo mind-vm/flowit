@@ -466,13 +466,14 @@ Status (Stand 10.12.2026):
 | P27 | gemergt (Blueprint-Palette) | #26 |
 | P28 | gemergt (Blueprint-Reroute) | #25 |
 | P29 | gemergt (Plugin `comment`) | #27 |
-| P30 | in Arbeit (dieser PR: Doku, Demos, Version 0.2.0) | #32 |
-| P34 | in Arbeit (dieser PR: fromJSON mit gleichen IDs, Nodes ohne type) | – |
-| P31 | in Arbeit (dieser PR: FlowJSON-Schema, validate, Builder mit Auto-Anordnung), Doku [format.md](format.md) | #33 |
-| P37 | in Arbeit (dieser PR: Core und Plugins als einzelne Dateien, Plugins dynamisch nachladen), Doku [loading.md](loading.md) | #38 |
-| P35 | in Arbeit (dieser PR: Events vervollständigen: Hover, Einzel-Events, `connectreject`, `beforedelete`, `drop`), Doku [events.md](events.md) | #35 |
-| P33 | in Arbeit (dieser PR: Plugin `layout`, Richtungen, Node-Hinweise), Doku [layout.md](layout.md) | #36 |
-| P36 | in Arbeit (dieser PR: Plugin `status`, Node-Status, laufende Edges, Meldungen am Node), Doku [status.md](status.md) | #37 |
+| P30 | gemergt (Doku, Demos, Version 0.2.0) | #32 |
+| P34 | gemergt (fromJSON mit gleichen IDs, Nodes ohne type) | #34 |
+| P31 | gemergt (FlowJSON-Schema, validate, Builder mit Auto-Anordnung), Doku [format.md](format.md) | #33 |
+| P37 | gemergt (Core und Plugins als einzelne Dateien, Plugins dynamisch nachladen), Doku [loading.md](loading.md) | #38 |
+| P35 | gemergt (Events vervollständigen: Hover, Einzel-Events, `connectreject`, `beforedelete`, `drop`), Doku [events.md](events.md) | #35 |
+| P33 | gemergt (Plugin `layout`, Richtungen, Node-Hinweise), Doku [layout.md](layout.md) | #36 |
+| P36 | gemergt (Plugin `status`, Node-Status, laufende Edges, Meldungen am Node), Doku [status.md](status.md) | #37 |
+| P32 | in Arbeit (dieser PR: `llms.txt`, `llms-full.txt`, Skill `skills/flowit/`, Rezepte, Release-Vorbereitung 0.2.0) | #39 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

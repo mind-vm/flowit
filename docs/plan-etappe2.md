@@ -304,6 +304,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   Doppelklick zoomt hinein; `simple` blendet Handles aus (berechneter Stil), Screenshot Light/Dark je Stufe;
   ohne Plugin unverändert.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 600 Zeilen.
+- Stand: umgesetzt in PR #30 (`far` ist reine Übersicht, entschieden 10.12.2026).
 
 ### P27 – Blueprint: Such-/Erstellmenü (Palette)
 - **Ziel:** Pin ins Leere ziehen oder Leertaste öffnet ein Suchmenü; Auswahl legt den Node an und verbindet (FL-40).

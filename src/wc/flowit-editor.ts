@@ -402,8 +402,8 @@ export class FlowitEditorElement extends HTMLElement {
     // `beforedelete`: cancelable DOM-Event; `detail.waitUntil(promise)` fuer asynchrone Bestaetigung.
     this.#offs.push(
       flow.on('beforedelete', (e) => {
-        const waits: Promise<boolean | void>[] = [];
-        const detail = { ...e, waitUntil: (p: Promise<boolean | void>) => void waits.push(p) };
+        const waits: Promise<unknown>[] = [];
+        const detail = { ...e, waitUntil: (p: Promise<unknown>) => void waits.push(p) };
         const ev = new CustomEvent('flowit:beforedelete', {
           detail,
           bubbles: true,

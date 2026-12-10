@@ -16,7 +16,7 @@ Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entschei
   Unter 1.000 Nodes ändert sich nichts. `flow.ensureVisible(id)` mountet einen Node gezielt.
 - Die Standardsprache der Oberfläche ist seit 0.1.0 **Englisch**; `locale` bzw. `lang` am Vorfahren
   setzt die Sprache, `de` bleibt voll unterstützt.
-- Größenbudgets (gzip): Core 26 kB, **IIFE 60 kB** (vorher 35), CSS 7 kB, je Plugin 5 kB (Blueprint 8 kB).
+- Größenbudgets (gzip): Core 28 kB (FL-46), **IIFE 60 kB** (vorher 35), CSS 7 kB, je Plugin 5 kB (Blueprint 8 kB).
 
 ### Hinzugefügt
 - Viewport-Culling mit Spatial Index (P22, P23): 10.000 Nodes / 10.000 Edges, Erstaufbau < 2 s, Hover ≤ 5 ms je

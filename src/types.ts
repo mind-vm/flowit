@@ -215,7 +215,7 @@ export interface BeforeDeleteEvent {
   edges: FlowEdge[];
   preventDefault(): void;
   /** Haengt eine asynchrone Bestaetigung an; `false` lehnt ab. */
-  waitUntil(p: Promise<boolean | void>): void;
+  waitUntil(p: Promise<unknown>): void;
 }
 
 export interface FlowEventMap {
@@ -405,7 +405,7 @@ export interface FlowOptions {
   /** Veto/Umbau vor dem Anwenden. Rueckgabe `[]` verwirft alles (FL-15, uncontrolled). */
   filterChanges?: (changes: FlowChange[]) => FlowChange[];
   /** Alternative zu `flow.on('beforedelete')`: `false` oder `Promise<false>` verhindert das Loeschen (P35). */
-  onBeforeDelete?: (e: BeforeDeleteEvent) => boolean | void | Promise<boolean | void>;
+  onBeforeDelete?: (e: BeforeDeleteEvent) => unknown;
   /** `dragover` annehmen (und `drop` ermoeglichen), auch ohne `drop`-Listener (P35). */
   acceptDrop?: boolean;
   /** Tasten, die die Selektion loeschen. Default: `['Backspace', 'Delete']`. */

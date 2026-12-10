@@ -252,7 +252,7 @@ describe('Pointer-Arbiter und Keymap', () => {
   it('PaneGesture ueber ctx.gestures laeuft nur auf der Pane', () => {
     const { el, flow, ctx } = setup();
     const start = vi.fn(() => null);
-    ctx.gestures.register({ id: 'pan', priority: 0, start });
+    ctx.gestures.register({ id: 'pan', priority: 1, start });
     down(el.querySelector('.flowit-node') as Element);
     up();
     expect(start).not.toHaveBeenCalled();

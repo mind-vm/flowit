@@ -41,6 +41,8 @@ Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entschei
   und Reroute, Attribute `culling` und `plugins="lod"` für templ.
 
 ### Behoben
+- `fromJSON` mit denselben Node-/Edge-IDs wie im Editor aktualisierte nur den Store, nicht das DOM (Remove+Add derselben ID im selben ChangeSet, auch mit Culling). Die Renderer ersetzen jetzt Elemente, deren State sich geändert hat (P34).
+- Nodes ohne `type` (z. B. Demo `edges`): `toJSON` schreibt jetzt `type: 'default'`, `fromJSON` verwirft sie nicht mehr (P34).
 - Exec-Pins und Exec-Edges waren im Dark-Mode ohne Tabler kaum sichtbar (Dark-Fallback-Tokens in `blueprint.css`).
 - „ResizeObserver loop completed with undelivered notifications“: Die Messung läuft jetzt im nächsten Frame statt im
   Observer-Callback.

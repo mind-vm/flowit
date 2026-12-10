@@ -456,7 +456,7 @@ Status (Stand 10.12.2026):
 | P18 | gemergt (Performance, Pan/Zoom) | #19 |
 | P19 | gemergt (MIT-Lizenz, Release v0.1.0) | #20 |
 | P20 | in Arbeit (dieser PR: Web Component – Plugins, Höhe, Sprache) | #21 |
-| P21 | in Arbeit (dieser PR: defer-Fix, fitView-Rand, 0.1.1) | – |
+| P21 | in Arbeit (dieser PR: defer-Fix, fitView-Rand, 0.1.1) | #22 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in
@@ -720,7 +720,7 @@ Stand: umgesetzt in PR #9
 
 ### P21 – Web Component mit `defer`, fitView-Rand (0.1.1)
 - **Ziel:** `<flowit-editor>` baut sich in allen Ladevarianten nach dem Setzen von `window.Flowit` auf; fitView lässt Platz für Controls.
-- **Stand:** in Arbeit (dieser PR).
+- **Stand:** umgesetzt in PR #22
 
 ### Ausblick (Stufe 3/4, nicht geplant)
 - Undo/Redo auf Basis der Changes (`invertChange`, `origin: 'history'`)

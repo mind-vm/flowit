@@ -598,6 +598,7 @@ Stand: umgesetzt in PR #9
 - **Dateien:** `src/plugins/{controls,minimap}/**`, `examples/comfort-view/**`, Spec. **Umfang:** ca. 700 Zeilen.
 
 ### P12 – Plugins Box-Select + Helper Lines
+- **Stand:** umgesetzt in PR #12
 - **Inhalt:** `src/plugins/box-select/` (Shift+Drag im Leeren über `ctx.gestures` mit höherer Priorität als Pan;
   Option `mode: 'partial' | 'full'`; Selektionsbox im Overlay), `src/plugins/helper-lines/` (DragModifier:
   Kanten/Mitten anderer Nodes in Toleranz, Linien im Overlay, Einrasten); Demo `examples/comfort-edit/index.html`.

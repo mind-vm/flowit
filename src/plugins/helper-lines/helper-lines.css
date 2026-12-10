@@ -1,0 +1,10 @@
+/* flowit: helper-lines (P12) */
+.flowit {
+  --flowit-helper-color: var(--tblr-pink, #d6336c);
+}
+.flowit-helper-line {
+  stroke: var(--flowit-helper-color);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  shape-rendering: crispEdges;
+}

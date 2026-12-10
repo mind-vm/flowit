@@ -2,6 +2,7 @@
  * Plugin Helper Lines (P12): DragModifier, der Nodes an Kanten und Mitten anderer Nodes einrasten laesst
  * und die Ausrichtung als Linien im Overlay zeigt.
  *
+ * - Kandidaten kommen aus `ctx.culling.nodes` (Index-Abfrage: Sichtbereich plus Umgebung), nicht aus `getNodes()`.
  * - Toleranz in Screen-Pixeln (Default 6), intern durch den Zoom geteilt.
  * - Laeuft nach dem Grid-Snap und ueberstimmt ihn bei einem Treffer.
  * - Beim Multi-Drag (mehrere selektierte Nodes) ist das Plugin aus, damit die Gruppe ihre Abstaende behaelt.
@@ -10,8 +11,8 @@
 
 import { effect } from '@preact/signals-core';
 import { svg } from '../../render/dom.ts';
-import type { DragModifier, FlowPlugin } from '../../types.ts';
-import { type AlignLine, computeAlignment } from './align.ts';
+import type { DragModifier, FlowPlugin, Rect } from '../../types.ts';
+import { type AlignLine, candidateRect, computeAlignment } from './align.ts';
 
 export { type AlignLine, type Alignment, computeAlignment } from './align.ts';
 
@@ -56,20 +57,30 @@ export function helperLines(options: HelperLinesOptions = {}): FlowPlugin {
           );
       };
 
+      const queryBuf: string[] = [];
+
       const modifier: DragModifier = (pos, node) => {
         const selected = store.selectedNodeIds.peek();
         if (selected.length > 1 && selected.includes(node.id)) return pos;
         const rect = { x: pos.x, y: pos.y, width: node.width ?? 0, height: node.height ?? 0 };
-        const others = ctx.flow
-          .getNodes()
-          .filter((n) => n.id !== node.id && n.width !== undefined && n.height !== undefined)
-          .map((n) => ({
-            x: n.position.x,
-            y: n.position.y,
-            width: n.width ?? 0,
-            height: n.height ?? 0,
-          }));
-        const a = computeAlignment(rect, others, tolerance / store.viewport.peek().zoom);
+        const zoom = store.viewport.peek().zoom;
+        const tol = tolerance / zoom;
+        // Kandidaten per Index-Abfrage (Sichtbereich plus Umgebung des Nodes), nicht ueber alle Nodes.
+        const vp = store.viewport.peek();
+        const view = {
+          x: -vp.x / zoom,
+          y: -vp.y / zoom,
+          width: layers.root.clientWidth / zoom,
+          height: layers.root.clientHeight / zoom,
+        };
+        const ids = ctx.culling.nodes.query(candidateRect(rect, view, tol), queryBuf);
+        const others: Rect[] = [];
+        for (const id of ids) {
+          if (id === node.id) continue;
+          const r = ctx.culling.nodes.get(id);
+          if (r) others.push(r);
+        }
+        const a = computeAlignment(rect, others, tol);
         draw(a.vLines, a.hLines);
         return { x: pos.x + a.dx, y: pos.y + a.dy };
       };

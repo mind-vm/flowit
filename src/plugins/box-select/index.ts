@@ -5,11 +5,12 @@
  * - `mode: 'partial'` (Default) waehlt Nodes, die die Box beruehren; `'full'` nur vollstaendig umschlossene.
  * - Shift allein ersetzt die Auswahl, Shift+Strg/Cmd erweitert sie. Die Auswahl folgt der Box live.
  * - Die Box ist ein SVG-Rechteck im Overlay (Screen-Koordinaten).
+ * - Treffer kommen aus `ctx.culling.nodes` (Spatial Index, FL-35), nicht aus `flow.getNodes()`.
  */
 
 import { rectContains, rectsIntersect } from '../../geometry/bounds.ts';
 import { svg } from '../../render/dom.ts';
-import type { FlowPlugin, Rect, XY } from '../../types.ts';
+import type { FlowPlugin, Rect, SpatialIndex, XY } from '../../types.ts';
 
 export interface BoxSelectOptions {
   /** `partial`: Beruehren genuegt. `full`: Node muss ganz in der Box liegen. Default `partial`. */
@@ -41,6 +42,23 @@ export function nodesInBox(
       hit(box, { x: n.position.x, y: n.position.y, width: n.width ?? 0, height: n.height ?? 0 }),
     )
     .map((n) => n.id);
+}
+
+/**
+ * Wie `nodesInBox`, aber ueber den Spatial Index (FL-35): nur Nodes in den Zellen der Box werden geprueft.
+ * Das Ergebnis folgt der Reihenfolge des Index (nicht der Dokumentreihenfolge).
+ */
+export function nodesInBoxIndexed(
+  index: SpatialIndex,
+  box: Rect,
+  mode: 'partial' | 'full',
+): string[] {
+  const ids = index.query(box);
+  if (mode === 'partial') return ids;
+  return ids.filter((id) => {
+    const r = index.get(id);
+    return r !== undefined && rectContains(box, r);
+  });
 }
 
 export function boxSelect(options: BoxSelectOptions = {}): FlowPlugin {
@@ -84,7 +102,7 @@ export function boxSelect(options: BoxSelectOptions = {}): FlowPlugin {
             rect.setAttribute('height', String(box.height));
             const tl = flow.screenToFlow({ x: box.x, y: box.y });
             const br = flow.screenToFlow({ x: box.x + box.width, y: box.y + box.height });
-            const hits = nodesInBox(flow.getNodes(), rectFrom(tl, br), mode);
+            const hits = nodesInBoxIndexed(ctx.culling.nodes, rectFrom(tl, br), mode);
             const ids = additive ? [...new Set([...initial, ...hits])] : hits;
             const key = ids.join('\0');
             if (key === last) return;

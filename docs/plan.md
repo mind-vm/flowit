@@ -657,6 +657,19 @@ Stand: umgesetzt in PR #9
 - **Dateien:** `README.md`, `docs/*.md` (außer `fachkonzept.md`, `plan.md`), `examples/index.html`,
   `examples/full/**`, `CHANGELOG.md`, `package.json`, Spec. **Umfang:** ca. 900 Zeilen.
 
+### P17 – Plugin history
+- **Ziel:** Undo/Redo als Plugin auf Basis der Changes (`invertChange`, `origin: 'history'`), ohne Core-Änderung
+  (vorgezogen aus dem Ausblick, Entscheidung Teamlead 10.12.2026).
+- **Inhalt:** `src/plugins/history/` (`stack.ts` DOM-frei, `index.ts`). Nimmt nicht-transiente ChangeSets mit
+  `origin` `user`/`api` auf; `history` und `remote` werden nicht aufgezeichnet, `fromJSON` leert den Stapel.
+  Undo = invertiertes ChangeSet in einem Schritt, Redo. Mod+Z, Mod+Shift+Z, Mod+Y über `ctx.keymap`. Optionen
+  `maxSize` (100), `mergeMs` (500; fasst schnelle `data`-Änderungen desselben Nodes zusammen), `onChange`.
+  API `canUndo/canRedo/undo/redo/clear/subscribe`. Demo `examples/history/` (Undo/Redo-Buttons).
+- **Akzeptanz:** Drag, Resize, Connect mit `replaceOnMax`, Löschen mit Kaskade und Paste je ein Schritt;
+  Unit-Tests am Plugin, E2E `tests/e2e/history.spec.ts`.
+- **Dateien:** `src/plugins/history/**`, `examples/history/**`, Spec.
+- **Stand:** umgesetzt in PR #17.
+
 ### Ausblick (Stufe 3/4, nicht geplant)
 - Undo/Redo auf Basis der Changes (`invertChange`, `origin: 'history'`)
 - Auto-Layout (elkjs/dagre) als optionales Plugin-Paket

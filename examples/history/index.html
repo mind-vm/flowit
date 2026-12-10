@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Undo/Redo (Plugin history)</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Undo/Redo</h1>
+          <div class="btn-list">
+            <button type="button" class="btn btn-icon btn-outline-secondary" id="undo" aria-label="Rückgängig (Strg+Z)" title="Rückgängig (Strg+Z)" disabled>
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14l-4-4l4-4"/><path d="M5 10h11a4 4 0 1 1 0 8h-1"/></svg>
+            </button>
+            <button type="button" class="btn btn-icon btn-outline-secondary" id="redo" aria-label="Wiederholen (Strg+Shift+Z)" title="Wiederholen (Strg+Shift+Z)" disabled>
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l4-4l-4-4"/><path d="M19 10h-11a4 4 0 1 0 0 8h1"/></svg>
+            </button>
+            <div data-flowit-theme-switch></div>
+          </div>
+        </div>
+        <p class="text-secondary">
+          Strg/Cmd+Z macht rückgängig, Strg+Shift+Z oder Strg+Y wiederholt. Verschieben, Größe ändern, Verbinden
+          (Ziel A nimmt nur eine Verbindung, eine neue ersetzt die alte), Löschen (Entf), Kopieren/Einfügen und
+          Texteingabe im Formular-Node sind je ein Schritt.
+        </p>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, h, plugins } = window.Flowit;
+      const io = [
+        { id: 'in', kind: 'target', side: 'left' },
+        { id: 'out', kind: 'source', side: 'right' },
+      ];
+      const single = {
+        handles: [
+          { id: 'in', kind: 'target', side: 'left', maxConnections: 1 },
+          { id: 'out', kind: 'source', side: 'right' },
+        ],
+        render: (node, el) => el.append(h('div', { class: 'flowit-node-title' }, node.data.label)),
+      };
+      const form = {
+        handles: io,
+        render(node, el, ctx) {
+          const input = h('input', { type: 'text', class: 'form-control form-control-sm', 'aria-label': 'Text' });
+          input.value = node.data.text ?? '';
+          input.addEventListener('input', () => ctx.setData({ text: input.value }));
+          el.append(h('div', { class: 'flowit-node-title' }, node.data.label ?? ''), input);
+        },
+        update(node, el) {
+          const input = el.querySelector('input');
+          if (input && input !== document.activeElement) input.value = node.data.text ?? '';
+        },
+      };
+      const hist = plugins.history.history({
+        onChange(s) {
+          document.getElementById('undo').disabled = !s.canUndo;
+          document.getElementById('redo').disabled = !s.canRedo;
+        },
+      });
+      const flow = createFlow(document.getElementById('canvas'), {
+        nodeTypes: { single, form },
+        replaceOnMax: true,
+        fitView: true,
+        nodes: [
+          { id: 'a', type: 'default', position: { x: 40, y: 40 }, data: { label: 'Quelle' } },
+          { id: 'b', type: 'default', position: { x: 40, y: 200 }, data: { label: 'Quelle 2' } },
+          { id: 'c', type: 'single', position: { x: 320, y: 60 }, data: { label: 'Ziel A' } },
+          { id: 'd', type: 'form', position: { x: 320, y: 200 }, data: { label: 'Formular', text: '' } },
+        ],
+        edges: [{ id: 'e1', source: 'a', sourceHandle: 'out', target: 'c', targetHandle: 'in' }],
+        plugins: [hist, plugins.clipboard.clipboard(), plugins.nodeResizer.nodeResizer()],
+      });
+      document.getElementById('undo').addEventListener('click', () => hist.undo());
+      document.getElementById('redo').addEventListener('click', () => hist.redo());
+      window.flow = flow;
+      window.hist = hist;
+    </script>
+  </body>
+</html>

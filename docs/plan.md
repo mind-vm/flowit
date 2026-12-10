@@ -449,7 +449,7 @@ Status (Stand 10.12.2026):
 | P13 | gemergt | #11 |
 | P14 | gemergt | #13 |
 | P15 | gemergt | #16 |
-| P16 | in Arbeit (dieser PR) | PR_P16 |
+| P16 | in Arbeit (dieser PR) | #18 |
 | P17 | gemergt (History, Undo/Redo) | #17 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
@@ -668,6 +668,7 @@ Stand: umgesetzt in PR #9
   **Umfang:** ca. 500 Zeilen.
 
 ### P16 – Doku, Demo-Übersicht, Release-Vorbereitung
+- **Stand:** umgesetzt in PR #18
 - **Inhalt:** `README.md` (Einbindung per `<link>/<script>` und ESM, Schnellstart), `docs/api.md` (aus 1.3,
   Events, Changes), `docs/theming.md` (Tokens, Tabler, ohne Tabler, Dark), `docs/blueprint.md`,
   `docs/plugins.md` (eigenes Plugin schreiben, Erweiterungspunkte), `docs/security.md` (XSS-Hinweis für

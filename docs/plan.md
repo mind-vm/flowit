@@ -563,6 +563,7 @@ Stand: umgesetzt in PR #9
   Verbindung, Screenshot Light/Dark.
 - **Dateien:** `src/blueprint/**`, `src/css/blueprint.css`, `src/index.ts`, `examples/blueprint/**`,
   `tests/e2e/blueprint.spec.ts`. **Umfang:** ca. 1.200 Zeilen.
+- **Stand:** umgesetzt in PR #14 (Export über `src/plugins/blueprint/index.ts` statt `src/index.ts`, damit das Core-Budget unberührt bleibt).
 
 ### P9 – Barrierefreiheit, Tastatur, Stress-Demo
 - **Inhalt:** `src/a11y/live.ts` (`ctx.announce`), Nodes fokussierbar mit `aria-label` (Option
@@ -588,6 +589,7 @@ Stand: umgesetzt in PR #9
 - Stand: umgesetzt in PR #6
 
 ### P11 – Plugins Controls + MiniMap
+- **Stand:** umgesetzt in PR #10
 - **Inhalt:** `src/plugins/controls/` (Zoom +/−, Fit View, Lock = `readonly`; Tabler-Button-Optik über Tokens,
   Icons als inline-SVG per DOM-API, Position per Option), `src/plugins/minimap/` (eigenes SVG in `ctx.layers.ui`,
   Rechtecke je Node, Viewport-Rechteck, Klick/Drag verschiebt Viewport, Pin-/Node-Farbe per Callback);
@@ -597,6 +599,7 @@ Stand: umgesetzt in PR #9
 - **Dateien:** `src/plugins/{controls,minimap}/**`, `examples/comfort-view/**`, Spec. **Umfang:** ca. 700 Zeilen.
 
 ### P12 – Plugins Box-Select + Helper Lines
+- **Stand:** umgesetzt in PR #12
 - **Inhalt:** `src/plugins/box-select/` (Shift+Drag im Leeren über `ctx.gestures` mit höherer Priorität als Pan;
   Option `mode: 'partial' | 'full'`; Selektionsbox im Overlay), `src/plugins/helper-lines/` (DragModifier:
   Kanten/Mitten anderer Nodes in Toleranz, Linien im Overlay, Einrasten); Demo `examples/comfort-edit/index.html`.
@@ -605,6 +608,7 @@ Stand: umgesetzt in PR #9
 - **Dateien:** `src/plugins/{box-select,helper-lines}/**`, `examples/comfort-edit/**`, Spec. **Umfang:** ca. 700 Zeilen.
 
 ### P13 – Plugins Node-Toolbar + Node-Resizer
+- **Stand:** umgesetzt in PR #11
 - **Inhalt:** `src/plugins/node-toolbar/` (Overlay über selektiertem Node in `ui`-Layer, Position aus
   `flowToScreen`, Inhalt per Render-Callback mit Element), `src/plugins/node-resizer/` (Ecken-/Kanten-Griffe,
   min/max, schreibt `width/height` als `node.update`, Node-Element bekommt feste Größe);
@@ -623,6 +627,7 @@ Stand: umgesetzt in PR #9
   kopierten Nodes, Duplizieren, Einfügen aus fremdem Text wird ignoriert; Menü öffnet an Position, Eintrag
   führt Aktion aus, schließt bei Escape/Klick außen.
 - **Dateien:** `src/plugins/{clipboard,context-menu}/**`, `examples/comfort-menu/**`, Spec. **Umfang:** ca. 700 Zeilen.
+- Stand: umgesetzt in PR #13
 
 ### P15 – Web Component `<flowit-editor>`
 - **Inhalt:** `src/wc/flowit-editor.ts` (light DOM; Startdaten aus Kind `<script type="application/json">`

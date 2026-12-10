@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Controls und MiniMap</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Controls und MiniMap</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Links unten Zoom, Einpassen und Sperre (Lock schaltet Nur-Lesen), rechts unten die MiniMap:
+          Klick oder Ziehen verschiebt den Ausschnitt.
+        </p>
+        <div class="flowit-demo-canvas" id="canvas" style="height: min(70vh, 480px)"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const colors = { a: '#066fd1', b: '#2fb344', c: '#f59f00', d: '#d63939' };
+      const flow = createFlow(document.getElementById('canvas'), {
+        fitView: true,
+        nodes: [
+          { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Start' } },
+          { id: 'b', type: 'default', position: { x: 300, y: -80 }, data: { label: 'B' } },
+          { id: 'c', type: 'default', position: { x: 300, y: 100 }, data: { label: 'C' } },
+          { id: 'd', type: 'default', position: { x: 900, y: 300 }, data: { label: 'Weit weg' } },
+        ],
+        edges: [
+          { id: 'e1', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' },
+          { id: 'e2', source: 'a', sourceHandle: 'out', target: 'c', targetHandle: 'in' },
+          { id: 'e3', source: 'c', sourceHandle: 'out', target: 'd', targetHandle: 'in' },
+        ],
+        plugins: [
+          plugins.controls.controls({ position: 'bottom-left' }),
+          plugins.minimap.minimap({ nodeColor: (n) => colors[n.id] }),
+        ],
+      });
+      window.flow = flow;
+    </script>
+  </body>
+</html>

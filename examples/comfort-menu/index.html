@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Copy/Paste und Kontextmenü</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Copy/Paste und Kontextmenü</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Nodes wählen, dann Strg/Cmd+C, X, V, D. Rechtsklick auf Node, Edge oder Hintergrund öffnet das Menü
+          (Pfeiltasten, Enter, Esc). Einfügen setzt an die Mausposition, sonst mit Versatz.
+        </p>
+        <div class="flowit-demo-canvas" id="canvas" style="height: min(70vh, 480px)"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const clip = plugins.clipboard.clipboard();
+      const flow = createFlow(document.getElementById('canvas'), {
+        fitView: true,
+        nodes: [
+          { id: 'a', type: 'default', position: { x: 40, y: 60 }, data: { label: 'A' } },
+          { id: 'b', type: 'default', position: { x: 280, y: 20 }, data: { label: 'B' } },
+          { id: 'c', type: 'default', position: { x: 280, y: 140 }, data: { label: 'C' } },
+        ],
+        edges: [
+          { id: 'e1', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' },
+          { id: 'e2', source: 'a', sourceHandle: 'out', target: 'c', targetHandle: 'in' },
+        ],
+        plugins: [
+          clip,
+          plugins.contextMenu.contextMenu({
+            items: ({ target, id, position, flow }) => {
+              if (target === 'node')
+                return [
+                  { label: 'Kopieren', icon: 'copy', shortcut: 'Strg+C', onSelect: () => clip.copy() },
+                  { label: 'Ausschneiden', icon: 'cut', shortcut: 'Strg+X', onSelect: () => clip.cut() },
+                  { label: 'Duplizieren', icon: 'duplicate', shortcut: 'Strg+D', onSelect: () => clip.duplicate() },
+                  { label: 'Löschen', icon: 'trash', danger: true, separatorBefore: true, onSelect: () => flow.removeNodes(flow.getSelection().nodes) },
+                ];
+              if (target === 'edge')
+                return [{ label: 'Verbindung löschen', icon: 'trash', danger: true, onSelect: () => flow.removeEdges([id]) }];
+              return [{ label: 'Einfügen', icon: 'paste', shortcut: 'Strg+V', onSelect: () => clip.paste(position) }];
+            },
+          }),
+        ],
+      });
+      window.flow = flow;
+      window.changes = [];
+      flow.on('changes', (s) => window.changes.push(s));
+    </script>
+  </body>
+</html>

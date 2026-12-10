@@ -1,0 +1,11 @@
+/* flowit: box-select (P12) */
+.flowit {
+  --flowit-box-color: var(--flowit-accent);
+}
+.flowit-box-select {
+  fill: color-mix(in srgb, var(--flowit-box-color) 12%, transparent);
+  stroke: var(--flowit-box-color);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+  rx: var(--tblr-border-radius, 4px);
+}

@@ -434,6 +434,7 @@ geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/in
 P1/P4/P8/P10/P15 (Plugins werden automatisch gefunden).
 
 ### P1 – Gerüst, Typen, Geometrie
+- **Stand:** umgesetzt in PR #2
 - **Ziel:** lauffähiges Repo mit Build, Checks und den Verträgen, auf denen alle anderen PRs aufsetzen.
 - **Inhalt:** `package.json` (Scripts aus Kap. 4, `type: module`, `exports`, `files`), `tsconfig.json` (strict,
   ES2022, `noUncheckedIndexedAccess`), `tsconfig.build.json` (d.ts), `biome.json`, `vite.config.ts`

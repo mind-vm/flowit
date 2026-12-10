@@ -73,6 +73,7 @@ const NODE_KEYS = [
   'draggable',
   'deletable',
   'connectable',
+  'layout',
 ] as const;
 const EDGE_KEYS = ['type', 'label', 'animated', 'markerEnd', 'data'] as const;
 
@@ -147,6 +148,10 @@ function applyNodeUpdate(store: Store, id: string, patch: NodePatch): FlowChange
         typeof w === 'number' && typeof h === 'number' ? { width: w, height: h } : null;
     }
     if (has('zIndex')) s.zIndex.value = patch.zIndex ?? 0;
+    if (has('layout')) {
+      if (patch.layout) s.layout = { ...patch.layout };
+      else delete s.layout;
+    }
     if (has('draggable') || has('deletable') || has('connectable')) {
       const f = s.flags.peek();
       s.flags.value = {

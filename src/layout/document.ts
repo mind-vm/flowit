@@ -1,0 +1,105 @@
+/**
+ * Brücke vom Dokument zum Layout (P33): macht aus `FlowNode[]`/`FlowEdge[]` die Eingabe von `layoutGraph`.
+ * Rein (kein DOM, kein Store). Liest Blueprint-Pins (`data.pins`): Exec-Kanten, Pin-Reihenfolge (Slots) und die
+ * Zeile des Exec-Pins (Anker), und findet per Geometrie, welcher Node in welchem Kommentar-Rahmen liegt.
+ */
+
+import type { FlowEdge, FlowNode, Size } from '../types.ts';
+import { estimateSize, type LayoutEdge, type LayoutNode } from './layered.ts';
+
+interface PinLike {
+  id?: string;
+  kind?: string;
+  dataType?: string;
+}
+
+export interface LayoutInputOptions {
+  /** Gemessene (oder geschätzte) Größe eines Nodes; Default `estimateSize`. */
+  sizeOf?: (node: FlowNode) => Size | undefined;
+  /** Gemessener Querversatz des Exec-Pins von der Oberkante; Default aus der Pin-Zeile geschätzt. */
+  anchorOf?: (node: FlowNode) => number | undefined;
+  /** `false`: Positionen nicht weitergeben (Builder: kein Anker, keine Rahmen-Zugehörigkeit). Default `true`. */
+  positions?: boolean;
+}
+
+const pinsOf = (n: FlowNode): PinLike[] => {
+  const p = (n.data as { pins?: unknown } | null | undefined)?.pins;
+  return Array.isArray(p) ? (p as PinLike[]) : [];
+};
+
+/** Zeile (ab 0) des ersten Exec-Pins auf seiner Seite, oder `-1`. */
+function execRow(pins: readonly PinLike[]): number {
+  for (const kind of ['target', 'source']) {
+    const side = pins.filter((p) => p.kind === kind);
+    const i = side.findIndex((p) => p.dataType === 'exec');
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+
+/** Eingabe für `layoutGraph` aus Dokument-Nodes und -Edges (gleiche Reihenfolge wie im Dokument). */
+export function layoutInput(
+  nodes: readonly FlowNode[],
+  edges: readonly FlowEdge[],
+  o: LayoutInputOptions = {},
+): { nodes: LayoutNode[]; edges: LayoutEdge[] } {
+  const withPos = o.positions !== false;
+  const out: LayoutNode[] = nodes.map((n) => {
+    const size = o.sizeOf?.(n) ?? estimateSize(n);
+    const ln: LayoutNode = { id: n.id, width: size.width, height: size.height };
+    if (n.layout) ln.layout = n.layout;
+    if (withPos) ln.position = { x: n.position.x, y: n.position.y };
+    if (n.type === 'comment') ln.frame = true;
+    const pins = pinsOf(n);
+    if (pins.length > 0) {
+      const row = execRow(pins);
+      const measured = o.anchorOf?.(n);
+      if (measured !== undefined) ln.anchor = measured;
+      else if (row >= 0) {
+        const d = (n.data ?? {}) as { subtitle?: unknown };
+        ln.anchor = 44 + (d.subtitle ? 14 : 0) + row * 30 + 15;
+      }
+    }
+    return ln;
+  });
+
+  if (withPos) {
+    // Zugehörigkeit zu Kommentar-Rahmen: der kleinste Rahmen, der den Node ganz enthält.
+    const frames = out.filter((n) => n.frame && n.position);
+    const e = 0.01;
+    for (const n of out) {
+      const p = n.position;
+      if (!p) continue;
+      let best: LayoutNode | undefined;
+      for (const f of frames) {
+        const fp = f.position;
+        if (f === n || !fp) continue;
+        const inside =
+          p.x >= fp.x - e &&
+          p.y >= fp.y - e &&
+          p.x + n.width <= fp.x + f.width + e &&
+          p.y + n.height <= fp.y + f.height + e;
+        const smaller = f.width * f.height > n.width * n.height;
+        if (inside && smaller && (!best || f.width * f.height < best.width * best.height)) best = f;
+      }
+      if (best) n.group = best.id;
+    }
+  }
+
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const slot = (n: FlowNode | undefined, handle: string, kind: 'source' | 'target') => {
+    const side = n ? pinsOf(n).filter((p) => p.kind === kind) : [];
+    const i = side.findIndex((p) => p.id === handle);
+    return { i, count: side.length, exec: i >= 0 && side[i]?.dataType === 'exec' };
+  };
+  const le: LayoutEdge[] = edges.map((e) => {
+    const s = slot(byId.get(e.source), e.sourceHandle, 'source');
+    const t = slot(byId.get(e.target), e.targetHandle, 'target');
+    const edge: LayoutEdge = { source: e.source, target: e.target };
+    if (s.exec || t.exec) edge.exec = true;
+    if (s.i >= 0) edge.sourceSlot = (s.i + 0.5) / s.count;
+    if (t.i >= 0) edge.targetSlot = (t.i + 0.5) / t.count;
+    return edge;
+  });
+  return { nodes: out, edges: le };
+}

@@ -67,6 +67,7 @@ function normalizeNode(n: FlowNode): FlowNode {
   if (n.deletable === false) out.deletable = false;
   if (n.connectable === false) out.connectable = false;
   if (isNum(n.zIndex) && n.zIndex !== 0) out.zIndex = n.zIndex;
+  if (isObj(n.layout) && Object.keys(n.layout).length > 0) out.layout = { ...n.layout };
   return out;
 }
 

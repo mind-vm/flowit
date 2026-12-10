@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Auto layout</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .lay-canvas { height: max(480px, calc(100vh - 260px)); }
+      #warnings { font-size: 0.75rem; min-height: 1.25rem; }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Auto layout</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          The nodes start in a mess. <em>Arrange</em> (button in the editor, context menu, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd>)
+          lays them out in the chosen direction, in one undo step. Select several nodes and use the context menu to arrange only those.
+          The <em>Hints</em> example uses <code>node.layout</code>, the <em>Frames</em> example resizes the comment frames around their content.
+        </p>
+        <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+          <div class="btn-group" role="group" aria-label="Example" id="examples">
+            <button type="button" class="btn btn-sm active" data-example="hints">Hints</button>
+            <button type="button" class="btn btn-sm" data-example="blueprint">Blueprint</button>
+            <button type="button" class="btn btn-sm" data-example="frames">Frames</button>
+          </div>
+          <div class="btn-group" role="group" aria-label="Direction" id="directions">
+            <button type="button" class="btn btn-sm active" data-dir="LR">LR</button>
+            <button type="button" class="btn btn-sm" data-dir="RL">RL</button>
+            <button type="button" class="btn btn-sm" data-dir="TB">TB</button>
+            <button type="button" class="btn btn-sm" data-dir="BT">BT</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="arrange">Arrange</button>
+          <button type="button" class="btn btn-sm" id="undo">Undo</button>
+          <button type="button" class="btn btn-sm" id="scramble">Scramble</button>
+          <label class="form-check form-check-inline mb-0">
+            <input class="form-check-input" type="checkbox" id="animate" checked />
+            <span class="form-check-label">Animate</span>
+          </label>
+        </div>
+        <div class="flowit-demo-canvas lay-canvas" id="canvas"></div>
+        <div id="warnings" class="text-secondary mt-2" aria-live="polite"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, graph } = window.Flowit;
+      const P = window.Flowit.plugins;
+      const { blueprint, definePinType } = P.blueprint;
+
+      const pinTypes = [
+        definePinType({ id: 'exec', label: 'Execution' }),
+        definePinType({ id: 'boolean', label: 'Boolean', shape: 'diamond' }),
+        definePinType({ id: 'number', label: 'Number', accepts: ['boolean'] }),
+        definePinType({ id: 'string', label: 'Text', accepts: ['number', 'boolean'] }),
+      ];
+
+      const hist = P.history.history();
+      const flow = createFlow(document.getElementById('canvas'), {
+        plugins: [
+          blueprint({ pinTypes }),
+          P.comment.comment(),
+          hist,
+          P.layout.layout({ duration: 250 }),
+          P.controls.controls({ position: 'bottom-left', showLayout: { fitView: { padding: 0.1 } } }),
+          P.contextMenu.contextMenu(),
+          P.minimap.minimap(),
+        ],
+        replaceOnMax: true,
+      });
+      window.flow = flow;
+
+      // Start positions: a deterministic mess (pseudo random from the index).
+      const mess = (i) => ({ x: ((i * 7919) % 11) * 70, y: ((i * 104729) % 7) * 80 });
+      const messy = (doc) => {
+        doc.nodes.forEach((n, i) => {
+          if (n.type !== 'comment' && !n.layout?.fixed) n.position = mess(i);
+        });
+        return doc;
+      };
+
+      const examples = {
+        // Hints: rank, place, sameRank, fixed, order. "Archive" is fixed and stays where it is.
+        hints: () =>
+          graph({ layout: false })
+            .node('config', { label: 'Config', layout: { rank: 'first' }, position: { x: 0, y: 0 } })
+            .node('start', { label: 'Start', position: { x: 0, y: 0 } })
+            .node('parse', { label: 'Parse', position: { x: 0, y: 0 } })
+            .node('check', { label: 'Validate', position: { x: 0, y: 0 } })
+            .node('store', { label: 'Store', position: { x: 0, y: 0 } })
+            .node('notify', { label: 'Notify (below Store)', layout: { place: 'below' }, position: { x: 0, y: 0 } })
+            .node('audit', { label: 'Audit (same level as Validate)', layout: { sameRank: 'check', order: 0 }, position: { x: 0, y: 0 } })
+            .node('log', { label: 'Log (last level)', layout: { rank: 'last' }, position: { x: 0, y: 0 } })
+            .node('archive', { label: 'Archive (fixed)', layout: { fixed: true }, position: { x: 560, y: 260 } })
+            .edge('start', 'parse')
+            .edge('parse', 'check')
+            .edge('check', 'store')
+            .edge('store', 'notify')
+            .edge('start', 'audit')
+            .edge('config', 'parse')
+            .edge('store', 'log')
+            .toJSON(),
+        // Blueprint: the exec path stays on one line, branches follow the pin order.
+        blueprint: () =>
+          graph({ layout: false })
+            .blueprint('request', { title: 'On request', color: 'blue', outputs: ['then:exec', 'body:string'] })
+            .blueprint('len', {
+              title: 'Text longer than', color: 'indigo',
+              inputs: ['text:string', { id: 'limit', type: 'number', field: 'number', value: 20 }],
+              outputs: ['result:boolean'],
+            })
+            .blueprint('branch', {
+              title: 'Branch', color: 'orange', inputs: ['exec:exec', 'cond:boolean'],
+              outputs: [{ id: 'yes', type: 'exec', label: 'True' }, { id: 'no', type: 'exec', label: 'False' }],
+            })
+            .blueprint('answer', {
+              title: 'Send answer', color: 'green',
+              inputs: ['exec:exec', { id: 'text', type: 'string', field: 'text', value: 'OK' }],
+              outputs: ['then:exec'],
+            })
+            .blueprint('reject', {
+              title: 'Send error', color: 'red',
+              inputs: ['exec:exec', { id: 'text', type: 'string', field: 'text', value: 'Too long' }],
+            })
+            .blueprint('done', { title: 'Done', color: 'teal', inputs: ['exec:exec'] })
+            .edge('request:then', 'branch:exec')
+            .edge('request:body', 'len:text')
+            .edge('len:result', 'branch:cond')
+            .edge('branch:no', 'reject:exec')
+            .edge('branch:yes', 'answer:exec')
+            .edge('answer:then', 'done:exec')
+            .toJSON(),
+        // Frames: nodes of a frame stay together, the frame is fitted around its content afterwards.
+        frames: () => {
+          const g = graph({ layout: false });
+          const frame = (id, title, color, x, y, w, h) =>
+            g.node(id, { type: 'comment', data: { title, color }, position: { x, y }, width: w, height: h, zIndex: -1 });
+          frame('input', 'Input', 'blue', 0, 0, 420, 240);
+          frame('work', 'Processing', 'green', 0, 300, 420, 240);
+          g.node('read', { label: 'Read', position: { x: 30, y: 60 } })
+            .node('clean', { label: 'Clean', position: { x: 240, y: 140 } })
+            .node('split', { label: 'Split', position: { x: 30, y: 360 } })
+            .node('count', { label: 'Count', position: { x: 240, y: 440 } })
+            .node('out', { label: 'Output', position: { x: 520, y: 200 } })
+            .edge('read', 'clean')
+            .edge('clean', 'split')
+            .edge('split', 'count')
+            .edge('count', 'out');
+          return g.toJSON();
+        },
+      };
+
+      let direction = 'LR';
+      let current = 'hints';
+      const warnings = document.getElementById('warnings');
+
+      function load(name) {
+        current = name;
+        const doc = examples[name]();
+        if (name !== 'frames') messy(doc);
+        // Two steps: replacing nodes with the same id in one go leaves stale DOM (core issue, see P31).
+        flow.fromJSON({ version: 1, nodes: [], edges: [] });
+        flow.fromJSON(doc);
+        warnings.textContent = '';
+        requestAnimationFrame(() => flow.fitView({ padding: 0.1 }));
+      }
+
+      async function arrange() {
+        const res = await flow.layout({
+          direction,
+          animate: document.getElementById('animate').checked,
+          fitView: { padding: 0.1 },
+        });
+        warnings.textContent = res.warnings.map((w) => `${w.code}: ${w.message}`).join(' | ');
+      }
+
+      document.getElementById('examples').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-example]');
+        if (!b) return;
+        for (const x of document.querySelectorAll('[data-example]')) x.classList.toggle('active', x === b);
+        load(b.dataset.example);
+      });
+      document.getElementById('directions').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-dir]');
+        if (!b) return;
+        direction = b.dataset.dir;
+        for (const x of document.querySelectorAll('[data-dir]')) x.classList.toggle('active', x === b);
+        arrange();
+      });
+      document.getElementById('arrange').addEventListener('click', arrange);
+      document.getElementById('undo').addEventListener('click', () => hist.undo());
+      document.getElementById('scramble').addEventListener('click', () => load(current));
+
+      load('hints');
+    </script>
+  </body>
+</html>

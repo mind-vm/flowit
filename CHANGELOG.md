@@ -40,6 +40,15 @@ Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entschei
 - Doku: Performance-Kapitel Etappe 2 mit Messwerten und bekannten Grenzen, Plugins `lod`/`comment`, Blueprint-Suchmenü
   und Reroute, Attribute `culling` und `plugins="lod"` für templ.
 
+- Auto-Layout (P33): Plugin `layout` mit `flow.layout({ direction, spacing, animate, selectionOnly, fitView })` (ein
+  Undo-Schritt, optional animiert, `prefers-reduced-motion` wird beachtet), Tastenkürzel `Mod+Shift+L`, Button
+  „Anordnen“ (`controls({ showLayout: true })`), Kontextmenü-Eintrag, Token `layout` und Attribut `layout-direction`
+  der Web Component. Richtungen `LR`, `RL`, `TB`, `BT`; Hinweise je Node in `node.layout` (`rank`, `place`,
+  `sameRank`, `fixed`, `order`, im Schema und in `validate`); Exec-Vorrang und Pin-Reihenfolge bei Blueprint;
+  Kommentar-Rahmen werden um ihren Inhalt neu gezogen. Der Builder kennt `graph({ direction })` und `node(id, { layout })`,
+  `Flowit.layoutGraph` gibt Rahmen-Größen und Warnungen zurück. Doku: `docs/layout.md`, Demo `examples/layout/`.
+- `FlowNode.layout` ist Teil des Dokuments: `toJSON`/`fromJSON`, `node.update` und Clipboard erhalten es.
+
 ### Behoben
 - `fromJSON` mit denselben Node-/Edge-IDs wie im Editor aktualisierte nur den Store, nicht das DOM (Remove+Add derselben ID im selben ChangeSet, auch mit Culling). Die Renderer ersetzen jetzt Elemente, deren State sich geändert hat (P34).
 - Nodes ohne `type` (z. B. Demo `edges`): `toJSON` schreibt jetzt `type: 'default'`, `fromJSON` verwirft sie nicht mehr (P34).

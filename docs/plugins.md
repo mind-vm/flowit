@@ -43,6 +43,13 @@ const flow = createFlow(el, { plugins: [c] });
 c.createAround(['a', 'b'], { title: 'Berechnung' });
 ```
 
+### `layout`
+
+Auto-Layout im Editor: `flow.layout({ direction, spacing, animate, selectionOnly, fitView })` ordnet in einem
+ChangeSet (ein Undo-Schritt) an, Tastenkürzel `Mod+Shift+L`; `controls({ showLayout: true })` ergänzt den Button
+„Anordnen“, das Kontextmenü den Eintrag „Anordnen“. Mit der Web Component: `plugins="layout"` und
+`layout-direction="TB"`. Richtungen, Hinweise je Node, Exec-Vorrang und Rahmen: [layout.md](layout.md).
+
 Optionen im Detail: Typen `ControlsOptions` usw. in `dist/types/` und die Kommentare in
 `src/plugins/<name>/index.ts`.
 

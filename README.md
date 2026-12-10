@@ -5,7 +5,99 @@ Framework-freier, node-basierter Graph-Editor für das Web – im Stil von React
 (CSS-Variablen `--tblr-*`, Light/Dark), läuft aber auch ohne.
 
 - Einbindung ohne Build: `<link rel="stylesheet" href="flowit.css">` + `<script src="flowit.iife.js">` (`window.Flowit`), oder als ES-Modul
-- Nodes sind HTML-Elemente, Edges SVG; Pan/Zoom, Drag, Verbinden, Selektion, JSON in/out
-- Später als Web Component `<flowit-editor>`, auch für Go/templ-Apps
+- Nodes sind HTML-Elemente, Edges SVG; Pan/Zoom/Pinch, Drag, Verbinden, Selektion, JSON in/out, Undo/Redo
+- Plugins: Controls, MiniMap, Box-Select, Helper Lines, Node-Toolbar, Node-Resizer, Copy/Paste, Kontextmenü, History, Blueprint
+- Web Component `<flowit-editor>` für Go/templ- und htmx-Apps
+- Einzige Runtime-Abhängigkeit: `@preact/signals-core`. Größenbudget (gzip): Core ≤ 20 kB, IIFE gesamt ≤ 35 kB, CSS ≤ 6 kB
 
-Status: in Planung. Konzept: [`docs/fachkonzept.md`](docs/fachkonzept.md) · Plan: [`docs/plan.md`](docs/plan.md).
+![Gesamtdemo, Light](docs/screenshots/p16/full-desktop-light.png)
+
+| Dark | Handy |
+|---|---|
+| ![Gesamtdemo, Dark](docs/screenshots/p16/full-desktop-dark.png) | ![Gesamtdemo auf dem Handy](docs/screenshots/p16/full-mobile-light.png) |
+
+## Demos
+
+`npm run dev` startet die Demos (Port per `FLOWIT_PORT`, Default 5317): Übersicht unter `/examples/`,
+die **Gesamtdemo** (Tabler-Seite mit Palette, Editor, Inspector, Speichern/Laden, Standard- und Blueprint-Modus)
+unter `/examples/full/`.
+
+## Schnellstart
+
+Ohne Build, mit dem IIFE-Bundle:
+
+```html
+<link rel="stylesheet" href="flowit.css" />
+<div id="canvas" style="height: 420px"></div>
+<script src="flowit.iife.js"></script>
+<script>
+  const { createFlow, plugins } = window.Flowit;
+  const flow = createFlow(document.getElementById('canvas'), {
+    fitView: true,
+    nodes: [
+      { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Start' } },
+      { id: 'b', type: 'default', position: { x: 240, y: 60 }, data: { label: 'Ende' } },
+    ],
+    edges: [{ id: 'e1', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' }],
+    plugins: [plugins.controls.controls(), plugins.minimap.minimap()],
+  });
+  flow.on('changes', ({ changes, origin }) => console.log(origin, changes));
+</script>
+```
+
+Der Container braucht eine Höhe. Der Editor füllt ihn aus. Tabler-CSS ist optional; mit Tabler übernimmt Flowit
+Farben, Radien und Schrift, ohne Tabler greifen die eingebauten Fallbacks ([Theming](docs/theming.md)).
+
+Als ES-Modul (npm, mit Bundler oder Import Map):
+
+```js
+import '@mind-vm/flowit/css';
+import { createFlow, controls, minimap, blueprint } from '@mind-vm/flowit';
+```
+
+Im ESM-Bundle stehen die Plugins als benannte Exporte (tree-shakebar), im IIFE unter `Flowit.plugins.<name>`
+(`boxSelect`, `helperLines`, `nodeToolbar`, `nodeResizer`, `contextMenu`, `clipboard`, `history`, …).
+
+Als Web Component, reines HTML:
+
+```html
+<form>
+  <flowit-editor name="flow" fit-view>
+    <script type="application/json">{ "version": 1, "nodes": [], "edges": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } }</script>
+  </flowit-editor>
+</form>
+```
+
+## Paketname und Ausgaben
+
+`package.json` nennt das Paket vorläufig `@mind-vm/flowit` und ist `private`; ob und wann veröffentlicht wird,
+entscheidet der Benutzer. `npm run build` erzeugt `dist/flowit.js` (ESM), `dist/flowit.iife.js`,
+`dist/flowit.css` und `dist/types/` (`.d.ts`).
+
+## Dokumentation
+
+| Thema | Datei |
+|---|---|
+| API: `createFlow`, Flow-Instanz, Events, Changes, JSON | [`docs/api.md`](docs/api.md) |
+| Theming: Tokens, Tabler, ohne Tabler, Dark Mode | [`docs/theming.md`](docs/theming.md) |
+| Blueprint-Modus: Pin-Typen, Kompatibilität, Node-Daten | [`docs/blueprint.md`](docs/blueprint.md) |
+| Plugins nutzen und schreiben, Erweiterungspunkte | [`docs/plugins.md`](docs/plugins.md) |
+| Sicherheit: XSS bei Render-Funktionen, CSP | [`docs/security.md`](docs/security.md) |
+| Einbindung in Go/templ-Apps mit tabler-templ | [`docs/templ.md`](docs/templ.md) |
+| Konzept und Plan | [`docs/fachkonzept.md`](docs/fachkonzept.md), [`docs/plan.md`](docs/plan.md) |
+| Änderungen | [`CHANGELOG.md`](CHANGELOG.md) |
+
+Die Code-Beispiele der Doku entsprechen den Demos unter `examples/` (Verweise in den Dokumenten); die
+Demos laufen in `tests/e2e/examples.spec.ts` in Light und Dark ohne Konsolenfehler.
+
+## Entwicklung
+
+```sh
+npm ci
+npm run dev      # Build-Watch + Vite, Demos unter /examples/
+npm run check    # Build, Biome, tsc, Vitest, Größenbudget
+npm run e2e      # Playwright (Chromium)
+```
+
+Doku-Screenshots entstehen nur mit `FLOWIT_DOC_SHOTS=1 npm run e2e`; ein normaler Lauf schreibt nichts ins Repo.
+Arbeitsweise und Regeln: [`CLAUDE.md`](CLAUDE.md). Lizenz: MIT.

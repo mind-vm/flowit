@@ -69,6 +69,10 @@
                     <button type="button" class="btn" data-mode="standard" aria-pressed="true">Standard</button>
                     <button type="button" class="btn" data-mode="blueprint" aria-pressed="false">Blueprint</button>
                   </div>
+                  <div class="btn-group" role="group" aria-label="Verlauf">
+                    <button type="button" class="btn" id="undo" disabled>Rückgängig</button>
+                    <button type="button" class="btn" id="redo" disabled>Wiederholen</button>
+                  </div>
                   <button type="button" class="btn btn-primary" id="save">Als JSON speichern</button>
                   <button type="button" class="btn" id="load">JSON laden</button>
                   <button type="button" class="btn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#palette-panel" aria-controls="palette-panel">Bausteine</button>
@@ -238,6 +242,7 @@
       let mode = 'standard';
       let flow = null;
       let offs = [];
+      let hist = null;
       const docs = {};
       let counter = 0;
       const newId = (type) => `${type}-${Date.now().toString(36)}${(counter++).toString(36)}`;
@@ -247,6 +252,11 @@
         flow?.destroy();
         mode = m;
         const cfg = MODES[m];
+        hist = plugins.history.history();
+        offs.push(hist.subscribe(({ canUndo, canRedo }) => {
+          document.getElementById('undo').disabled = !canUndo;
+          document.getElementById('redo').disabled = !canRedo;
+        }));
         flow = createFlow(canvas, {
           nodes: structuredClone(doc.nodes),
           edges: structuredClone(doc.edges),
@@ -266,6 +276,7 @@
             plugins.helperLines.helperLines(),
             plugins.nodeResizer.nodeResizer({ minWidth: 100, minHeight: 36 }),
             plugins.clipboard.clipboard(),
+            hist,
             plugins.nodeToolbar.nodeToolbar({
               render(el, node, ctx) {
                 const { toolbarButton } = plugins.nodeToolbar;
@@ -507,6 +518,9 @@
           if (shown !== want) renderInspector();
         }
       };
+
+      document.getElementById('undo').addEventListener('click', () => hist.undo());
+      document.getElementById('redo').addEventListener('click', () => hist.redo());
 
       // ---------------------------------------------------------------- Speichern / Laden
       const snapshot = () => ({ flowit: 'full-demo', mode, flow: flow.toJSON() });

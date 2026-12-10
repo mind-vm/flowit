@@ -1,7 +1,12 @@
 import type { Page } from '@playwright/test';
 import { docShot, expect, test } from './fixtures';
 
-type N = { id: string; type: string; position: { x: number; y: number }; data: Record<string, unknown> };
+type N = {
+  id: string;
+  type: string;
+  position: { x: number; y: number };
+  data: Record<string, unknown>;
+};
 type W = {
   flow: {
     getNodes(): N[];
@@ -21,7 +26,9 @@ test('Palette: Klick fügt einen Node hinzu und wählt ihn aus', async ({ page, 
   await open(page);
   await page.locator('[data-palette="Aufgabe"]').click();
   expect(await nodes(page)).toHaveLength(7);
-  expect(await page.evaluate(() => (window as never as W).flow.getSelection().nodes)).toHaveLength(1);
+  expect(await page.evaluate(() => (window as never as W).flow.getSelection().nodes)).toHaveLength(
+    1,
+  );
   await expect(page.locator('#inspector input[aria-label="Titel"]')).toHaveValue('Aufgabe');
   expect(consoleErrors).toEqual([]);
 });
@@ -62,6 +69,17 @@ test('Inspector ändert data und Position über die API', async ({ page }) => {
   expect(n?.position.x).toBe(300);
   await page.locator('#inspector').getByRole('button', { name: 'Node löschen' }).click();
   expect(await nodes(page)).toHaveLength(5);
+});
+
+test('Rückgängig und Wiederholen über die Schaltflächen', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#undo')).toBeDisabled();
+  await page.locator('[data-palette="Ende"]').click();
+  await expect(page.locator('#undo')).toBeEnabled();
+  await page.locator('#undo').click();
+  expect(await nodes(page)).toHaveLength(6);
+  await page.locator('#redo').click();
+  expect(await nodes(page)).toHaveLength(7);
 });
 
 test('Modus-Umschalter wechselt zwischen Standard und Blueprint und merkt sich beide Dokumente', async ({

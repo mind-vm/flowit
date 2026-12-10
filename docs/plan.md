@@ -452,6 +452,7 @@ Status (Stand 10.12.2026):
 | P16 | in Arbeit (dieser PR) | #18 |
 | P17 | gemergt (History, Undo/Redo) | #17 |
 | P18 | in Arbeit (Performance, Pan/Zoom) | #19 |
+| P19 | in Arbeit (MIT-Lizenz, Release v0.1.0) | dieser PR |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

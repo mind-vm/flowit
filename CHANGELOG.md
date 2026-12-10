@@ -1,9 +1,13 @@
 # Changelog
 
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
-ist `private`; bis zur ersten Veröffentlichung steht alles unter „Unveröffentlicht“.
+ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## [Unveröffentlicht]
+
+## [0.1.0] - 2026-12-10
+
+Erste Version, öffentlich unter MIT-Lizenz (P19). Zusammenfassung der PRs P1 bis P18:
 
 ### Hinzugefügt
 - Core: `createFlow`, Store mit Signals, Change-Objekte mit `prev`, Events, JSON-Serialisierung, Geometrie-Helfer (P1 bis P4).
@@ -20,3 +24,5 @@ ist `private`; bis zur ersten Veröffentlichung steht alles unter „Unveröffen
 - E2E-Läufe schreiben keine Screenshots mehr ins Repo; Doku-Screenshots nur mit `FLOWIT_DOC_SHOTS=1`.
 - Blueprint-Demo passt den Ausschnitt nach dem Layout an (zeigt auf dem Handy alle Nodes).
 - Paketname `@mind-vm/flowit` (vorläufig); Publish ist nicht entschieden.
+- Pan/Zoom ohne Style-Neuberechnung durch Tabler-Selektoren (P18).
+- Lizenz MIT (`LICENSE`), Version 0.1.0, Release-Skript `npm run release:pack` mit SRI-Hashes (P19).

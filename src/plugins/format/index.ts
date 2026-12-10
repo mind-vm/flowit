@@ -4,11 +4,17 @@
  * `Flowit.validate` / `Flowit.graph` / `Flowit.createGraph`.
  */
 
+export { type LayoutInputOptions, layoutInput } from '../../layout/document.ts';
 export {
   estimateSize,
   type LayoutDirection,
+  type LayoutEdge,
   type LayoutNode,
   type LayoutOptions,
+  type LayoutResult,
+  type LayoutWarning,
+  type LayoutWarningCode,
+  layoutGraph,
   layoutLayered,
 } from '../../layout/layered.ts';
 export {

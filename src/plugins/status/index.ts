@@ -168,7 +168,10 @@ export function status(options: StatusPluginOptions = {}): StatusPlugin {
 
       const sigOf = (id: string) => {
         let s = sigs.get(id);
-        if (!s) sigs.set(id, (s = signal(edges.get(id) ?? null)));
+        if (!s) {
+          s = signal(edges.get(id) ?? null);
+          sigs.set(id, s);
+        }
         return s;
       };
       const decorator: EdgeDecorator = (e) => {
@@ -214,7 +217,10 @@ export function status(options: StatusPluginOptions = {}): StatusPlugin {
         if (p.sr.textContent !== text(e)) p.sr.textContent = text(e);
         // Badge
         if (e.badge) {
-          if (!p.badge) pill.append((p.badge = h('span', { class: 'flowit-status-badge' })));
+          if (!p.badge) {
+            p.badge = h('span', { class: 'flowit-status-badge' });
+            pill.append(p.badge);
+          }
           if (p.badge.textContent !== e.badge) p.badge.textContent = e.badge;
         } else if (p.badge) {
           p.badge.remove();
@@ -268,7 +274,8 @@ export function status(options: StatusPluginOptions = {}): StatusPlugin {
             });
             // Zeiger-Gesten (Auswahl, Drag) beginnen nicht auf der Meldung.
             msg.addEventListener('pointerdown', (ev) => ev.stopPropagation());
-            wrap.append((p.msg = msg));
+            p.msg = msg;
+            wrap.append(msg);
           }
           if (p.msg.textContent !== e.message) p.msg.textContent = e.message;
         } else if (p.msg) {

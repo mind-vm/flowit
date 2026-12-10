@@ -10,7 +10,8 @@
  * Fehlende Positionen ordnet `layout: 'layered'` an (Default, `layout: false` schaltet ab).
  */
 
-import { estimateSize, type LayoutOptions, layoutLayered } from '../../layout/layered.ts';
+import { layoutInput } from '../../layout/document.ts';
+import { type LayoutDirection, type LayoutOptions, layoutGraph } from '../../layout/layered.ts';
 import type {
   BlueprintColor,
   BlueprintField,
@@ -19,6 +20,7 @@ import type {
   FlowEdge,
   FlowJSON,
   FlowNode,
+  NodeLayoutHints,
   Viewport,
   XY,
 } from '../../types.ts';
@@ -29,6 +31,8 @@ export type LayoutMode = 'layered' | false;
 export interface GraphOptions {
   /** `'layered'` (Default) ordnet Nodes ohne Position an; `false` setzt sie auf 0/0. */
   layout?: LayoutMode;
+  /** Laufrichtung des Layouts: `'LR'` (Default), `'RL'`, `'TB'`, `'BT'`. */
+  direction?: LayoutDirection;
   /** Abstaende des Layouts. */
   spacing?: LayoutOptions;
 }
@@ -68,6 +72,8 @@ export interface BlueprintSpec {
   position?: XY;
   /** Node-Typ, Default `blueprint`. */
   type?: string;
+  /** Layout-Hinweise (`rank`, `place`, `sameRank`, `fixed`, `order`). */
+  layout?: NodeLayoutHints;
 }
 
 export interface EdgeSpec
@@ -197,6 +203,7 @@ export function createGraph(options: GraphOptions = {}): GraphBuilder {
         type: spec.type ?? 'blueprint',
         data,
         ...(spec.position ? { position: spec.position } : {}),
+        ...(spec.layout ? { layout: spec.layout } : {}),
       });
       return b;
     },
@@ -217,14 +224,26 @@ export function createGraph(options: GraphOptions = {}): GraphBuilder {
     },
     toJSON(o = {}) {
       const mode = o.layout ?? options.layout ?? 'layered';
-      const spacing = o.spacing ?? options.spacing;
+      const spacing = { ...options.spacing, ...o.spacing };
+      const direction = o.direction ?? options.direction ?? spacing.direction;
       let pos = new Map<string, XY>();
       if (mode === 'layered' && nodes.some((n) => !n.position)) {
-        pos = layoutLayered(
-          nodes.map((n) => ({ id: n.id, ...estimateSize(n) })),
+        // Ohne Positionen: kein Anker, keine Rahmen-Zuordnung; `layout.fixed` gilt nur mit Position.
+        const input = layoutInput(
+          nodes.map((n) => ({ ...n, position: n.position ?? { x: 0, y: 0 } })) as FlowNode[],
           edges,
-          spacing,
+          { positions: false },
         );
+        for (const n of input.nodes) {
+          const own = nodes.find((x) => x.id === n.id);
+          if (own?.type === 'comment') n.frame = false;
+          if (n.layout?.fixed && !own?.position) n.layout = { ...n.layout, fixed: false };
+          if (n.layout?.fixed && own?.position) n.position = own.position;
+        }
+        pos = layoutGraph(input.nodes, input.edges, {
+          ...spacing,
+          ...(direction ? { direction } : {}),
+        }).positions;
       }
       return {
         version: 1,

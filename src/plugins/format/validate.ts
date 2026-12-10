@@ -17,6 +17,8 @@ export type ValidationCode =
   | 'edges-not-array'
   | 'bad-viewport'
   | 'bad-field'
+  | 'layout-hint'
+  | 'layout-ref'
   | 'node-id'
   | 'node-type'
   | 'node-position'
@@ -183,6 +185,34 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
   };
 
   // --- Nodes ---------------------------------------------------------------
+  const sameRefs: { path: string; from: unknown; to: string }[] = [];
+  const layoutHints = (path: string, v: unknown, id: unknown) => {
+    if (!isObj(v)) {
+      err(
+        path,
+        'layout-hint',
+        '"layout" must be an object ({ rank, place, sameRank, fixed, order }).',
+      );
+      return;
+    }
+    const bad = (k: string, what: string) =>
+      err(`${path}/${k}`, 'layout-hint', `layout.${k} must be ${what}.`);
+    for (const k of Object.keys(v)) {
+      if (!['rank', 'place', 'sameRank', 'fixed', 'order'].includes(k))
+        err(`${path}/${k}`, 'layout-hint', `Unknown layout hint "${k}".`);
+    }
+    const { rank, place, sameRank, fixed, order } = v;
+    if (rank !== undefined && rank !== 'first' && rank !== 'last' && !isNum(rank))
+      bad('rank', '"first", "last" or a number');
+    if (place !== undefined && place !== 'before' && place !== 'after' && place !== 'below')
+      bad('place', '"before", "after" or "below"');
+    if (sameRank !== undefined) {
+      if (!isStr(sameRank)) bad('sameRank', 'a node id');
+      else sameRefs.push({ path: `${path}/sameRank`, from: id, to: sameRank });
+    }
+    if (fixed !== undefined && typeof fixed !== 'boolean') bad('fixed', 'true or false');
+    if (order !== undefined && !isNum(order)) bad('order', 'a number');
+  };
   const handlesOf = new Map<string, HandleDef[] | null>();
   json.nodes.forEach((raw, i) => {
     const p = `/nodes/${i}`;
@@ -212,6 +242,7 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
         err(`${p}/${k}`, 'bad-field', `"${k}" must be true or false.`);
       }
     }
+    if (raw.layout !== undefined) layoutHints(`${p}/layout`, raw.layout, id);
     if (!isStr(id)) return;
     if (handlesOf.has(id)) {
       err(`${p}/id`, 'duplicate-node-id', `Node id "${id}" is used more than once.`);
@@ -219,6 +250,11 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
     }
     handlesOf.set(id, resolveHandles(raw, i, id));
   });
+
+  for (const r of sameRefs) {
+    if (!handlesOf.has(r.to))
+      err(r.path, 'layout-ref', `layout.sameRank points to node "${r.to}", which does not exist.`);
+  }
 
   // --- Edges ---------------------------------------------------------------
   const edgeIds = new Set<string>();

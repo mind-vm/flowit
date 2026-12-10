@@ -5,6 +5,7 @@
 
 import { effect } from '@preact/signals-core';
 import { translator } from '../../i18n.ts';
+import type { FlowLayoutOptions } from '../../layout/layered.ts';
 import { h, setClass, svg } from '../../render/dom.ts';
 import type { FitViewOptions, FlowPlugin } from '../../types.ts';
 
@@ -16,6 +17,7 @@ const TEXTS = {
     'controls.fitView': 'Fit view',
     'controls.lock': 'Lock editing',
     'controls.unlock': 'Unlock editing',
+    'controls.layout': 'Arrange',
   },
   de: {
     'controls.group': 'Ansicht',
@@ -24,6 +26,7 @@ const TEXTS = {
     'controls.fitView': 'Alles einpassen',
     'controls.lock': 'Bearbeiten sperren',
     'controls.unlock': 'Bearbeiten freigeben',
+    'controls.layout': 'Anordnen',
   },
 };
 
@@ -40,10 +43,15 @@ export interface ControlsOptions {
   showLock?: boolean;
   /** `'horizontal'` stellt die Buttons nebeneinander. Default `'vertical'`. */
   orientation?: 'vertical' | 'horizontal';
+  /**
+   * Button "Anordnen" (Auto-Layout, braucht das Plugin `layout`; ohne es tut er nichts). Default `false`.
+   * Die Optionen gehen an `flow.layout`.
+   */
+  showLayout?: boolean | FlowLayoutOptions;
   /** Optionen fuer den Fit-View-Button. */
   fitViewOptions?: FitViewOptions;
   /** Beschriftungen (aria-label/title). */
-  labels?: Partial<Record<'zoomIn' | 'zoomOut' | 'fitView' | 'lock' | 'unlock', string>>;
+  labels?: Partial<Record<'zoomIn' | 'zoomOut' | 'fitView' | 'lock' | 'unlock' | 'layout', string>>;
 }
 
 /** Tabler-Icons-artige Pfade (24x24, Strich 2). */
@@ -56,6 +64,8 @@ const ICONS = {
     'M16 4h2a2 2 0 0 1 2 2v2',
     'M16 20h2a2 2 0 0 0 2 -2v-2',
   ],
+  // Tabler "hierarchy-2"
+  layout: ['M10 3h4v4h-4z', 'M3 17h4v4h-4z', 'M17 17h4v4h-4z', 'M7 17l5 -4l5 4', 'M12 7l0 6'],
   lock: ['M8 11v-4a4 4 0 1 1 8 0v4'],
   unlock: ['M8 11v-5a4 4 0 0 1 8 0'],
 } as const;
@@ -129,6 +139,19 @@ export function controls(options: ControlsOptions = {}): FlowPlugin {
         const fit = button('fit-view', L.fitView ?? t('controls.fitView'), icon('fit'));
         fit.addEventListener('click', () => flow.fitView(o.fitViewOptions));
         box.append(fit);
+      }
+      if (o.showLayout) {
+        const label = L.layout ?? t('controls.layout');
+        const arr = button('layout', label, icon('layout'));
+        arr.addEventListener('click', () => {
+          void flow.layout?.(typeof o.showLayout === 'object' ? o.showLayout : undefined);
+        });
+        box.append(arr);
+        stops.push(
+          effect(() => {
+            arr.disabled = readonly.value;
+          }),
+        );
       }
       if (o.showLock !== false) {
         const lock = button('lock', L.lock ?? t('controls.lock'), icon('unlock'));

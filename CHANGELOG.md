@@ -5,6 +5,13 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- Plugin `status` (P36): Ausführungszustand an Nodes und Edges (`setNodeStatus`, `setStatuses`, `setEdgeStatus`,
+  `clearStatus`, `getStatus`), Statuspunkt, Fortschrittsbalken, Meldungszeile, animierte laufende Edges, Option
+  `edgesFollowNodes`, `showValidation` für Ergebnisse von `Flowit.validate`. Events `statuschange` und `statusclick`;
+  Web Component: `plugins="status"` mit Methoden am Element. Laufzeitzustand, nicht in FlowJSON und nicht im Undo.
+  Doku [status.md](docs/status.md), Demo `examples/status`.
+
 ## [0.2.0] - 2026-12-10
 
 Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entscheidungen in `docs/plan-etappe2.md`.
@@ -39,6 +46,15 @@ Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entschei
   Gesamtdemo mit Kommentar-Rahmen, Suchmenü und Detailstufen (P30).
 - Doku: Performance-Kapitel Etappe 2 mit Messwerten und bekannten Grenzen, Plugins `lod`/`comment`, Blueprint-Suchmenü
   und Reroute, Attribute `culling` und `plugins="lod"` für templ.
+
+- Auto-Layout (P33): Plugin `layout` mit `flow.layout({ direction, spacing, animate, selectionOnly, fitView })` (ein
+  Undo-Schritt, optional animiert, `prefers-reduced-motion` wird beachtet), Tastenkürzel `Mod+Shift+L`, Button
+  „Anordnen“ (`controls({ showLayout: true })`), Kontextmenü-Eintrag, Token `layout` und Attribut `layout-direction`
+  der Web Component. Richtungen `LR`, `RL`, `TB`, `BT`; Hinweise je Node in `node.layout` (`rank`, `place`,
+  `sameRank`, `fixed`, `order`, im Schema und in `validate`); Exec-Vorrang und Pin-Reihenfolge bei Blueprint;
+  Kommentar-Rahmen werden um ihren Inhalt neu gezogen. Der Builder kennt `graph({ direction })` und `node(id, { layout })`,
+  `Flowit.layoutGraph` gibt Rahmen-Größen und Warnungen zurück. Doku: `docs/layout.md`, Demo `examples/layout/`.
+- `FlowNode.layout` ist Teil des Dokuments: `toJSON`/`fromJSON`, `node.update` und Clipboard erhalten es.
 
 ### Behoben
 - `fromJSON` mit denselben Node-/Edge-IDs wie im Editor aktualisierte nur den Store, nicht das DOM (Remove+Add derselben ID im selben ChangeSet, auch mit Culling). Die Renderer ersetzen jetzt Elemente, deren State sich geändert hat (P34).

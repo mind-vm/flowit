@@ -13,4 +13,10 @@ export const FlowitEditor = FlowitEditorElement;
 queueMicrotask(() => defineFlowitEditor());
 
 // P31: Format-Werkzeuge auch direkt unter `window.Flowit` (Plugin-Code, nicht im Core-Budget).
-export { createGraph, graph, layoutLayered, validate } from './plugins/format/index.ts';
+export {
+  createGraph,
+  graph,
+  layoutGraph,
+  layoutLayered,
+  validate,
+} from './plugins/format/index.ts';

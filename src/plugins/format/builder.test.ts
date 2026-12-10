@@ -239,3 +239,47 @@ describe('Layout', () => {
     expect(n2?.position.y).not.toBe(n3?.position.y);
   });
 });
+
+describe('Richtung und Hinweise (P33)', () => {
+  it('graph({ direction: "TB" }): Ebenen laufen von oben nach unten', () => {
+    const doc = graph({ direction: 'TB' })
+      .node('a', { label: 'A' })
+      .node('b', { label: 'B' })
+      .node('c', { label: 'C' })
+      .edge('a', 'b')
+      .edge('a', 'c')
+      .toJSON();
+    const p = (id: string) =>
+      doc.nodes.find((n) => n.id === id)?.position as { x: number; y: number };
+    expect(p('b').y).toBeGreaterThan(p('a').y);
+    expect(p('b').y).toBe(p('c').y);
+    expect(p('b').x).not.toBe(p('c').x);
+    expect(validate(doc).ok).toBe(true);
+  });
+
+  it('node(id, { layout }) bleibt im JSON, validiert und wirkt', () => {
+    const b = graph()
+      .node('a', { label: 'A' })
+      .node('b', { label: 'B' })
+      .node('z', { label: 'Z', layout: { rank: 'last' } })
+      .edge('a', 'b');
+    const doc = b.toJSON();
+    const x = (id: string) => doc.nodes.find((n) => n.id === id)?.position.x as number;
+    expect(doc.nodes.find((n) => n.id === 'z')?.layout).toEqual({ rank: 'last' });
+    expect(x('z')).toBe(x('b'));
+    expect(check(doc)).toBe(true);
+    expect(validate(doc).ok).toBe(true);
+  });
+
+  it('fixed mit Position bleibt stehen, die anderen weichen aus', () => {
+    const doc = graph()
+      .node('a', { label: 'A' })
+      .node('b', { label: 'B' })
+      .node('f', { label: 'F', position: { x: 220, y: 0 }, layout: { fixed: true } })
+      .edge('a', 'b')
+      .toJSON();
+    expect(doc.nodes.find((n) => n.id === 'f')?.position).toEqual({ x: 220, y: 0 });
+    const b = doc.nodes.find((n) => n.id === 'b')?.position as { x: number; y: number };
+    expect(b.x < 220 + 140 && 220 < b.x + 140 && b.y < 48 && 0 < b.y + 48).toBe(false);
+  });
+});

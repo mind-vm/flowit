@@ -31,9 +31,52 @@
   stroke: var(--flowit-accent);
   filter: drop-shadow(0 0 2px var(--flowit-accent));
 }
-.flowit-edge-marker {
+.flowit-edge-arrow {
+  fill: none;
+  stroke: var(--flowit-edge-color);
+  stroke-width: 1.5px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.15s ease-in-out, fill 0.15s ease-in-out;
+}
+.flowit-edge-arrow.is-closed {
   fill: var(--flowit-edge-color);
-  stroke: none;
+}
+.flowit-edge:hover .flowit-edge-arrow,
+.flowit-edge.is-selected .flowit-edge-arrow,
+.flowit-edge:focus-visible .flowit-edge-arrow {
+  stroke: var(--flowit-accent);
+}
+.flowit-edge:hover .flowit-edge-arrow.is-closed,
+.flowit-edge.is-selected .flowit-edge-arrow.is-closed,
+.flowit-edge:focus-visible .flowit-edge-arrow.is-closed {
+  fill: var(--flowit-accent);
+}
+.flowit-edge-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 220px;
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--flowit-node-border);
+  border-radius: var(--flowit-node-radius);
+  background: var(--flowit-node-bg);
+  color: var(--flowit-node-color);
+  font-family: var(--flowit-font);
+  font-size: calc(var(--flowit-font-size) * 0.85);
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  user-select: none;
+}
+.flowit-edge-label[hidden] {
+  display: none;
+}
+.flowit-edge-label.is-selected {
+  border-color: var(--flowit-accent);
+  color: var(--flowit-accent);
 }
 @keyframes flowit-dash {
   to {

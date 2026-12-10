@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { test as base, expect } from '@playwright/test';
+import { type Page, test as base, expect } from '@playwright/test';
 
 const tablerDist = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -46,5 +46,14 @@ export const test = base.extend<{ consoleErrors: string[] }>({
     await use(page);
   },
 });
+
+/**
+ * Screenshot fuer die Doku (`docs/screenshots/...`). Schreibt nur bei `FLOWIT_DOC_SHOTS=1`;
+ * sonst passiert nichts, damit ein normaler E2E-Lauf das Repo nicht veraendert
+ * (Schreibzugriffe ausserhalb von `test-results/` sind verboten).
+ */
+export async function docShot(page: Page, path: string): Promise<void> {
+  if (process.env.FLOWIT_DOC_SHOTS) await page.screenshot({ path });
+}
 
 export { expect };

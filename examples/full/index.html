@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Gesamtdemo</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <style>
+      /* Seitenlayout: Palette | Editor | Inspector. Unter lg sind Palette und Inspector Offcanvas. */
+      .full-grid { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+      @media (min-width: 992px) {
+        .full-grid { grid-template-columns: 15rem minmax(0, 1fr) 19rem; align-items: start; }
+      }
+      .full-canvas { height: 52vh; min-height: 380px; }
+      @media (min-width: 992px) { .full-canvas { height: calc(100vh - 14rem); min-height: 520px; } }
+      .full-canvas .flowit { border-radius: 0 0 var(--tblr-card-border-radius, 4px) var(--tblr-card-border-radius, 4px); }
+      .full-canvas.is-drop .flowit { outline: 2px dashed var(--tblr-primary, #066fd1); outline-offset: -4px; }
+
+      /* Palette */
+      .full-palette-item { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+      .full-palette-item:active { cursor: grabbing; }
+      .full-palette-item .avatar { flex: none; }
+      .full-palette-hint { font-size: 0.75rem; }
+
+      /* Node-Typen im Standardmodus: Farbstreifen links */
+      .flowit-node.is-kind { border-left: 4px solid var(--kind, var(--tblr-secondary, #6c7a91)); }
+      .flowit-node.is-kind-start { --kind: var(--tblr-green, #2fb344); }
+      .flowit-node.is-kind-task { --kind: var(--tblr-blue, #066fd1); }
+      .flowit-node.is-kind-decision { --kind: var(--tblr-orange, #f76707); }
+      .flowit-node.is-kind-end { --kind: var(--tblr-red, #d63939); }
+      .full-node-note { margin-top: 0.125rem; font-size: 0.75rem; opacity: 0.7; white-space: pre-wrap; }
+
+      /* Inspector */
+      #inspector-form .form-label { margin-bottom: 0.25rem; }
+      .full-color-row { display: flex; flex-wrap: wrap; gap: 0.375rem; }
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <header class="navbar navbar-expand-md d-print-none">
+        <div class="container-fluid">
+          <h1 class="navbar-brand navbar-brand-autodark pe-0 pe-md-3"><a href="/examples/">Flowit</a></h1>
+          <div class="navbar-nav flex-row order-md-last">
+            <div class="nav-item">
+              <div class="btn-group" role="group" aria-label="Farbschema">
+                <button type="button" class="btn btn-sm" data-scheme="light" aria-pressed="false">Hell</button>
+                <button type="button" class="btn btn-sm" data-scheme="dark" aria-pressed="false">Dunkel</button>
+              </div>
+            </div>
+          </div>
+          <div class="navbar-nav flex-row ms-3 me-auto">
+            <a class="nav-link" href="/examples/">Demo-Übersicht</a>
+          </div>
+        </div>
+      </header>
+
+      <div class="page-wrapper">
+        <div class="page-header d-print-none">
+          <div class="container-fluid">
+            <div class="row g-2 align-items-center">
+              <div class="col">
+                <div class="page-pretitle">Flowit</div>
+                <h2 class="page-title">Gesamtdemo</h2>
+              </div>
+              <div class="col-12 col-md-auto ms-md-auto">
+                <div class="btn-list">
+                  <div class="btn-group" role="group" aria-label="Modus">
+                    <button type="button" class="btn" data-mode="standard" aria-pressed="true">Standard</button>
+                    <button type="button" class="btn" data-mode="blueprint" aria-pressed="false">Blueprint</button>
+                  </div>
+                  <button type="button" class="btn btn-primary" id="save">Als JSON speichern</button>
+                  <button type="button" class="btn" id="load">JSON laden</button>
+                  <button type="button" class="btn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#palette-panel" aria-controls="palette-panel">Bausteine</button>
+                  <button type="button" class="btn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#inspector-panel" aria-controls="inspector-panel">Eigenschaften <span class="badge bg-blue ms-1 d-none" id="sel-badge">1</span></button>
+                  <input type="file" id="file" accept="application/json,.json" hidden />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="page-body">
+          <div class="container-fluid">
+            <div class="full-grid">
+              <!-- Palette -->
+              <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="palette-panel" aria-labelledby="palette-title">
+                <div class="offcanvas-header d-lg-none">
+                  <h2 class="offcanvas-title" id="palette-title">Bausteine</h2>
+                  <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#palette-panel" aria-label="Schließen"></button>
+                </div>
+                <div class="offcanvas-body">
+                  <div class="card w-100">
+                    <div class="card-header"><h3 class="card-title">Bausteine</h3></div>
+                    <div class="list-group list-group-flush" id="palette" role="list"></div>
+                    <div class="card-body py-2 text-secondary full-palette-hint">Auf die Fläche ziehen oder anklicken, um einen Baustein hinzuzufügen.</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Editor -->
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title">Ablauf</h3>
+                  <div class="card-actions text-secondary small">
+                    Nodes: <span id="count-nodes">0</span> · Verbindungen: <span id="count-edges">0</span>
+                  </div>
+                </div>
+                <div class="full-canvas" id="canvas"></div>
+              </div>
+
+              <!-- Inspector -->
+              <div class="offcanvas-lg offcanvas-end" tabindex="-1" id="inspector-panel" aria-labelledby="inspector-title">
+                <div class="offcanvas-header d-lg-none">
+                  <h2 class="offcanvas-title" id="inspector-title">Eigenschaften</h2>
+                  <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#inspector-panel" aria-label="Schließen"></button>
+                </div>
+                <div class="offcanvas-body">
+                  <div class="card w-100">
+                    <div class="card-header"><h3 class="card-title">Eigenschaften</h3></div>
+                    <div class="card-body" id="inspector"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tabler/core@1.8.2/dist/js/tabler.min.js"></script>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, h, plugins } = window.Flowit;
+      const { blueprint, definePinType } = plugins.blueprint;
+      const STORAGE_KEY = 'flowit-full-demo';
+      const canvas = document.getElementById('canvas');
+
+      // ---------------------------------------------------------------- Standardmodus
+      const kind = (cls, handles) => ({
+        className: `is-kind ${cls}`,
+        handles,
+        render(node, el) {
+          el.append(h('div', { class: 'flowit-node-title' }, String(node.data.label ?? '')));
+          if (node.data.note) el.append(h('div', { class: 'full-node-note' }, String(node.data.note)));
+        },
+        update(node, el) {
+          el.querySelector('.flowit-node-title').textContent = String(node.data.label ?? '');
+          let note = el.querySelector('.full-node-note');
+          if (node.data.note) {
+            if (!note) el.append((note = h('div', { class: 'full-node-note' })));
+            note.textContent = String(node.data.note);
+          } else note?.remove();
+        },
+      });
+      const IN = { id: 'in', kind: 'target', side: 'left' };
+      const OUT = { id: 'out', kind: 'source', side: 'right' };
+      const standardTypes = {
+        start: kind('is-kind-start', [OUT]),
+        task: kind('is-kind-task', [IN, OUT]),
+        decision: kind('is-kind-decision', [
+          IN,
+          { id: 'yes', kind: 'source', side: 'right', label: 'Ja' },
+          { id: 'no', kind: 'source', side: 'bottom', label: 'Nein' },
+        ]),
+        end: kind('is-kind-end', [IN]),
+      };
+      const standardPalette = [
+        { type: 'start', title: 'Start', text: 'Einstiegspunkt', color: 'green', data: { label: 'Start', note: '' } },
+        { type: 'task', title: 'Aufgabe', text: 'Ein Arbeitsschritt', color: 'blue', data: { label: 'Aufgabe', note: '' } },
+        { type: 'decision', title: 'Entscheidung', text: 'Ja oder Nein', color: 'orange', data: { label: 'Entscheidung', note: '' } },
+        { type: 'end', title: 'Ende', text: 'Abschluss', color: 'red', data: { label: 'Ende', note: '' } },
+      ];
+      const standardDoc = () => ({
+        version: 1,
+        viewport: { x: 0, y: 0, zoom: 1 },
+        nodes: [
+          { id: 's', type: 'start', position: { x: 0, y: 60 }, data: { label: 'Antrag eingegangen', note: '' } },
+          { id: 'check', type: 'task', position: { x: 190, y: 60 }, data: { label: 'Antrag prüfen', note: 'Vollständigkeit und Frist' } },
+          { id: 'ok', type: 'decision', position: { x: 380, y: 60 }, data: { label: 'Vollständig?', note: '' } },
+          { id: 'approve', type: 'task', position: { x: 570, y: 20 }, data: { label: 'Freigeben', note: '' } },
+          { id: 'ask', type: 'task', position: { x: 380, y: 190 }, data: { label: 'Rückfrage senden', note: '' } },
+          { id: 'done', type: 'end', position: { x: 740, y: 20 }, data: { label: 'Erledigt', note: '' } },
+        ],
+        edges: [
+          { id: 'e1', source: 's', sourceHandle: 'out', target: 'check', targetHandle: 'in' },
+          { id: 'e2', source: 'check', sourceHandle: 'out', target: 'ok', targetHandle: 'in' },
+          { id: 'e3', source: 'ok', sourceHandle: 'yes', target: 'approve', targetHandle: 'in', label: 'Ja', markerEnd: 'arrow-closed' },
+          { id: 'e4', source: 'ok', sourceHandle: 'no', target: 'ask', targetHandle: 'in', label: 'Nein', markerEnd: 'arrow-closed' },
+          { id: 'e5', source: 'approve', sourceHandle: 'out', target: 'done', targetHandle: 'in' },
+        ],
+      });
+
+      // ---------------------------------------------------------------- Blueprint-Modus
+      const pinTypes = [
+        definePinType({ id: 'exec', label: 'Ausführung' }),
+        definePinType({ id: 'boolean', label: 'Boolean', shape: 'diamond' }),
+        definePinType({ id: 'number', label: 'Zahl', accepts: ['boolean'] }),
+        definePinType({ id: 'string', label: 'Text', accepts: ['number', 'boolean'] }),
+        definePinType({ id: 'object', label: 'Objekt', shape: 'square' }),
+      ];
+      const inp = (id, dataType, label) => ({ id, kind: 'target', side: 'left', dataType, label });
+      const out = (id, dataType, label) => ({ id, kind: 'source', side: 'right', dataType, label });
+      const bpNode = (title, subtitle, color, pins, fields = [], values = {}) => ({
+        title, subtitle, color, pins, fields, values,
+      });
+      const bpPalette = [
+        { title: 'Bei Anfrage', text: 'Event', color: 'blue', data: bpNode('Bei Anfrage', 'Event', 'blue', [out('then', 'exec', ''), out('body', 'string', 'Text')]) },
+        { title: 'Verzweigung', text: 'Branch', color: 'orange', data: bpNode('Verzweigung', 'Branch', 'orange', [inp('exec', 'exec', ''), inp('cond', 'boolean', 'Bedingung'), out('true', 'exec', 'Wahr'), out('false', 'exec', 'Falsch')], [{ pin: 'cond', kind: 'checkbox' }], { cond: false }) },
+        { title: 'Text länger als', text: 'Vergleich', color: 'indigo', data: bpNode('Text länger als', '', 'indigo', [inp('text', 'string', 'Text'), inp('limit', 'number', 'Grenze'), out('result', 'boolean', 'Ergebnis')], [{ pin: 'limit', kind: 'number' }], { limit: 20 }) },
+        { title: 'LLM-Aufruf', text: 'Sprachmodell', color: 'purple', data: bpNode('LLM-Aufruf', 'Sprachmodell', 'purple', [inp('exec', 'exec', ''), inp('prompt', 'string', 'Prompt'), out('then', 'exec', ''), out('answer', 'string', 'Antwort')], [{ pin: 'prompt', kind: 'text' }], { prompt: 'Fasse zusammen' }) },
+        { title: 'HTTP-Request', text: 'Extern', color: 'cyan', data: bpNode('HTTP-Request', 'Extern', 'cyan', [inp('exec', 'exec', ''), inp('url', 'string', 'URL'), out('then', 'exec', ''), out('response', 'object', 'Antwort'), out('status', 'number', 'Status')], [{ pin: 'url', kind: 'text' }], { url: 'https://api.example.com' }) },
+        { title: 'Antwort senden', text: 'Ergebnis', color: 'green', data: bpNode('Antwort senden', 'Ergebnis', 'green', [inp('exec', 'exec', ''), inp('content', 'string', 'Inhalt'), inp('code', 'number', 'Code')], [{ pin: 'content', kind: 'text' }, { pin: 'code', kind: 'number' }], { content: '', code: 200 }) },
+      ].map((p) => ({ ...p, type: 'blueprint' }));
+      const bpDoc = () => {
+        const n = (id, i, x, y) => ({ id, type: 'blueprint', position: { x, y }, data: structuredClone(bpPalette[i].data) });
+        const e = (id, source, sourceHandle, target, targetHandle) => ({ id, source, sourceHandle, target, targetHandle });
+        return {
+          version: 1,
+          viewport: { x: 0, y: 0, zoom: 1 },
+          nodes: [n('event', 0, 0, 40), n('length', 2, 230, 200), n('branch', 1, 470, 40), n('llm', 3, 730, -30), n('result', 5, 990, 60)],
+          edges: [
+            e('e1', 'event', 'then', 'branch', 'exec'),
+            e('e2', 'event', 'body', 'length', 'text'),
+            e('e3', 'length', 'result', 'branch', 'cond'),
+            e('e4', 'branch', 'true', 'llm', 'exec'),
+            e('e5', 'llm', 'then', 'result', 'exec'),
+            e('e6', 'llm', 'answer', 'result', 'content'),
+          ],
+        };
+      };
+
+      // ---------------------------------------------------------------- Modi
+      const MODES = {
+        standard: { palette: standardPalette, doc: standardDoc, nodeTypes: standardTypes, edge: 'smoothstep', plugins: () => [], offset: { x: 70, y: 22 } },
+        blueprint: { palette: bpPalette, doc: bpDoc, nodeTypes: {}, edge: 'bezier', plugins: () => [blueprint({ pinTypes })], offset: { x: 100, y: 40 } },
+      };
+      let mode = 'standard';
+      let flow = null;
+      let offs = [];
+      const docs = {};
+      let counter = 0;
+      const newId = (type) => `${type}-${Date.now().toString(36)}${(counter++).toString(36)}`;
+
+      const mount = (m, doc) => {
+        offs.splice(0).forEach((f) => f());
+        flow?.destroy();
+        mode = m;
+        const cfg = MODES[m];
+        flow = createFlow(canvas, {
+          nodes: structuredClone(doc.nodes),
+          edges: structuredClone(doc.edges),
+          nodeTypes: cfg.nodeTypes,
+          defaultEdgeType: cfg.edge,
+          snapToGrid: [10, 10],
+          background: m === 'blueprint' ? 'lines' : 'dots',
+          minZoom: 0.2,
+          maxZoom: 2,
+          replaceOnMax: m === 'blueprint',
+          ariaLabel: m === 'blueprint' ? 'Blueprint-Editor' : 'Ablauf-Editor',
+          plugins: [
+            ...cfg.plugins(),
+            plugins.controls.controls({ position: 'bottom-left' }),
+            plugins.minimap.minimap({ position: 'bottom-right', width: 160, height: 110 }),
+            plugins.boxSelect.boxSelect(),
+            plugins.helperLines.helperLines(),
+            plugins.nodeResizer.nodeResizer({ minWidth: 100, minHeight: 36 }),
+            plugins.clipboard.clipboard(),
+            plugins.nodeToolbar.nodeToolbar({
+              render(el, node, ctx) {
+                const { toolbarButton } = plugins.nodeToolbar;
+                el.append(
+                  toolbarButton({
+                    label: 'Duplizieren',
+                    icon: 'copy',
+                    onClick: () => ctx.flow.addNodes({ ...structuredClone(node), id: newId(node.type), position: { x: node.position.x + 30, y: node.position.y + 30 }, selected: false }),
+                  }),
+                  toolbarButton({ label: 'Löschen', icon: 'trash', danger: true, onClick: () => ctx.flow.removeNodes([node.id]) }),
+                );
+              },
+            }),
+            plugins.contextMenu.contextMenu({
+              items: ({ target, id, flow: f }) => {
+                if (target === 'node')
+                  return [
+                    { label: 'Duplizieren', icon: 'duplicate', onSelect: () => {
+                      const n = f.getNode(id);
+                      if (n) f.addNodes({ ...structuredClone(n), id: newId(n.type), position: { x: n.position.x + 30, y: n.position.y + 30 }, selected: false });
+                    } },
+                    { label: 'Löschen', icon: 'trash', danger: true, separatorBefore: true, onSelect: () => f.removeNodes([id]) },
+                  ];
+                if (target === 'edge') return [{ label: 'Verbindung löschen', icon: 'trash', danger: true, onSelect: () => f.removeEdges([id]) }];
+                return undefined;
+              },
+            }),
+          ],
+        });
+        window.flow = flow;
+        offs.push(flow.on('selectionchange', renderInspector));
+        offs.push(flow.on('changes', () => { syncInspector(); counts(); }));
+        counts();
+        renderPalette();
+        renderInspector();
+        fitWhenReady();
+      };
+
+      // Ausschnitt anpassen, sobald der Container eine Groesse hat und die Nodes gemessen sind, und bei
+      // Groessenaenderung (Drehen, Adressleiste) erneut, solange niemand selbst gepannt oder gezoomt hat.
+      let touched = false;
+      const fitWhenReady = () => {
+        touched = false;
+        const fit = () => !touched && flow?.fitView({ padding: canvas.clientWidth < 500 ? 0.03 : 0.12, maxZoom: 1 });
+        requestAnimationFrame(() => requestAnimationFrame(fit));
+        setTimeout(fit, 150);
+        return fit;
+      };
+      new ResizeObserver(() => !touched && flow?.fitView({ padding: canvas.clientWidth < 500 ? 0.03 : 0.12, maxZoom: 1 })).observe(canvas);
+      canvas.addEventListener('pointerdown', () => (touched = true));
+      canvas.addEventListener('wheel', () => (touched = true), { passive: true });
+
+      const counts = () => {
+        document.getElementById('count-nodes').textContent = String(flow.getNodes().length);
+        document.getElementById('count-edges').textContent = String(flow.getEdges().length);
+      };
+
+      // ---------------------------------------------------------------- Palette
+      const addNode = (item, pos) => {
+        const id = newId(item.type);
+        flow.addNodes({ id, type: item.type, position: pos, data: structuredClone(item.data) });
+        flow.setSelection({ nodes: [id], edges: [] });
+        return id;
+      };
+      const renderPalette = () => {
+        const list = document.getElementById('palette');
+        list.replaceChildren();
+        for (const item of MODES[mode].palette) {
+          const row = h(
+            'div',
+            { class: 'list-group-item full-palette-item', role: 'listitem', draggable: 'true', tabindex: '0', 'data-palette': item.title },
+            h('div', { class: 'row align-items-center g-2' },
+              h('div', { class: 'col-auto' }, h('span', { class: `avatar avatar-sm bg-${item.color}-lt` }, item.title.slice(0, 1))),
+              h('div', { class: 'col text-truncate' }, h('div', { class: 'fw-medium text-truncate' }, item.title), h('div', { class: 'text-secondary small text-truncate' }, item.text)),
+            ),
+          );
+          row.addEventListener('dragstart', (e) => {
+            e.dataTransfer.setData('application/x-flowit-palette', item.title);
+            e.dataTransfer.effectAllowed = 'copy';
+          });
+          // Klick/Enter: in die Mitte des sichtbaren Ausschnitts, jeweils leicht versetzt.
+          const add = () => {
+            const r = canvas.getBoundingClientRect();
+            const o = MODES[mode].offset;
+            const k = (counter % 5) * 24;
+            addNode(item, snap(flow.screenToFlow({ x: r.width / 2 - o.x + k, y: r.height / 2 - o.y + k })));
+            window.tabler?.Offcanvas.getInstance(document.getElementById('palette-panel'))?.hide();
+          };
+          row.addEventListener('click', add);
+          row.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); add(); }
+          });
+          list.append(row);
+        }
+      };
+      const snap = (p) => ({ x: Math.round(p.x / 10) * 10, y: Math.round(p.y / 10) * 10 });
+
+      // Drop auf die Flaeche: screenToFlow der oeffentlichen API, Koordinaten relativ zum Container.
+      const hasPalette = (e) => e.dataTransfer?.types.includes('application/x-flowit-palette');
+      canvas.addEventListener('dragover', (e) => {
+        if (!hasPalette(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+        canvas.classList.add('is-drop');
+      });
+      canvas.addEventListener('dragleave', (e) => {
+        if (!canvas.contains(e.relatedTarget)) canvas.classList.remove('is-drop');
+      });
+      canvas.addEventListener('drop', (e) => {
+        canvas.classList.remove('is-drop');
+        if (!hasPalette(e)) return;
+        e.preventDefault();
+        const item = MODES[mode].palette.find((p) => p.title === e.dataTransfer.getData('application/x-flowit-palette'));
+        if (!item) return;
+        const r = canvas.getBoundingClientRect();
+        const o = MODES[mode].offset;
+        touched = true;
+        addNode(item, snap(flow.screenToFlow({ x: e.clientX - r.left - o.x * flow.getViewport().zoom, y: e.clientY - r.top - o.y * flow.getViewport().zoom })));
+      });
+
+      // ---------------------------------------------------------------- Inspector
+      const inspector = document.getElementById('inspector');
+      const badge = document.getElementById('sel-badge');
+      let shownId = null;
+      let fields = {}; // Name -> { input, read() }
+
+      const field = (label, input, hint) => h('div', { class: 'mb-3' }, h('label', { class: 'form-label' }, label), input, hint ? h('div', { class: 'form-hint' }, hint) : null);
+      const textInput = (value, onInput, attrs = {}) => {
+        const i = h('input', { class: 'form-control', type: 'text', ...attrs });
+        i.value = value ?? '';
+        i.addEventListener('input', () => onInput(i.value));
+        return i;
+      };
+      const numInput = (value, onInput, attrs = {}) => {
+        const i = h('input', { class: 'form-control', type: 'number', step: '10', ...attrs });
+        i.value = String(Math.round(value));
+        i.addEventListener('input', () => i.value !== '' && Number.isFinite(i.valueAsNumber) && onInput(i.valueAsNumber));
+        return i;
+      };
+      const setData = (id, patch) => flow.updateNodeData(id, patch);
+
+      const renderInspector = () => {
+        const sel = flow.getSelection();
+        badge.textContent = String(sel.nodes.length);
+        badge.classList.toggle('d-none', sel.nodes.length === 0);
+        fields = {};
+        shownId = null;
+        if (sel.nodes.length === 0) {
+          inspector.replaceChildren(h('div', { class: 'empty p-0' }, h('p', { class: 'empty-title' }, sel.edges.length ? 'Verbindung ausgewählt' : 'Nichts ausgewählt'), h('p', { class: 'empty-subtitle text-secondary' }, sel.edges.length ? 'Entf löscht sie.' : 'Einen Node anklicken, um seine Eigenschaften zu bearbeiten.')));
+          return;
+        }
+        if (sel.nodes.length > 1) {
+          const del = h('button', { type: 'button', class: 'btn btn-outline-danger w-100' }, 'Auswahl löschen');
+          del.addEventListener('click', () => flow.removeNodes(flow.getSelection().nodes));
+          inspector.replaceChildren(h('p', { class: 'text-secondary' }, `${sel.nodes.length} Nodes ausgewählt.`), del);
+          return;
+        }
+        const id = sel.nodes[0];
+        const node = flow.getNode(id);
+        if (!node) return;
+        shownId = id;
+        const form = h('form', { id: 'inspector-form', autocomplete: 'off' });
+        form.addEventListener('submit', (e) => e.preventDefault());
+        form.append(h('div', { class: 'mb-3 d-flex align-items-center gap-2' }, h('span', { class: 'badge bg-blue-lt' }, node.type), h('span', { class: 'text-secondary small text-truncate' }, node.id)));
+
+        if (node.type === 'blueprint') {
+          fields.title = textInput(node.data.title, (v) => setData(id, { title: v }), { 'aria-label': 'Titel' });
+          fields.subtitle = textInput(node.data.subtitle, (v) => setData(id, { subtitle: v }), { 'aria-label': 'Untertitel' });
+          form.append(field('Titel', fields.title), field('Untertitel', fields.subtitle));
+          const sw = h('div', { class: 'full-color-row' });
+          for (const c of ['blue', 'indigo', 'purple', 'pink', 'red', 'orange', 'yellow', 'green', 'teal', 'cyan']) {
+            const b = h('button', { type: 'button', class: `btn btn-sm btn-icon btn-${c}`, title: c, 'aria-label': c, 'aria-pressed': String(node.data.color === c) });
+            b.append(h('span', { class: 'visually-hidden' }, c));
+            b.addEventListener('click', () => setData(id, { color: c }));
+            sw.append(b);
+          }
+          form.append(field('Farbe', sw));
+          const vf = (node.data.fields ?? []).filter((f) => !flow.getEdges().some((e) => e.target === id && e.targetHandle === f.pin));
+          for (const f of vf) {
+            const pin = node.data.pins.find((p) => p.id === f.pin);
+            const cur = node.data.values?.[f.pin];
+            const put = (v) => setData(id, { values: { ...flow.getNode(id).data.values, [f.pin]: v } });
+            let input;
+            if (f.kind === 'checkbox') {
+              input = h('input', { class: 'form-check-input', type: 'checkbox' });
+              input.checked = !!cur;
+              input.addEventListener('change', () => put(input.checked));
+              form.append(h('div', { class: 'mb-3' }, h('label', { class: 'form-check form-switch' }, input, h('span', { class: 'form-check-label' }, pin?.label ?? f.pin))));
+              continue;
+            }
+            if (f.kind === 'select') {
+              input = h('select', { class: 'form-select' }, ...(f.options ?? []).map((o) => h('option', { value: o }, o)));
+              input.value = String(cur ?? '');
+              input.addEventListener('change', () => put(input.value));
+            } else if (f.kind === 'number') {
+              input = h('input', { class: 'form-control', type: 'number', step: 'any' });
+              input.value = String(cur ?? '');
+              input.addEventListener('input', () => Number.isFinite(input.valueAsNumber) && put(input.valueAsNumber));
+            } else input = textInput(String(cur ?? ''), put);
+            form.append(field(pin?.label ?? f.pin, input));
+          }
+        } else {
+          fields.label = textInput(node.data.label, (v) => setData(id, { label: v }), { 'aria-label': 'Titel' });
+          const note = h('textarea', { class: 'form-control', rows: '3', 'aria-label': 'Notiz' });
+          note.value = node.data.note ?? '';
+          note.addEventListener('input', () => setData(id, { note: note.value }));
+          fields.note = note;
+          form.append(field('Titel', fields.label), field('Notiz', note));
+        }
+
+        const pos = h('div', { class: 'row g-2' });
+        fields.x = numInput(node.position.x, (v) => flow.updateNode(id, { position: { x: v, y: flow.getNode(id).position.y } }), { 'aria-label': 'X' });
+        fields.y = numInput(node.position.y, (v) => flow.updateNode(id, { position: { x: flow.getNode(id).position.x, y: v } }), { 'aria-label': 'Y' });
+        pos.append(h('div', { class: 'col' }, fields.x), h('div', { class: 'col' }, fields.y));
+        form.append(field('Position (X / Y)', pos));
+
+        const del = h('button', { type: 'button', class: 'btn btn-outline-danger w-100' }, 'Node löschen');
+        del.addEventListener('click', () => flow.removeNodes([id]));
+        form.append(del);
+        inspector.replaceChildren(form);
+      };
+
+      // Felder nachfuehren (Drag, Resizer), ohne den Eingabefokus zu stoeren.
+      const syncInspector = () => {
+        if (!shownId) return;
+        const node = flow.getNode(shownId);
+        if (!node) return renderInspector();
+        const set = (key, value) => {
+          const el = fields[key];
+          if (el && document.activeElement !== el && el.value !== String(value)) el.value = String(value);
+        };
+        set('x', Math.round(node.position.x));
+        set('y', Math.round(node.position.y));
+        for (const [k, v] of Object.entries({ label: node.data.label, note: node.data.note, title: node.data.title, subtitle: node.data.subtitle })) if (v !== undefined) set(k, v);
+        // Verbindungen aendern, welche Inline-Felder sichtbar sind.
+        if (node.type === 'blueprint') {
+          const shown = inspector.querySelectorAll('.form-control, .form-select, .form-check-input').length;
+          const want = 4 + (node.data.fields ?? []).filter((f) => !flow.getEdges().some((e) => e.target === shownId && e.targetHandle === f.pin)).length;
+          if (shown !== want) renderInspector();
+        }
+      };
+
+      // ---------------------------------------------------------------- Speichern / Laden
+      const snapshot = () => ({ flowit: 'full-demo', mode, flow: flow.toJSON() });
+      const apply = (data) => {
+        const doc = data?.flow ?? data;
+        if (!doc || doc.version !== 1 || !Array.isArray(doc.nodes) || !Array.isArray(doc.edges)) throw new Error('Kein gültiges Flowit-JSON.');
+        const m = data.mode ?? (doc.nodes.some((n) => n.type === 'blueprint') ? 'blueprint' : 'standard');
+        if (!MODES[m]) throw new Error(`Unbekannter Modus: ${m}`);
+        setModeButtons(m);
+        mount(m, doc);
+      };
+      const toast = (text, ok = true) => {
+        const t = h('div', { class: `alert alert-${ok ? 'success' : 'danger'} alert-dismissible position-fixed bottom-0 end-0 m-3`, role: 'status', style: 'z-index: 1090; max-width: 22rem' }, text, h('a', { class: 'btn-close', 'data-bs-dismiss': 'alert', 'aria-label': 'Schließen' }));
+        document.body.append(t);
+        setTimeout(() => t.remove(), 3500);
+      };
+      document.getElementById('save').addEventListener('click', () => {
+        const json = JSON.stringify(snapshot(), null, 2);
+        try { localStorage.setItem(STORAGE_KEY, json); } catch { /* Speicher gesperrt: der Download genügt */ }
+        const a = h('a', { href: URL.createObjectURL(new Blob([json], { type: 'application/json' })), download: `flowit-${mode}.json` });
+        a.click();
+        URL.revokeObjectURL(a.href);
+        toast('Gespeichert (Browser-Speicher und Download).');
+      });
+      document.getElementById('load').addEventListener('click', () => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return document.getElementById('file').click();
+          apply(JSON.parse(raw));
+          toast('Aus dem Browser-Speicher geladen.');
+        } catch (e) { toast(String(e.message ?? e), false); }
+      });
+      document.getElementById('file').addEventListener('change', async (e) => {
+        const f = e.target.files?.[0];
+        e.target.value = '';
+        if (!f) return;
+        try { apply(JSON.parse(await f.text())); toast(`${f.name} geladen.`); } catch (err) { toast(String(err.message ?? err), false); }
+      });
+
+      // ---------------------------------------------------------------- Umschalter
+      const setModeButtons = (m) => {
+        for (const b of document.querySelectorAll('[data-mode]')) {
+          b.setAttribute('aria-pressed', String(b.dataset.mode === m));
+          b.classList.toggle('active', b.dataset.mode === m);
+        }
+      };
+      for (const b of document.querySelectorAll('[data-mode]')) {
+        b.addEventListener('click', () => {
+          const next = b.dataset.mode;
+          if (next === mode) return;
+          docs[mode] = flow.toJSON();
+          setModeButtons(next);
+          mount(next, docs[next] ?? MODES[next].doc());
+        });
+      }
+      const syncTheme = () => {
+        const t = document.documentElement.getAttribute('data-bs-theme');
+        for (const b of document.querySelectorAll('[data-scheme]')) {
+          b.setAttribute('aria-pressed', String(b.dataset.scheme === t));
+          b.classList.toggle('active', b.dataset.scheme === t);
+        }
+      };
+      for (const b of document.querySelectorAll('[data-scheme]')) b.addEventListener('click', () => { FlowitShell.setTheme(b.dataset.scheme); syncTheme(); });
+      syncTheme();
+
+      // Das Datei-Laden steckt im "JSON laden"-Button, falls nichts gespeichert ist; zusaetzlich per Strg+O nicht noetig.
+      setModeButtons('standard');
+      mount('standard', standardDoc());
+    </script>
+  </body>
+</html>

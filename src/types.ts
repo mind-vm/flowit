@@ -392,7 +392,7 @@ export interface FlowOptions {
 export interface CullingOptions {
   /** Ab so vielen Nodes aktiv, wenn `culling: 'auto'`. Default `1000`. */
   threshold?: number;
-  /** Ueberhang je Seite als Anteil des Viewports. Default `0.5`. */
+  /** Ueberhang je Seite als Anteil des Viewports. Default `0.1` (FL-38: gemountet <= ca. 2x sichtbar). */
   overscan?: number;
   /** Versteckte (nicht sichtbare, aber gemountete) Nodes, bevor ein LRU abbaut. Default `3000`. */
   maxHidden?: number;

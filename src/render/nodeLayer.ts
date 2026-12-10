@@ -6,6 +6,7 @@ import { effect, untracked } from '@preact/signals-core';
 import type { Registry } from '../registry.ts';
 import { readNode } from '../store/store.ts';
 import type { FlowContext, NodeRenderContext, NodeState, NodeType } from '../types.ts';
+import type { NodePort } from './culling.ts';
 import { h, setClass } from './dom.ts';
 import { createHandleHost, type HandleHost } from './handles.ts';
 import { createMeasurer, type Measurer } from './measure.ts';
@@ -17,9 +18,13 @@ interface Entry {
   type: NodeType<any>;
   rctx: NodeRenderContext<any>;
   stops: (() => void)[];
+  /** Versteckt durch das Culling (FL-34): Element und Zustand bleiben, ResizeObserver ist abgemeldet. */
+  hidden: boolean;
 }
 
 export interface NodeLayer {
+  /** Schnittstelle fuer das Culling (`render/culling.ts`). */
+  port: NodePort;
   /** Misst Nodes neu (`ctx.measureNode`). */
   measure(id: string): void;
   destroy(): void;
@@ -51,6 +56,7 @@ export function mountNodeLayer(ctx: FlowContext, registry: Registry): NodeLayer 
       en.type.update(node, en.el, en.rctx);
       en.host.flush();
     }
+    syncNode(node.id, en);
     measurer.measure([node.id]);
   };
 
@@ -84,7 +90,7 @@ export function mountNodeLayer(ctx: FlowContext, registry: Registry): NodeLayer 
         );
       },
     };
-    const en: Entry = { el, state, host, type, rctx, stops: [] };
+    const en: Entry = { el, state, host, type, rctx, stops: [], hidden: false };
 
     en.stops.push(
       effect(() => {
@@ -109,6 +115,7 @@ export function mountNodeLayer(ctx: FlowContext, registry: Registry): NodeLayer 
       }),
     );
     layers.nodes.append(el);
+    syncNode(id, en);
     measurer.observe(id, el);
     ctx.culling.emitMount(id, el);
     return en;
@@ -125,57 +132,112 @@ export function mountNodeLayer(ctx: FlowContext, registry: Registry): NodeLayer 
     }
     en.el.remove();
     entries.delete(id);
+    hiddenLru.delete(id);
   };
 
-  /** `is-connected` an Handles, an denen mindestens eine Edge haengt. */
-  const syncConnected = (): void => {
+  /** `is-connected` an den Handles eines Nodes (nur fuer gemountete Nodes, aus `edgesByNode`). */
+  function syncNode(id: string, en: Entry): void {
     const used = new Set<string>();
-    for (const e of store.edges.values()) {
-      used.add(`${e.source}\0${e.sourceHandle}`);
-      used.add(`${e.target}\0${e.targetHandle}`);
+    for (const eid of store.edgesByNode.get(id) ?? []) {
+      const e = store.edges.get(eid);
+      if (!e) continue;
+      if (e.source === id) used.add(e.sourceHandle);
+      if (e.target === id) used.add(e.targetHandle);
     }
-    for (const [nid, en] of entries) {
-      for (const [hid, hel] of en.host.els)
-        setClass(hel, 'is-connected', used.has(`${nid}\0${hid}`));
-    }
+    for (const [hid, hel] of en.host.els) setClass(hel, 'is-connected', used.has(hid));
+  }
+
+  const hiddenLru = new Set<string>();
+  const port: NodePort = {
+    show(ids) {
+      const fresh: string[] = [];
+      for (const id of ids) {
+        const en = entries.get(id);
+        if (en) {
+          if (en.hidden) {
+            en.hidden = false;
+            en.el.hidden = false;
+            hiddenLru.delete(id);
+            measurer.observe(id, en.el);
+          }
+          continue;
+        }
+        const n = create(id);
+        if (n) {
+          entries.set(id, n);
+          fresh.push(id);
+        }
+      }
+      // Alle neuen Elemente stehen im DOM: einmal messen (erst lesen, dann schreiben).
+      if (fresh.length > 0) measurer.measure(fresh);
+    },
+    hide(ids) {
+      for (const id of ids) {
+        const en = entries.get(id);
+        if (!en || en.hidden) continue;
+        en.hidden = true;
+        en.el.hidden = true;
+        measurer.unobserve(en.el);
+        hiddenLru.add(id);
+      }
+    },
+    trim(max) {
+      while (hiddenLru.size > max) {
+        const id = hiddenLru.values().next().value as string;
+        const en = entries.get(id);
+        if (en) remove(id, en);
+        else hiddenLru.delete(id);
+      }
+    },
   };
 
+  // Entfernte Nodes abbauen; Anlegen/Zeigen entscheidet das Culling (render/culling.ts).
   const stopStructure = effect(() => {
     const ids = store.nodeIds.value;
     untracked(() => {
       const keep = new Set(ids);
       for (const [id, en] of [...entries]) if (!keep.has(id)) remove(id, en);
-      const fresh: string[] = [];
-      for (const id of ids) {
-        if (entries.has(id)) continue;
-        const en = create(id);
-        if (en) {
-          entries.set(id, en);
-          fresh.push(id);
-        }
-      }
-      if (fresh.length > 0) {
-        // Alle Elemente stehen im DOM: einmal messen (erst lesen, dann schreiben), dann Edges nachziehen.
-        measurer.measure(fresh);
-        syncConnected();
-      }
     });
   });
+  // Inkrementell: nur die Nodes der geaenderten Edges.
+  const edgeEnds = new Map<string, [string, string]>();
   const stopConnected = effect(() => {
-    store.edgeIds.value;
-    untracked(syncConnected);
+    const ids = store.edgeIds.value;
+    untracked(() => {
+      const keep = new Set(ids);
+      const touched = new Set<string>();
+      for (const [eid, ends] of [...edgeEnds]) {
+        if (keep.has(eid)) continue;
+        edgeEnds.delete(eid);
+        touched.add(ends[0]);
+        touched.add(ends[1]);
+      }
+      for (const eid of ids) {
+        if (edgeEnds.has(eid)) continue;
+        const e = store.edges.get(eid);
+        if (!e) continue;
+        edgeEnds.set(eid, [e.source, e.target]);
+        touched.add(e.source);
+        touched.add(e.target);
+      }
+      for (const id of touched) {
+        const en = entries.get(id);
+        if (en) syncNode(id, en);
+      }
+    });
   });
   const offType = registry.onNodeTypeChange((name) => {
     for (const en of entries.values()) {
       if (en.state.type !== name) continue;
       en.type.destroy?.(en.el);
       renderFull(en);
+      syncNode(en.state.id, en);
       measurer.measure([en.state.id]);
     }
-    syncConnected();
   });
 
   return {
+    port,
     measure: (id) => measurer.measure([id]),
     destroy() {
       stopStructure();

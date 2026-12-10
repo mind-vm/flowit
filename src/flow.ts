@@ -17,6 +17,7 @@ import { createPointerArbiter } from './interaction/pointer.ts';
 import { select } from './interaction/select.ts';
 import { createRegistry } from './registry.ts';
 import { mountBackground } from './render/background.ts';
+import { mountCulling } from './render/culling.ts';
 import { mountEdgeLayer } from './render/edgeLayer.ts';
 import { buildLayers } from './render/layers.ts';
 import { mountNodeLayer, type NodeLayer } from './render/nodeLayer.ts';
@@ -193,8 +194,11 @@ export function createFlow(container: HTMLElement, options: FlowOptions = {}): F
   cleanups.push(syncIndex(store, ctx.culling, resolveEstimate(options.estimatedNodeSize)));
 
   // Renderer
-  cleanups.push(mountBackground(ctx), mountEdgeLayer(ctx), mountOverlay(ctx));
+  const culling = mountCulling(ctx);
+  const edgeLayer = mountEdgeLayer(ctx);
+  cleanups.push(mountBackground(ctx), culling.destroy, edgeLayer.destroy, mountOverlay(ctx));
   nodeLayer = mountNodeLayer(ctx, registry);
+  culling.attach(nodeLayer.port, edgeLayer.port);
 
   // Zustand als Klasse/ARIA und `selectionchange` aus dem Store.
   cleanups.push(
@@ -233,19 +237,6 @@ export function createFlow(container: HTMLElement, options: FlowOptions = {}): F
     ...(options.nodes ?? []).map((node): FlowChange => ({ type: 'node.add', node })),
     ...(options.edges ?? []).map((edge): FlowChange => ({ type: 'edge.add', edge })),
   ]);
-
-  // `rendered` (FL-39): Mount-Warteschlange leer. Ohne wirksames Culling ist der Aufbau synchron; das Event kommt
-  // dann einmal per Microtask, damit Listener, die direkt nach `createFlow` haengen, es noch sehen.
-  // P23 ersetzt das durch die Meldung aus `render/culling.ts` und entfernt diesen Block.
-  if (!ctx.culling.active.peek()) {
-    queueMicrotask(() => {
-      if (destroyed) return;
-      ctx.emit('rendered', {
-        mounted: ctx.culling.mounted.peek().size,
-        total: store.nodeIds.peek().length,
-      });
-    });
-  }
 
   if (options.fitView) ctx.viewportApi.fitView(options.fitView === true ? {} : options.fitView);
   emitter.emit('init', flow);

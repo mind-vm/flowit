@@ -11,3 +11,4 @@ export * from './geometry/snap.ts';
 export { h, svg } from './render/dom.ts';
 export type * from './types.ts';
 export { version } from './version.ts';
+export { defineFlowitEditor, FlowitEditorElement } from './wc/flowit-editor.ts';

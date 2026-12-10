@@ -545,6 +545,7 @@ P1/P4/P8/P10/P15 (Plugins werden automatisch gefunden).
 - **Akzeptanz:** E2E `tests/e2e/connect.spec.ts`: Source→Target legt Edge an; Drop daneben (innerhalb Radius)
   trifft; Drop ins Leere legt nichts an; `isValidConnection` false verhindert; Max-Connections; keine Duplikate;
   Connection-Line folgt dem Pointer und verschwindet danach; per Touch.
+Stand: umgesetzt in PR #9
 - **Dateien:** `src/interaction/connect.ts`, `src/render/overlay.ts` (+ Tests), `src/css/connect.css`,
   `tests/e2e/connect.spec.ts`. **Umfang:** ca. 700 Zeilen.
 

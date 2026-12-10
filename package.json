@@ -1,6 +1,6 @@
 {
   "name": "@mind-vm/flowit",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Framework-freier Node-Editor mit Blueprint-Modus, passend zu Tabler UI.",
   "type": "module",
   "private": true,
@@ -47,7 +47,8 @@
     "test": "vitest run",
     "size": "node scripts/size.mjs",
     "check": "npm run build && npm run lint && npm run typecheck && npm test && npm run size",
-    "e2e": "npm run build && playwright test"
+    "e2e": "npm run build && playwright test",
+    "release:pack": "node scripts/release.mjs"
   },
   "dependencies": {
     "@preact/signals-core": "^1.15.0"

@@ -74,6 +74,12 @@ Als Web Component, reines HTML:
 entscheidet der Benutzer. `npm run build` erzeugt `dist/flowit.js` (ESM), `dist/flowit.iife.js`,
 `dist/flowit.css` und `dist/types/` (`.d.ts`).
 
+## Release-Dateien
+
+`npm run release:pack` baut und legt unter `release/<version>/` das npm-Archiv `flowit-<version>.tgz`,
+`flowit.js`, `flowit.iife.js`, `flowit.css`, `types.tgz` und `integrity.txt` (SHA-384 im SRI-Format für
+`flowit.iife.js` und `flowit.css`) ab, zum Hochladen als GitHub-Release-Assets. Es wird nichts veröffentlicht.
+
 ## Dokumentation
 
 | Thema | Datei |
@@ -100,4 +106,8 @@ npm run e2e      # Playwright (Chromium)
 ```
 
 Doku-Screenshots entstehen nur mit `FLOWIT_DOC_SHOTS=1 npm run e2e`; ein normaler Lauf schreibt nichts ins Repo.
-Arbeitsweise und Regeln: [`CLAUDE.md`](CLAUDE.md). Lizenz: MIT.
+Arbeitsweise und Regeln: [`CLAUDE.md`](CLAUDE.md).
+
+## Lizenz
+
+[MIT](LICENSE), Copyright 2026 mind-vm.

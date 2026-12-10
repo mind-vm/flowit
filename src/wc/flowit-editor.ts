@@ -36,6 +36,15 @@ const PLUGIN_TOKENS = [
   'context-menu',
   'node-resizer',
 ] as const;
+/** Fabrik fuer ein Plugin-Token: `pluginFactories`, sonst `Flowit.plugins.<camel>.<camel>` (IIFE). */
+const factoryOf = (token: string): PluginFactory | undefined => {
+  const key = camel(token);
+  const global = (globalThis as { Flowit?: { plugins?: Record<string, Record<string, unknown>> } })
+    .Flowit?.plugins;
+  return (FlowitEditorElement.pluginFactories?.[token] ??
+    FlowitEditorElement.pluginFactories?.[key] ??
+    global?.[key]?.[key]) as PluginFactory | undefined;
+};
 const camel = (s: string) => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 /** CSS-Laengen fuer `height`, wenn `CSS.supports` fehlt. */
 const LENGTH = /^\d*\.?\d+(px|r?em|%|[sld]?v[hw]|vmin|vmax|ch|cm|mm|in|pt)$|^0$|^calc\(.+\)$/;
@@ -143,6 +152,8 @@ export class FlowitEditorElement extends HTMLElement {
   #mounted = false;
   #onParsed: (() => void) | null = null;
   #messages: Record<string, string> | null = null;
+  /** Laeuft gerade `Flowit.loadPlugins` fuer fehlende Plugins (P37)? */
+  #loading = false;
 
   /** Die Flow-Instanz; `null`, solange das Element nicht im DOM haengt. */
   get flow(): Flow | null {
@@ -284,9 +295,6 @@ export class FlowitEditorElement extends HTMLElement {
       ...new Set((this.getAttribute('plugins') ?? '').split(/[\s,]+/).filter(Boolean)),
     ];
     if (tokens.length === 0) return [];
-    const global = (
-      globalThis as { Flowit?: { plugins?: Record<string, Record<string, unknown>> } }
-    ).Flowit?.plugins;
     let options: Record<string, unknown> = {};
     try {
       const s = this.#script('plugin-options');
@@ -297,10 +305,7 @@ export class FlowitEditorElement extends HTMLElement {
     const out = new Map<string, FlowPlugin>();
     const make = (token: string): FlowPlugin | undefined => {
       const key = camel(token);
-      const factory =
-        FlowitEditorElement.pluginFactories?.[token] ??
-        FlowitEditorElement.pluginFactories?.[key] ??
-        (global?.[key]?.[key] as PluginFactory | undefined);
+      const factory = factoryOf(token);
       if (!factory) {
         this.#fail(`Plugin "${token}" ist nicht geladen`);
         return undefined;
@@ -372,8 +377,45 @@ export class FlowitEditorElement extends HTMLElement {
     return opts;
   }
 
+  /** Plugins (Attribut `plugins`, `blueprint`), deren Fabrik fehlt; bekannte Tokens, kebab-case (P37). */
+  #missing(): string[] {
+    const tokens = (this.getAttribute('plugins') ?? '').split(/[\s,]+/).filter(Boolean);
+    if (flag(this, 'blueprint')) tokens.push('blueprint');
+    return [...new Set(tokens)].filter((t) =>
+      t === 'blueprint'
+        ? !(FlowitEditorElement.blueprintFactory ?? factoryOf('blueprint'))
+        : (PLUGIN_TOKENS as readonly string[]).includes(t) && !factoryOf(t),
+    );
+  }
+
+  /** Fehlende Plugins per `Flowit.loadPlugins` (Core-Datei) nachladen und danach aufbauen; bis dahin `aria-busy`. */
+  #loadThenMount(): boolean {
+    const load = (globalThis as { Flowit?: { loadPlugins?: (n: string[]) => Promise<void> } })
+      .Flowit?.loadPlugins;
+    const missing = this.#missing();
+    if (missing.length === 0 || !load) return false;
+    if (this.#loading) return true;
+    this.#loading = true;
+    this.setAttribute('aria-busy', 'true');
+    const done = () => {
+      this.#loading = false;
+      this.removeAttribute('aria-busy');
+      if (this.isConnected && !this.#flow) this.#mount();
+    };
+    load(missing).then(done, (error) => {
+      this.#fail(
+        error instanceof Error ? error.message : 'Plugins konnten nicht geladen werden',
+        error,
+      );
+      done();
+    });
+    return true;
+  }
+
   #mount(): void {
     if (this.#flow) return;
+    if (!this.#loading && this.#loadThenMount()) return;
+    if (this.#loading) return;
     if (!this.#doc) {
       const s = this.#script('doc');
       this.#doc = s ? this.#parse(s.textContent || '', 'script[type="application/json"]') : null;

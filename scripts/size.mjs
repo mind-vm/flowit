@@ -24,8 +24,7 @@ const discoverPlugins = () => {
 };
 
 const budgets = [
-  { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 26 * kB },
-  // FL-44 (Teamlead 10.12.2026): 60 kB; P35 setzt es ebenfalls, hier vorab fuer P33 (Layout-Engine).
+  { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 28 * kB },
   { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 60 * kB },
   { label: 'CSS', file: 'flowit.css', max: 7 * kB },
 ];

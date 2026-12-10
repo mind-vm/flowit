@@ -136,6 +136,12 @@ flow.applyChanges([{ type: 'node.remove', id: 'a', prev: flow.getNode('a') }], '
 | `init`, `destroy` | die Flow-Instanz |
 | `rendered` | `{ mounted, total }`: Mount-Warteschlange leer (ohne Culling einmal direkt nach `createFlow`) |
 
+Neu in 0.2.0: `nodemouseenter/leave`, `edgemouseenter/leave`, `nodeadd/remove/update`, `edgeadd/remove/update`,
+`connectreject`, `beforedelete` (abbrechbar, auch async), `drop`, `panedblclick`, `ready`. Vollständige Referenz mit
+Payload, transient/abbrechbar und Beispielen für JS, Web Component und htmx: [events.md](events.md).
+`flow.deleteSelection()` löscht die Selektion mit `beforedelete`-Rückfrage (`Promise<boolean>`); Optionen
+`onBeforeDelete` und `acceptDrop`.
+
 Die Web Component spiegelt jedes Event als `CustomEvent('flowit:<name>', { detail, bubbles: true })`.
 
 ## Tastatur

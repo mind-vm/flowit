@@ -36,6 +36,9 @@ export interface FromJSONResult {
   dropped: DroppedItem[];
 }
 
+/** Fehlender `type` bedeutet den Default-Node-Typ (`'default'`, wie `DEFAULT_NODE_TYPE` der Registry). */
+const DEFAULT_TYPE = 'default';
+
 const clone = <T>(v: T): T => {
   try {
     return structuredClone(v);
@@ -52,7 +55,7 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 function normalizeNode(n: FlowNode): FlowNode {
   const out: FlowNode = {
     id: n.id,
-    type: n.type,
+    type: n.type ?? DEFAULT_TYPE,
     position: { x: n.position.x, y: n.position.y },
     data: clone(n.data),
   };
@@ -121,7 +124,7 @@ export function parseFlowJSON(
     if (
       !isObj(raw) ||
       !isStr(raw.id) ||
-      !isStr(raw.type) ||
+      !(raw.type === undefined || isStr(raw.type)) ||
       !isObj(raw.position) ||
       !isNum(raw.position.x) ||
       !isNum(raw.position.y)

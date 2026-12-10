@@ -16,7 +16,7 @@ Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entschei
   Unter 1.000 Nodes ändert sich nichts. `flow.ensureVisible(id)` mountet einen Node gezielt.
 - Die Standardsprache der Oberfläche ist seit 0.1.0 **Englisch**; `locale` bzw. `lang` am Vorfahren
   setzt die Sprache, `de` bleibt voll unterstützt.
-- Größenbudgets (gzip): Core 26 kB, **IIFE 60 kB** (vorher 35, FL-44), CSS 7 kB, je Plugin 5 kB (Blueprint 8 kB).
+- Größenbudgets (gzip): Core 28 kB (FL-46), **IIFE 60 kB** (vorher 35), CSS 7 kB, je Plugin 5 kB (Blueprint 8 kB).
 
 ### Hinzugefügt
 - Viewport-Culling mit Spatial Index (P22, P23): 10.000 Nodes / 10.000 Edges, Erstaufbau < 2 s, Hover ≤ 5 ms je
@@ -28,6 +28,12 @@ Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entschei
   `plugins="lod"` (P26).
 - Blueprint: Suchmenü (Pin ins Leere ziehen oder Leertaste, Option `palette`, `quickAddKey`) (P27), Reroute-Knoten per
   Doppelklick auf eine Edge, `insertReroute`, und als Eintrag „Reroute“ im Suchmenü (P28, P30).
+- Events vervollständigt (P35, Referenz `docs/events.md`): Hover `nodemouseenter/leave`, `edgemouseenter/leave`;
+  Einzel-Events `nodeadd/remove/update`, `edgeadd/remove/update` (aus nicht-transienten `changes`, mit `origin`);
+  `connectreject { connection, reason, code }`; abbrechbares `beforedelete` (sync/async, Option `onBeforeDelete`,
+  `flow.deleteSelection()`); `drop` (Option `acceptDrop`); `panedblclick`; `ready`. Web Component: alle als
+  `flowit:<name>`, `flowit:beforedelete` cancelable mit `detail.waitUntil(promise)`. Demo `examples/events`; die
+  Gesamtdemo nutzt `drop`.
 - Plugin `comment`: Kommentar-Rahmen, die Nodes optisch gruppieren und mitziehen (P29).
 - Demos: `blueprint-comfort`, Stress-Demo mit Culling/LOD (Parameter `culling`, `lod`, `minimap`, `boxselect`),
   Gesamtdemo mit Kommentar-Rahmen, Suchmenü und Detailstufen (P30).
@@ -44,6 +50,8 @@ Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entschei
 - `FlowNode.layout` ist Teil des Dokuments: `toJSON`/`fromJSON`, `node.update` und Clipboard erhalten es.
 
 ### Behoben
+- `fromJSON` mit denselben Node-/Edge-IDs wie im Editor aktualisierte nur den Store, nicht das DOM (Remove+Add derselben ID im selben ChangeSet, auch mit Culling). Die Renderer ersetzen jetzt Elemente, deren State sich geändert hat (P34).
+- Nodes ohne `type` (z. B. Demo `edges`): `toJSON` schreibt jetzt `type: 'default'`, `fromJSON` verwirft sie nicht mehr (P34).
 - Exec-Pins und Exec-Edges waren im Dark-Mode ohne Tabler kaum sichtbar (Dark-Fallback-Tokens in `blueprint.css`).
 - „ResizeObserver loop completed with undelivered notifications“: Die Messung läuft jetzt im nächsten Frame statt im
   Observer-Callback.

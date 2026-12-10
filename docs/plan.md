@@ -467,7 +467,9 @@ Status (Stand 10.12.2026):
 | P28 | gemergt (Blueprint-Reroute) | #25 |
 | P29 | gemergt (Plugin `comment`) | #27 |
 | P30 | in Arbeit (dieser PR: Doku, Demos, Version 0.2.0) | #32 |
-| P31 | gemergt (FlowJSON-Schema, validate, Builder mit Auto-Anordnung), Doku [format.md](format.md) | #33 |
+| P34 | in Arbeit (dieser PR: fromJSON mit gleichen IDs, Nodes ohne type) | – |
+| P31 | in Arbeit (dieser PR: FlowJSON-Schema, validate, Builder mit Auto-Anordnung), Doku [format.md](format.md) | #33 |
+| P35 | in Arbeit (dieser PR: Events vervollständigen: Hover, Einzel-Events, `connectreject`, `beforedelete`, `drop`), Doku [events.md](events.md) | #35 |
 | P33 | in Arbeit (dieser PR: Plugin `layout`, Richtungen, Node-Hinweise), Doku [layout.md](layout.md) | #PR |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark

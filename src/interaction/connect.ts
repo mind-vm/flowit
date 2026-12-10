@@ -34,6 +34,8 @@ const key = (nodeId: string, handleId: string) => `${nodeId}\0${handleId}`;
 export interface ConnectionResult {
   ok: boolean;
   reason?: string;
+  /** Stabiler Ablehnungsgrund (`connectreject.code`). */
+  code?: string;
   replace: string[];
 }
 
@@ -46,17 +48,22 @@ const maxByCtx = new WeakMap<FlowContext, Map<string, number>>();
  */
 export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResult {
   const { store, options, t } = ctx;
-  const no = (reason: string): ConnectionResult => ({ ok: false, reason, replace: [] });
+  const no = (code: string, reason: string): ConnectionResult => ({
+    ok: false,
+    code,
+    reason,
+    replace: [],
+  });
   const sn = store.nodes.get(c.source);
   const tn = store.nodes.get(c.target);
-  if (!sn || !tn) return no(t('conn.nodeMissing'));
+  if (!sn || !tn) return no('node-missing', t('conn.nodeMissing'));
   const has = (n: typeof sn, id: string, kind: 'source' | 'target') =>
     n.handles.peek().some((h) => h.id === id && h.kind === kind);
   if (!has(sn, c.sourceHandle, 'source') || !has(tn, c.targetHandle, 'target'))
-    return no(t('conn.direction'));
-  if (c.source === c.target) return no(t('conn.self'));
+    return no('direction', t('conn.direction'));
+  if (c.source === c.target) return no('self', t('conn.self'));
   if (!sn.flags.peek().connectable || !tn.flags.peek().connectable)
-    return no(t('conn.notConnectable'));
+    return no('not-connectable', t('conn.notConnectable'));
   const at = (nodeId: string, handleId: string) =>
     [...(store.edgesByNode.get(nodeId) ?? [])].flatMap((id) => {
       const e = store.edges.get(id);
@@ -69,7 +76,7 @@ export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResu
   const sEdges = at(c.source, c.sourceHandle);
   const tEdges = at(c.target, c.targetHandle);
   if (sEdges.some((e) => e.target === c.target && e.targetHandle === c.targetHandle))
-    return no(t('conn.exists'));
+    return no('exists', t('conn.exists'));
 
   for (const v of ctx.connectionValidators) {
     let r: ReturnType<typeof v>;
@@ -77,13 +84,14 @@ export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResu
       r = v(c, ctx);
     } catch (err) {
       console.error('[flowit] Fehler in connectionValidator', err);
-      return no(t('conn.failed'));
+      return no('validator-error', t('conn.failed'));
     }
-    if (r === false) return no(t('conn.denied'));
-    if (typeof r === 'object' && !r.ok) return no(r.reason ?? t('conn.denied'));
+    if (r === false) return no('validator', t('conn.denied'));
+    if (typeof r === 'object' && !r.ok)
+      return no(r.code ?? 'validator', r.reason ?? t('conn.denied'));
   }
   if (options.isValidConnection && !options.isValidConnection(c, ctx.flow))
-    return no(t('conn.denied'));
+    return no('custom', t('conn.denied'));
 
   const max = maxByCtx.get(ctx);
   const replace: string[] = [];
@@ -94,7 +102,7 @@ export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResu
     const m = max?.get(key(nodeId, handleId));
     if (m === undefined || edges.length < m) continue;
     if (m === 1 && options.replaceOnMax) replace.push(...edges.map((e) => e.id));
-    else return no(t('conn.max', { n: m }));
+    else return no('max', t('conn.max', { n: m }));
   }
   return { ok: true, replace: [...new Set(replace)] };
 }
@@ -264,6 +272,12 @@ export const connect: Interaction = (ctx) => {
         ctx.flow.applyChanges(changes, 'user');
         if (ctx.flow.getEdge(id)) made = c;
       }
+      if (ev && draft?.target && result && !result.ok)
+        ctx.emit('connectreject', {
+          connection: toConnection(from, draft.target),
+          reason: result.reason ?? '',
+          code: result.code ?? 'validator',
+        });
       ctx.emit('connectend', {
         connection: made,
         from,

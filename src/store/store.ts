@@ -67,7 +67,7 @@ const flagsOf = (n: FlowNode): NodeFlags => ({
 export function createNodeState(n: FlowNode): NodeState {
   const st: NodeState = {
     id: n.id,
-    type: n.type,
+    type: n.type ?? 'default',
     position: signal({ x: n.position.x, y: n.position.y }),
     data: signal(n.data),
     size:

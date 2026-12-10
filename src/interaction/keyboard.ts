@@ -4,33 +4,95 @@
  */
 
 import { announcePosition, mountA11y } from '../a11y/live.ts';
-import type { FlowChange, FlowContext, Interaction } from '../types.ts';
+import type {
+  BeforeDeleteEvent,
+  FlowChange,
+  FlowContext,
+  FlowEdge,
+  FlowNode,
+  Interaction,
+} from '../types.ts';
 
-/** Loescht die selektierten Elemente (ausser `deletable: false`); Edges angrenzender Nodes laufen in der Kaskade mit. */
-export function deleteSelection(ctx: FlowContext): boolean {
+/** Laufende Rueckfragen (`beforedelete`); verhindert doppelte Ausloesung, solange eine Antwort aussteht. */
+const pending = new WeakSet<FlowContext>();
+
+/** Fragt `beforedelete` und `options.onBeforeDelete`: `true` = loeschen, sonst Promise der Antwort. */
+function confirmDelete(
+  ctx: FlowContext,
+  nodes: FlowNode[],
+  edges: FlowEdge[],
+): boolean | Promise<boolean> {
+  const waits: unknown[] = [];
+  let prevented = false;
+  const ev: BeforeDeleteEvent = {
+    nodes,
+    edges,
+    preventDefault: () => {
+      prevented = true;
+    },
+    waitUntil: (p) => void waits.push(p),
+  };
+  waits.push(...ctx.collect('beforedelete', ev));
+  if (ctx.options.onBeforeDelete) waits.push(ctx.options.onBeforeDelete(ev));
+  if (prevented) return false;
+  const ok = (v: unknown) => v !== false;
+  if (!waits.some((w) => w instanceof Promise)) return waits.every(ok);
+  return Promise.all(waits).then(
+    (r) => !prevented && r.every(ok),
+    () => false,
+  );
+}
+
+/**
+ * Loescht die selektierten Elemente (ausser `deletable: false`); Edges angrenzender Nodes laufen in der Kaskade mit.
+ * Vorher `beforedelete`/`onBeforeDelete` (P35): `true` = sofort geloescht, `Promise` = wartet auf die Antwort,
+ * `false` = nichts zu loeschen.
+ */
+export function deleteSelection(ctx: FlowContext): boolean | Promise<boolean> {
   const { store, flow } = ctx;
   if (store.readonly.peek()) return false;
-  const nodes = flow
-    .getNodes()
-    .filter((n) => store.nodes.get(n.id)?.selected.peek() && n.deletable !== false);
-  const gone = new Set(nodes.map((n) => n.id));
-  const edges = flow
-    .getEdges()
-    .filter(
-      (e) => store.edges.get(e.id)?.selected.peek() && !gone.has(e.source) && !gone.has(e.target),
-    );
+  const collect = () => {
+    const nodes = flow
+      .getNodes()
+      .filter((n) => store.nodes.get(n.id)?.selected.peek() && n.deletable !== false);
+    const gone = new Set(nodes.map((n) => n.id));
+    const edges = flow
+      .getEdges()
+      .filter(
+        (e) => store.edges.get(e.id)?.selected.peek() && !gone.has(e.source) && !gone.has(e.target),
+      );
+    return { nodes, edges };
+  };
+  const { nodes, edges } = collect();
   if (nodes.length + edges.length === 0) return false;
-  const changes: FlowChange[] = [
-    ...edges.map((prev): FlowChange => ({ type: 'edge.remove', id: prev.id, prev })),
-    ...nodes.map((prev): FlowChange => ({ type: 'node.remove', id: prev.id, prev })),
-  ];
-  flow.applyChanges(changes, 'user');
-  // Der fokussierte Node ist weg: Fokus zurueck in den Container, damit die Tastatur weiter geht.
-  if (!ctx.layers.root.contains(document.activeElement) || document.activeElement === document.body)
-    ctx.layers.root.focus({ preventScroll: true });
-  else if (document.activeElement && !document.activeElement.isConnected)
-    ctx.layers.root.focus({ preventScroll: true });
-  return true;
+  if (pending.has(ctx)) return true;
+  const run = (): boolean => {
+    // Nach der Rueckfrage kann sich der Stand geaendert haben: gegen den Store abgleichen.
+    const changes: FlowChange[] = [
+      ...edges.flatMap((e): FlowChange[] => {
+        const prev = flow.getEdge(e.id);
+        return prev ? [{ type: 'edge.remove', id: e.id, prev }] : [];
+      }),
+      ...nodes.flatMap((n): FlowChange[] => {
+        const prev = flow.getNode(n.id);
+        return prev ? [{ type: 'node.remove', id: n.id, prev }] : [];
+      }),
+    ];
+    flow.applyChanges(changes, 'user');
+    // Der fokussierte Node ist weg: Fokus zurueck in den Container, damit die Tastatur weiter geht.
+    const a = document.activeElement;
+    if (!ctx.layers.root.contains(a) || a === document.body || (a && !a.isConnected))
+      ctx.layers.root.focus({ preventScroll: true });
+    return true;
+  };
+  const gate = confirmDelete(ctx, nodes, edges);
+  if (gate === true) return run();
+  if (gate === false) return false;
+  pending.add(ctx);
+  return gate.then((ok) => {
+    pending.delete(ctx);
+    return ok && run();
+  });
 }
 
 const nodeOf = (t: EventTarget | null): HTMLElement | null =>
@@ -98,7 +160,7 @@ export function tabNode(ctx: FlowContext, e: KeyboardEvent): boolean {
 
 export const keyboard: Interaction = (ctx) => {
   const offs = (ctx.options.deleteKeys ?? ['Backspace', 'Delete']).map((k) =>
-    ctx.keymap.register(k, () => deleteSelection(ctx)),
+    ctx.keymap.register(k, () => !!deleteSelection(ctx)),
   );
   const arrows: [string, number, number][] = [
     ['ArrowLeft', -1, 0],

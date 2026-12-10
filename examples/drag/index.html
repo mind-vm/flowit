@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Drag und Selektion</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Drag und Selektion</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Nodes ziehen (Raster 20 px), Klick wählt, Shift/Strg/Cmd schaltet um, Entf/Backspace löscht,
+          Esc leert die Auswahl. Eingabefeld und <code>.nodrag</code> ziehen nicht.
+          Letztes Event: <code id="last">–</code>
+        </p>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, h } = window.Flowit;
+      const io = [
+        { id: 'in', kind: 'target', side: 'left' },
+        { id: 'out', kind: 'source', side: 'right' },
+      ];
+      const formNode = {
+        handles: io,
+        render(node, el) {
+          const input = h('input', { type: 'text', class: 'form-control form-control-sm', 'aria-label': 'Text' });
+          el.append(h('div', { class: 'flowit-node-title' }, node.data.label ?? ''), input);
+        },
+      };
+      const lockedNode = {
+        handles: io,
+        render(node, el) {
+          el.append(h('div', { class: 'flowit-node-title' }, node.data.label ?? ''));
+          el.append(h('div', { class: 'nodrag text-secondary' }, 'nodrag-Bereich'));
+        },
+      };
+      const flow = createFlow(document.getElementById('canvas'), {
+        nodeTypes: { form: formNode, locked: lockedNode },
+        snapToGrid: [20, 20],
+        fitView: true,
+        nodes: [
+          { id: 'a', type: 'default', position: { x: 40, y: 60 }, data: { label: 'A' } },
+          { id: 'b', type: 'default', position: { x: 300, y: 20 }, data: { label: 'B' } },
+          { id: 'c', type: 'form', position: { x: 300, y: 160 }, data: { label: 'Formular' } },
+          { id: 'd', type: 'locked', position: { x: 600, y: 60 }, data: { label: 'Mit .nodrag' } },
+          { id: 'f', type: 'default', position: { x: 600, y: 200 }, data: { label: 'Nicht löschbar' }, deletable: false },
+        ],
+        edges: [
+          { id: 'e1', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' },
+          { id: 'e2', source: 'a', sourceHandle: 'out', target: 'c', targetHandle: 'in' },
+          { id: 'e3', source: 'b', sourceHandle: 'out', target: 'd', targetHandle: 'in' },
+        ],
+      });
+      const last = document.getElementById('last');
+      for (const n of ['nodedragstart', 'nodedragstop', 'nodeclick', 'edgeclick', 'paneclick', 'selectionchange'])
+        flow.on(n, () => (last.textContent = n));
+      window.flow = flow;
+      window.changes = [];
+      flow.on('changes', (s) => window.changes.push(s));
+    </script>
+  </body>
+</html>

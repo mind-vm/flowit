@@ -1,0 +1,162 @@
+/* flowit: comment (Kommentar-Rahmen, Tokens --flowit-comment-*) */
+.flowit {
+  --flowit-comment-blue: #206bc4;
+  --flowit-comment-azure: #4299e1;
+  --flowit-comment-indigo: #4263eb;
+  --flowit-comment-purple: #ae3ec9;
+  --flowit-comment-pink: #d6336c;
+  --flowit-comment-red: #d63939;
+  --flowit-comment-orange: #f76707;
+  --flowit-comment-yellow: #f59f00;
+  --flowit-comment-lime: #74b816;
+  --flowit-comment-green: #2fb344;
+  --flowit-comment-teal: #0ca678;
+  --flowit-comment-cyan: #17a2b8;
+  --flowit-comment-head: 2rem;
+  --flowit-comment-edge: 8px;
+}
+.flowit-node.flowit-comment {
+  /* Inneres durchlaessig: Klicks, Pan und Box-Select gehen an Nodes/Edges/Flaeche darunter. */
+  pointer-events: none;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  color: var(--flowit-node-color);
+  background: var(--flowit-comment-bg, transparent);
+  border: 1.5px solid var(--flowit-comment-c, var(--flowit-accent));
+  border-radius: var(--flowit-node-radius);
+  box-shadow: none;
+  cursor: default;
+}
+.flowit-node.flowit-comment.is-selected {
+  box-shadow: 0 0 0 1px var(--flowit-accent);
+  border-color: var(--flowit-accent);
+}
+.flowit-node.flowit-comment.is-dragging {
+  z-index: -1;
+  box-shadow: 0 0 0 1px var(--flowit-accent);
+}
+.flowit-comment-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  height: var(--flowit-comment-head);
+  padding: 0 0.75rem;
+  color: #fff;
+  background: var(--flowit-comment-c, var(--flowit-accent));
+  border-radius: calc(var(--flowit-node-radius) - 2px) calc(var(--flowit-node-radius) - 2px) 0 0;
+  pointer-events: auto;
+  cursor: grab;
+}
+.flowit-comment-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: var(--tblr-font-weight-medium, 500);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: none;
+}
+.flowit-comment-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 1.5rem;
+  padding: 0 0.375rem;
+  font: inherit;
+  color: var(--flowit-node-color);
+  background: var(--flowit-node-bg);
+  border: 1px solid var(--flowit-node-border);
+  border-radius: 4px;
+  cursor: text;
+}
+.flowit-comment-colors {
+  display: none;
+  flex: none;
+  gap: 4px;
+}
+.flowit-node.flowit-comment.is-selected .flowit-comment-colors {
+  display: flex;
+}
+.flowit-comment-dot {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  background: var(--_dot);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.flowit-comment-dot:hover,
+.flowit-comment-dot.is-active {
+  opacity: 1;
+  box-shadow: 0 0 0 1.5px var(--flowit-node-color);
+}
+.flowit-comment-edge {
+  position: absolute;
+  pointer-events: auto;
+  cursor: grab;
+}
+.flowit-comment-edge.is-w,
+.flowit-comment-edge.is-e {
+  top: var(--flowit-comment-head);
+  bottom: 0;
+  width: var(--flowit-comment-edge);
+}
+.flowit-comment-edge.is-w {
+  left: -4px;
+}
+.flowit-comment-edge.is-e {
+  right: -4px;
+}
+.flowit-comment-edge.is-s {
+  left: 0;
+  right: 0;
+  bottom: -4px;
+  height: var(--flowit-comment-edge);
+}
+.flowit-comment-grip {
+  position: absolute;
+  display: none;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  background: var(--tblr-bg-surface, #fff);
+  border: 1.5px solid var(--flowit-accent);
+  border-radius: 3px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.flowit-node.flowit-comment.is-selected .flowit-comment-grip {
+  display: block;
+}
+.flowit-comment-grip.is-nw {
+  top: -6px;
+  left: -6px;
+  cursor: nwse-resize;
+}
+.flowit-comment-grip.is-ne {
+  top: -6px;
+  right: -6px;
+  cursor: nesw-resize;
+}
+.flowit-comment-grip.is-sw {
+  bottom: -6px;
+  left: -6px;
+  cursor: nesw-resize;
+}
+.flowit-comment-grip.is-se {
+  right: -6px;
+  bottom: -6px;
+  cursor: nwse-resize;
+}
+.flowit.is-readonly .flowit-comment-head,
+.flowit.is-readonly .flowit-comment-edge {
+  cursor: default;
+}
+.flowit.is-readonly .flowit-comment-grip,
+.flowit.is-readonly .flowit-comment-colors {
+  display: none !important;
+}

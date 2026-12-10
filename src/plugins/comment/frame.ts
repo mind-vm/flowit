@@ -1,0 +1,85 @@
+/** Rahmen-Geometrie (pure, FL-42): welche Rechtecke liegen ganz im Rahmen, Rahmen um eine Auswahl. */
+
+import type { Rect } from '../../types.ts';
+
+/** Ist `inner` vollstaendig in `outer`? Kanten duerfen zusammenfallen (Toleranz 0,01 gegen Rundung). */
+export function contains(outer: Rect, inner: Rect): boolean {
+  const e = 0.01;
+  return (
+    inner.x >= outer.x - e &&
+    inner.y >= outer.y - e &&
+    inner.x + inner.width <= outer.x + outer.width + e &&
+    inner.y + inner.height <= outer.y + outer.height + e
+  );
+}
+
+/** Die IDs aus `candidates`, deren Rechteck ganz im `frame` liegt (ohne `self`). Reihenfolge bleibt erhalten. */
+export function containedIds(
+  frame: Rect,
+  candidates: readonly string[],
+  rectOf: (id: string) => Rect | null | undefined,
+  self?: string,
+): string[] {
+  return candidates.filter((id) => {
+    if (id === self) return false;
+    const r = rectOf(id);
+    return r !== null && r !== undefined && contains(frame, r);
+  });
+}
+
+/**
+ * Alle Nodes, die beim Ziehen mitgehen: ab `ids` jeden Rahmen (per `isFrame`) auf Inhalt untersuchen, auch Rahmen
+ * in Rahmen. Liefert nur die Zugaben (nicht `ids` selbst). `query` liefert Kandidaten zu einem Rechteck.
+ */
+export function expandFrames(
+  ids: readonly string[],
+  isFrame: (id: string) => boolean,
+  rectOf: (id: string) => Rect | null | undefined,
+  query: (r: Rect) => string[],
+): string[] {
+  const seen = new Set(ids);
+  const added: string[] = [];
+  const queue = ids.filter(isFrame);
+  while (queue.length > 0) {
+    const frameId = queue.pop() as string;
+    const rect = rectOf(frameId);
+    if (!rect) continue;
+    for (const id of containedIds(rect, query(rect), rectOf, frameId)) {
+      if (seen.has(id)) continue;
+      seen.add(id);
+      added.push(id);
+      if (isFrame(id)) queue.push(id);
+    }
+  }
+  return added;
+}
+
+export interface FrameAroundOptions {
+  /** Rand um die Rechtecke in Flow-Pixeln. Default 24. */
+  padding?: number;
+  /** Zusatzhoehe oben fuer die Kopfzeile. Default 36. */
+  header?: number;
+}
+
+/** Rechteck eines Rahmens um `rects` (Vereinigung plus Rand, oben zusaetzlich die Kopfzeile). `null` bei leerer Liste. */
+export function frameAround(rects: readonly Rect[], o: FrameAroundOptions = {}): Rect | null {
+  if (rects.length === 0) return null;
+  const pad = o.padding ?? 24;
+  const header = o.header ?? 36;
+  let x0 = Number.POSITIVE_INFINITY;
+  let y0 = Number.POSITIVE_INFINITY;
+  let x1 = Number.NEGATIVE_INFINITY;
+  let y1 = Number.NEGATIVE_INFINITY;
+  for (const r of rects) {
+    x0 = Math.min(x0, r.x);
+    y0 = Math.min(y0, r.y);
+    x1 = Math.max(x1, r.x + r.width);
+    y1 = Math.max(y1, r.y + r.height);
+  }
+  return {
+    x: x0 - pad,
+    y: y0 - pad - header,
+    width: x1 - x0 + 2 * pad,
+    height: y1 - y0 + 2 * pad + header,
+  };
+}

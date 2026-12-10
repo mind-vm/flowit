@@ -28,6 +28,7 @@ type PluginFactory = (options?: any) => FlowPlugin;
 const PLUGIN_TOKENS = [
   'controls',
   'minimap',
+  'lod',
   'box-select',
   'helper-lines',
   'history',

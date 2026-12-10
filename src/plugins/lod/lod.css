@@ -1,0 +1,78 @@
+/* flowit: lod (Detailstufen, Tokens --flowit-lod-*). Klassen nur an den Layern, nie an .flowit/.flowit-viewport. */
+.flowit {
+  --flowit-lod-node: color-mix(in srgb, var(--flowit-node-color) 22%, var(--flowit-node-bg));
+  --flowit-lod-node-border: color-mix(in srgb, var(--flowit-node-color) 50%, var(--flowit-node-bg));
+  --flowit-lod-edge: var(--flowit-edge-color);
+}
+
+/* simple: Karte mit Titel; Inhalt bleibt im Layout (kein Remessen), ist aber unsichtbar. */
+.flowit-nodes.is-lod-simple .flowit-node {
+  box-shadow: none;
+  transition: none;
+}
+.flowit-nodes.is-lod-simple .flowit-node.is-selected {
+  box-shadow: 0 0 0 1px var(--flowit-accent);
+}
+.flowit-nodes.is-lod-simple .flowit-node > * {
+  visibility: hidden;
+}
+.flowit-nodes.is-lod-simple .flowit-node > .flowit-node-title,
+.flowit-nodes.is-lod-simple .flowit-node > .flowit-bp > .flowit-bp-header,
+.flowit-nodes.is-lod-simple .flowit-node .flowit-bp-header,
+.flowit-nodes.is-lod-simple .flowit-node .flowit-bp-header * {
+  visibility: visible;
+}
+.flowit-nodes.is-lod-simple .flowit-bp-body,
+.flowit-nodes.is-lod-simple .flowit-handle {
+  visibility: hidden !important;
+}
+.flowit-edges.is-lod-simple .flowit-edge-hit {
+  pointer-events: none;
+}
+.flowit-edges.is-lod-simple .flowit-edge-path {
+  marker-end: none;
+  transition: none;
+}
+.flowit-edge-labels.is-lod-simple {
+  visibility: hidden;
+}
+
+/* far: nur gepinnte Nodes (Auswahl, Fokus) bleiben im DOM, gezeichnet wird die Uebersicht. */
+/* Ohne wirksames Culling (< 1.000 Nodes) bleiben alle Nodes im DOM: unsichtbar, aber im Layout (Messung). */
+.flowit-nodes.is-lod-far,
+.flowit-nodes.is-lod-far .flowit-node,
+.flowit-nodes.is-lod-far .flowit-node * {
+  visibility: hidden !important;
+}
+.flowit-lod-overview {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  pointer-events: none;
+}
+.flowit-lod-node {
+  fill: var(--flowit-lod-node);
+  stroke: var(--flowit-lod-node-border);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+  pointer-events: auto;
+  cursor: zoom-in;
+}
+.flowit-lod-edges {
+  fill: none;
+  stroke: var(--flowit-lod-edge);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+.flowit-lod-selected {
+  fill: none;
+  stroke: var(--flowit-accent);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+.flowit-edges.is-lod-far {
+  visibility: hidden;
+}

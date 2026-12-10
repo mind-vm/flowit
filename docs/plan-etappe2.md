@@ -223,6 +223,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   unverändert; `edgedblclick` kommt mit Flow-Position. Alle bestehenden Specs grün, Größen im Budget,
   Stress-Demo mit `?nodes=10000` lädt ohne Konsolenfehler, `blueprint-comfort` ohne Konsolenfehler in Light/Dark.
 - **Dateien:** siehe Tabelle oben. **Umfang:** ca. 900 Zeilen.
+- **Stand:** umgesetzt in PR #24
 
 ### P23 – Viewport-Culling im Core
 - **Ziel:** 10.000 Nodes / 10.000 Edges: Pan, Hover und Drag flüssig, Erstaufbau < 2 s (FL-38, ohne LOD bei
@@ -386,6 +387,8 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
 ---
 
 ## 6. Offene Fragen an den Benutzer
+
+**Entschieden am 10.12.2026 (Teamlead im Auftrag des Benutzers):** Alle drei wie empfohlen: 1 `far` ist reine Übersicht, 2 `'auto'` ab 0.2.0 (abschaltbar, CHANGELOG-Hinweis), 3 Tab-Reihenfolge nach Dokumentreihenfolge (`nodeIds`).
 
 | # | Frage | Empfehlung |
 |---|---|---|

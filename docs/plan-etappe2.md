@@ -257,6 +257,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   Handle-Mitte (±1 px); `culling=0` bei 1.000 Nodes: alle im DOM (Altverhalten); `flow.getNodes()` liefert immer
   alle. Bestehende Specs inkl. `perf.spec.ts` grün.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 1.000 Zeilen.
+- **Stand:** umgesetzt in PR #28
 
 ### P24 – Fokus, Tastatur und A11y mit Culling
 - **Ziel:** Tastatur- und Screenreader-Bedienung bleibt vollständig, auch wenn Nodes nicht im DOM sind.
@@ -323,6 +324,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   nichts an; Leertaste auf der Fläche öffnet ungefiltert, Leertaste in einem Inline-Feld nicht; Texte de und en
   (`lang`); Screenshot Light/Dark mit und ohne Tabler.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 700 Zeilen.
+- **Stand:** umgesetzt in PR #26.
 
 ### P28 – Blueprint: Reroute-Knoten
 - **Ziel:** Edges lassen sich über Reroute-Punkte führen (FL-41).
@@ -339,6 +341,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   zweiter Ausgang ersetzt (Kardinalität); Daten-Zyklus über Reroute wird abgelehnt; Doppelklick auf Nicht-Blueprint-
   Edge tut nichts.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 400 Zeilen.
+- **Stand:** umgesetzt in PR #25
 
 ### P29 – Plugin `comment` (Kommentar-Rahmen)
 - **Ziel:** Rahmen gruppieren Nodes optisch und verschieben sie mit (FL-42).
@@ -357,6 +360,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   aktiv, Teil der Nodes außerhalb des Viewports) zieht auch die gecullten Nodes mit (`flow.getNode` danach
   verschoben); Screenshot Light/Dark.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 600 Zeilen.
+- **Stand:** umgesetzt in PR #27
 
 ### P30 – Doku, Demos, Release 0.2.0
 - **Inhalt:** `docs/performance.md` (Etappe-2-Zahlen, Culling/LOD-Empfehlung, Faustregel ergänzt: „Plugins fragen

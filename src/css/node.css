@@ -46,3 +46,7 @@
 .flowit-node .nodrag {
   cursor: auto;
 }
+/* Culling (FL-34): versteckte Nodes bleiben im DOM, haben aber keine Layout-Box (kein Hit-Test). */
+.flowit-node[hidden] {
+  display: none !important;
+}

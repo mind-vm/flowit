@@ -15,10 +15,13 @@ import type {
   BlueprintOptions,
   Connection,
   ConnectionCheck,
+  ConnectionDraft,
   EdgeDecorator,
   FlowContext,
   FlowPlugin,
+  HandleRef,
   Store,
+  XY,
 } from '../types.ts';
 import { checkPins, type GraphEdge, needsConversion, wouldCycle } from './compat.ts';
 import { BP, bpT } from './messages.ts';
@@ -50,7 +53,14 @@ function pinType(
   return Array.isArray(data?.pins) ? data.pins.find((p) => p.id === handleId)?.dataType : undefined;
 }
 
-export function blueprint(options: BlueprintOptions): FlowPlugin {
+/** Blueprint-Plugin mit API (P27). */
+export interface BlueprintPlugin extends FlowPlugin {
+  /** Oeffnet das Such-/Erstellmenue an `at` (Flow-Koordinaten), mit `from` verbindet die Auswahl den Pin. */
+  openPalette(at: XY, from?: HandleRef): void;
+}
+
+export function blueprint(options: BlueprintOptions): BlueprintPlugin {
+  let openPalette: (at: XY, from?: HandleRef) => void = () => {};
   let tr: Translate = bpT;
   let reg: PinRegistry = createPinRegistry(options.pinTypes, tr('bp.exec'));
   const cycles = { data: false, exec: true, ...options.allowCycles };
@@ -76,6 +86,7 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
 
   return {
     name: 'blueprint',
+    openPalette: (at, from) => openPalette(at, from),
     install(flow, ctx) {
       const { store, layers } = ctx;
       tr = translator(BP, { locale: ctx.locale, messages: ctx.options.messages });
@@ -130,6 +141,42 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
         hint.hidden = true;
         lastReason = '';
       };
+      // Markiert die passenden Pins eines Node-Elements (auch fuer Nodes, die waehrend der Geste gemountet werden).
+      const markNode = (nodeEl: HTMLElement, d: ConnectionDraft): void => {
+        const nodeId = nodeEl.dataset.id ?? '';
+        const want = d.from.kind === 'source' ? 'target' : 'source';
+        for (const el of nodeEl.querySelectorAll<HTMLElement>('.flowit-handle[data-pin]')) {
+          if (el.dataset.kind !== want) continue;
+          const other = { nodeId, handleId: el.dataset.handle ?? '' };
+          const c: Connection =
+            d.from.kind === 'source'
+              ? {
+                  source: d.from.nodeId,
+                  sourceHandle: d.from.handleId,
+                  target: other.nodeId,
+                  targetHandle: other.handleId,
+                }
+              : {
+                  source: other.nodeId,
+                  sourceHandle: other.handleId,
+                  target: d.from.nodeId,
+                  targetHandle: d.from.handleId,
+                };
+          const r = nodeId === d.from.nodeId ? { ok: false } : validate(c, ctx);
+          const ok = r === true || r.ok;
+          el.classList.add(ok ? 'is-compatible' : 'is-incompatible');
+          marked.push(el);
+        }
+      };
+      const mark = (d: ConnectionDraft): void => {
+        for (const nodeEl of layers.nodes.querySelectorAll<HTMLElement>('.flowit-node'))
+          markNode(nodeEl, d);
+      };
+      const stopMount = ctx.culling.onMount((_id, el) => {
+        const d = untracked(() => store.connection.value);
+        if (d && markedKey !== '' && pinType(store, d.from.nodeId, d.from.handleId) !== undefined)
+          markNode(el, d);
+      });
       const stopHighlight = effect(() => {
         const d = store.connection.value;
         const vp = store.viewport.value;
@@ -144,32 +191,7 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
             setClass(layers.overlay, 'is-bp-connecting', true);
             layers.overlay.style.setProperty('--flowit-bp-line', pinColor(reg, fromType));
             setClass(layers.overlay, 'is-bp-exec', fromType === EXEC);
-            const want = d.from.kind === 'source' ? 'target' : 'source';
-            for (const nodeEl of layers.nodes.querySelectorAll<HTMLElement>('.flowit-node')) {
-              const nodeId = nodeEl.dataset.id ?? '';
-              for (const el of nodeEl.querySelectorAll<HTMLElement>('.flowit-handle[data-pin]')) {
-                if (el.dataset.kind !== want) continue;
-                const other = { nodeId, handleId: el.dataset.handle ?? '' };
-                const c: Connection =
-                  d.from.kind === 'source'
-                    ? {
-                        source: d.from.nodeId,
-                        sourceHandle: d.from.handleId,
-                        target: other.nodeId,
-                        targetHandle: other.handleId,
-                      }
-                    : {
-                        source: other.nodeId,
-                        sourceHandle: other.handleId,
-                        target: d.from.nodeId,
-                        targetHandle: d.from.handleId,
-                      };
-                const r = nodeId === d.from.nodeId ? { ok: false } : validate(c, ctx);
-                const ok = r === true || r.ok;
-                el.classList.add(ok ? 'is-compatible' : 'is-incompatible');
-                marked.push(el);
-              }
-            }
+            mark(d);
           }
           // Hinweis am Zeiger: Begruendung bei ungueltigem Ziel, Konvertierung bei gueltigem.
           let text = '';
@@ -195,12 +217,15 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
       });
 
       const stopPalette = installPalette(ctx, options, tr);
+      openPalette = stopPalette.open;
       const stopReroute = installReroute(ctx, options, tr);
 
       return () => {
         stopReroute();
         stopPalette();
+        openPalette = () => {};
         stopHighlight();
+        stopMount();
         clear();
         hint.remove();
         for (const [list, fn] of [

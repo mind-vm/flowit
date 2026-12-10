@@ -8,6 +8,7 @@
 import { effect, untracked } from '@preact/signals-core';
 import { readEdge } from '../store/store.ts';
 import type { EdgeState, FlowContext } from '../types.ts';
+import type { EdgePort } from './culling.ts';
 import { h, setClass, svg } from './dom.ts';
 
 interface Entry {
@@ -16,7 +17,13 @@ interface Entry {
   stops: (() => void)[];
 }
 
-export function mountEdgeLayer(ctx: FlowContext): () => void {
+export interface EdgeLayer {
+  /** Schnittstelle fuer das Culling (`render/culling.ts`). */
+  port: EdgePort;
+  destroy(): void;
+}
+
+export function mountEdgeLayer(ctx: FlowContext): EdgeLayer {
   const { store, layers } = ctx;
   const entries = new Map<string, Entry>();
   let markerSeq = 0;
@@ -142,31 +149,39 @@ export function mountEdgeLayer(ctx: FlowContext): () => void {
     return { g, label, stops };
   };
 
+  const drop = (id: string): void => {
+    const en = entries.get(id);
+    if (!en) return;
+    for (const s of en.stops) s();
+    en.g.remove();
+    en.label.remove();
+    entries.delete(id);
+  };
+
+  // Edges stehen nur im DOM, solange das Culling sie anfordert (FL-34); entfernte raeumen wir hier ab.
   const stop = effect(() => {
     const ids = store.edgeIds.value;
     untracked(() => {
       const keep = new Set(ids);
-      for (const [id, en] of [...entries]) {
-        if (keep.has(id)) continue;
-        for (const s of en.stops) s();
-        en.g.remove();
-        en.label.remove();
-        entries.delete(id);
-      }
-      for (const id of ids) {
-        const state = store.edges.get(id);
-        if (state && !entries.has(id)) entries.set(id, create(state));
-      }
+      for (const id of [...entries.keys()]) if (!keep.has(id)) drop(id);
     });
   });
 
-  return () => {
-    stop();
-    for (const en of entries.values()) {
-      for (const s of en.stops) s();
-      en.g.remove();
-      en.label.remove();
-    }
-    entries.clear();
+  return {
+    port: {
+      add(ids) {
+        for (const id of ids) {
+          const state = store.edges.get(id);
+          if (state && !entries.has(id)) entries.set(id, create(state));
+        }
+      },
+      remove(ids) {
+        for (const id of ids) drop(id);
+      },
+    },
+    destroy() {
+      stop();
+      for (const id of [...entries.keys()]) drop(id);
+    },
   };
 }

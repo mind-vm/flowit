@@ -75,6 +75,7 @@ const OBSERVED = [
   'plugins',
   'height',
   'replace-on-max',
+  'culling',
 ];
 
 const EMPTY: FlowJSON = { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } };
@@ -328,6 +329,10 @@ export class FlowitEditorElement extends HTMLElement {
     opts.readonly = flag(this, 'readonly');
     const label = this.getAttribute('aria-label');
     if (label) opts.ariaLabel = label;
+    // `culling="on|off|auto"`: Default `auto` (ab 1.000 Nodes); `off` stellt das Verhalten vor 0.2.0 her.
+    const culling = this.getAttribute('culling');
+    if (culling === 'on') opts.culling = true;
+    else if (culling === 'off') opts.culling = false;
     if (this.hasAttribute('replace-on-max')) opts.replaceOnMax = flag(this, 'replace-on-max');
     if (this.#messages) opts.messages = this.#messages;
     const plugins = this.#plugins();

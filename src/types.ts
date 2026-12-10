@@ -770,6 +770,8 @@ export interface BlueprintNodeData {
   pins: BlueprintPin[];
   /** Inline-Werte fuer unverbundene Daten-Eingaenge. */
   fields?: BlueprintField[];
+  /** Werte der Inline-Felder, Schluessel = Pin-ID. */
+  values?: Record<string, string | number | boolean | null>;
 }
 
 /** Ergebnis der Blueprint-Kompatibilitaetspruefung (`compat.ts`, pure). */

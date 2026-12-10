@@ -1,0 +1,205 @@
+/**
+ * Blueprint-Plugin (plan 1.9, FL-21): Node-Typ `blueprint`, Pin-Kompatibilitaet als Verbindungs-Validator,
+ * Pin-Form/-Farbe per HandleDecorator, Edge-Farbe nach Quell-Pin per EdgeDecorator, Hervorhebung
+ * passender Pins waehrend des Verbindens plus Hinweis mit Begruendung.
+ *
+ * Kardinalitaet laeuft ueber `HandleDef.maxConnections` (Exec-Ausgang 1, Daten-Eingang 1) und `replaceOnMax`.
+ */
+
+import { effect, untracked } from '@preact/signals-core';
+import { flowToScreen } from '../geometry/coords.ts';
+import { h, setClass } from '../render/dom.ts';
+import type {
+  BlueprintNodeData,
+  BlueprintOptions,
+  Connection,
+  ConnectionCheck,
+  EdgeDecorator,
+  FlowContext,
+  FlowPlugin,
+  Store,
+} from '../types.ts';
+import { checkPins, type GraphEdge, needsConversion, wouldCycle } from './compat.ts';
+import { blueprintNodeType } from './node.ts';
+import {
+  createPinRegistry,
+  EXEC,
+  type PinRegistry,
+  pinColor,
+  pinLabel,
+  pinShape,
+} from './pinTypes.ts';
+
+export { checkPins, needsConversion, wouldCycle } from './compat.ts';
+export { definePinType } from './pinTypes.ts';
+
+/** Pin-Typ-ID eines Handles anhand der Node-Daten; `undefined` bei Nodes ohne Pins. */
+function pinType(
+  store: Store,
+  nodeId: string,
+  handleId: string,
+  track = false,
+): string | undefined {
+  const st = store.nodes.get(nodeId);
+  if (!st) return undefined;
+  const data = (track ? st.data.value : st.data.peek()) as Partial<BlueprintNodeData> | undefined;
+  return Array.isArray(data?.pins) ? data.pins.find((p) => p.id === handleId)?.dataType : undefined;
+}
+
+export function blueprint(options: BlueprintOptions): FlowPlugin {
+  const reg: PinRegistry = createPinRegistry(options.pinTypes);
+  const cycles = { data: false, exec: true, ...options.allowCycles };
+
+  const validate = (c: Connection, ctx: FlowContext): ConnectionCheck | true => {
+    const { store } = ctx;
+    const s = pinType(store, c.source, c.sourceHandle);
+    const t = pinType(store, c.target, c.targetHandle);
+    if (s === undefined || t === undefined) return true; // kein Blueprint-Pin: nicht zustaendig
+    const r = checkPins(reg, s, t);
+    if (!r.ok) return { ok: false, ...(r.reason ? { reason: r.reason } : {}) };
+    const exec = s === EXEC;
+    if (!(exec ? cycles.exec : cycles.data)) {
+      const edges: GraphEdge[] = ctx.flow.getEdges().map((e) => ({
+        source: e.source,
+        target: e.target,
+        exec: pinType(store, e.source, e.sourceHandle) === EXEC,
+      }));
+      if (wouldCycle(edges, c.source, c.target, exec))
+        return { ok: false, reason: 'Würde einen Zyklus in den Daten erzeugen' };
+    }
+    return true;
+  };
+
+  return {
+    name: 'blueprint',
+    install(flow, ctx) {
+      const { store, layers } = ctx;
+      flow.registerNodeType('blueprint', blueprintNodeType);
+      // Ersetzen am belegten Eingang bzw. Exec-Ausgang gehoert zum Blueprint-Verhalten.
+      const opts = ctx.options as { replaceOnMax?: boolean };
+      if (opts.replaceOnMax === undefined) opts.replaceOnMax = true;
+
+      const validator = (c: Connection) => validate(c, ctx);
+      ctx.connectionValidators.push(validator);
+
+      const handleDecorator = (
+        handle: { nodeId: string; id: string; dataType?: string },
+        el: HTMLElement,
+      ) => {
+        if (handle.dataType === undefined) return;
+        el.classList.add('flowit-bp-handle');
+        el.dataset.shape = pinShape(reg, handle.dataType);
+        el.style.setProperty('--flowit-pin-color', pinColor(reg, handle.dataType));
+      };
+      ctx.handleDecorators.push(handleDecorator);
+
+      const edgeDecorator: EdgeDecorator = (edge) => {
+        const t = pinType(store, edge.source, edge.sourceHandle, true);
+        if (t === undefined) return undefined;
+        const tt = pinType(store, edge.target, edge.targetHandle, true);
+        const conv = tt !== undefined && needsConversion(t, tt);
+        return {
+          className: `flowit-bp-edge ${t === EXEC ? 'is-exec' : 'is-data'}${conv ? ' is-converted' : ''}`,
+          style: { '--flowit-edge-color': pinColor(reg, t) },
+        };
+      };
+      ctx.edgeDecorators.push(edgeDecorator);
+
+      // Hervorhebung beim Verbinden: passende Pins leuchten, unpassende werden abgeblendet.
+      const hint = h('div', { class: 'flowit-bp-hint', role: 'status' });
+      hint.hidden = true;
+      layers.ui.append(hint);
+      let marked: HTMLElement[] = [];
+      let markedKey = '';
+      let lastReason = '';
+      const clear = () => {
+        for (const el of marked) {
+          el.classList.remove('is-compatible', 'is-incompatible');
+        }
+        marked = [];
+        markedKey = '';
+        setClass(layers.root, 'is-bp-connecting', false);
+        layers.root.style.removeProperty('--flowit-bp-line');
+        hint.hidden = true;
+        lastReason = '';
+      };
+      const stopHighlight = effect(() => {
+        const d = store.connection.value;
+        const vp = store.viewport.value;
+        untracked(() => {
+          if (!d) return clear();
+          const fromType = pinType(store, d.from.nodeId, d.from.handleId);
+          if (fromType === undefined) return clear();
+          const key = `${d.from.nodeId}\0${d.from.handleId}`;
+          if (key !== markedKey) {
+            clear();
+            markedKey = key;
+            setClass(layers.root, 'is-bp-connecting', true);
+            layers.root.style.setProperty('--flowit-bp-line', pinColor(reg, fromType));
+            setClass(layers.root, 'is-bp-exec', fromType === EXEC);
+            const want = d.from.kind === 'source' ? 'target' : 'source';
+            for (const nodeEl of layers.nodes.querySelectorAll<HTMLElement>('.flowit-node')) {
+              const nodeId = nodeEl.dataset.id ?? '';
+              for (const el of nodeEl.querySelectorAll<HTMLElement>('.flowit-handle[data-pin]')) {
+                if (el.dataset.kind !== want) continue;
+                const other = { nodeId, handleId: el.dataset.handle ?? '' };
+                const c: Connection =
+                  d.from.kind === 'source'
+                    ? {
+                        source: d.from.nodeId,
+                        sourceHandle: d.from.handleId,
+                        target: other.nodeId,
+                        targetHandle: other.handleId,
+                      }
+                    : {
+                        source: other.nodeId,
+                        sourceHandle: other.handleId,
+                        target: d.from.nodeId,
+                        targetHandle: d.from.handleId,
+                      };
+                const r = nodeId === d.from.nodeId ? { ok: false } : validate(c, ctx);
+                const ok = r === true || r.ok;
+                el.classList.add(ok ? 'is-compatible' : 'is-incompatible');
+                marked.push(el);
+              }
+            }
+          }
+          // Hinweis am Zeiger: Begruendung bei ungueltigem Ziel, Konvertierung bei gueltigem.
+          let text = '';
+          if (d.target && d.valid === false) text = d.reason ?? '';
+          else if (d.target && d.valid) {
+            const tt = pinType(store, d.target.nodeId, d.target.handleId);
+            if (tt !== undefined && needsConversion(fromType, tt)) {
+              const [a, b] = d.from.kind === 'source' ? [fromType, tt] : [tt, fromType];
+              text = `${pinLabel(reg, a)} → ${pinLabel(reg, b)} (Konvertierung)`;
+            }
+          }
+          hint.hidden = text === '';
+          setClass(hint, 'is-invalid', d.valid === false);
+          if (text) {
+            hint.textContent = text;
+            const p = flowToScreen(d.pointer, vp);
+            hint.style.left = `${p.x + 14}px`;
+            hint.style.top = `${p.y + 14}px`;
+            if (text !== lastReason && d.valid === false) ctx.announce(text);
+          }
+          lastReason = text;
+        });
+      });
+
+      return () => {
+        stopHighlight();
+        clear();
+        hint.remove();
+        for (const [list, fn] of [
+          [ctx.connectionValidators, validator],
+          [ctx.handleDecorators, handleDecorator],
+          [ctx.edgeDecorators, edgeDecorator],
+        ] as const) {
+          const i = (list as unknown[]).indexOf(fn);
+          if (i >= 0) list.splice(i, 1);
+        }
+      };
+    },
+  };
+}

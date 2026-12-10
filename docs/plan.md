@@ -563,6 +563,7 @@ Stand: umgesetzt in PR #9
   Verbindung, Screenshot Light/Dark.
 - **Dateien:** `src/blueprint/**`, `src/css/blueprint.css`, `src/index.ts`, `examples/blueprint/**`,
   `tests/e2e/blueprint.spec.ts`. **Umfang:** ca. 1.200 Zeilen.
+- **Stand:** umgesetzt in PR #14 (Export über `src/plugins/blueprint/index.ts` statt `src/index.ts`, damit das Core-Budget unberührt bleibt).
 
 ### P9 – Barrierefreiheit, Tastatur, Stress-Demo
 - **Inhalt:** `src/a11y/live.ts` (`ctx.announce`), Nodes fokussierbar mit `aria-label` (Option

@@ -1,1 +1,159 @@
-/* flowit: blueprint (plan 1.7), wird im jeweiligen PR gefuellt */
+/* flowit: blueprint (plan 1.9). Tabler-Card mit Header-Tint, Pin-Farben als Tokens. */
+.flowit {
+  --flowit-pin-exec: var(--tblr-body-color, #182433);
+  --flowit-pin-any: var(--tblr-secondary, #6c7a91);
+  --flowit-pin-boolean: var(--tblr-red, #d63939);
+  --flowit-pin-number: var(--tblr-green, #2fb344);
+  --flowit-pin-int: var(--tblr-teal, #0ca678);
+  --flowit-pin-float: var(--tblr-lime, #74b816);
+  --flowit-pin-string: var(--tblr-purple, #ae3ec9);
+  --flowit-pin-object: var(--tblr-cyan, #17a2b8);
+  --flowit-pin-array: var(--tblr-orange, #f76707);
+  --flowit-pin-vector: var(--tblr-yellow, #f59f00);
+}
+
+/* Node */
+.flowit-bp {
+  --flowit-bp-c: var(--tblr-secondary, #6c7a91);
+  --flowit-bp-lt: var(--tblr-secondary-lt, #eceef1);
+  --flowit-handle-size: 12px;
+  min-width: 190px;
+  padding: 0;
+  overflow: visible;
+}
+.flowit-bp[data-color="blue"] { --flowit-bp-c: var(--tblr-blue, #066fd1); --flowit-bp-lt: var(--tblr-blue-lt, #e6f1fb); }
+.flowit-bp[data-color="azure"] { --flowit-bp-c: var(--tblr-azure, #4299e1); --flowit-bp-lt: var(--tblr-azure-lt, #ecf5fc); }
+.flowit-bp[data-color="indigo"] { --flowit-bp-c: var(--tblr-indigo, #4263eb); --flowit-bp-lt: var(--tblr-indigo-lt, #eceffd); }
+.flowit-bp[data-color="purple"] { --flowit-bp-c: var(--tblr-purple, #ae3ec9); --flowit-bp-lt: var(--tblr-purple-lt, #f7ecfa); }
+.flowit-bp[data-color="pink"] { --flowit-bp-c: var(--tblr-pink, #d6336c); --flowit-bp-lt: var(--tblr-pink-lt, #fbebf0); }
+.flowit-bp[data-color="red"] { --flowit-bp-c: var(--tblr-red, #d63939); --flowit-bp-lt: var(--tblr-red-lt, #fbebeb); }
+.flowit-bp[data-color="orange"] { --flowit-bp-c: var(--tblr-orange, #f76707); --flowit-bp-lt: var(--tblr-orange-lt, #fef0e6); }
+.flowit-bp[data-color="yellow"] { --flowit-bp-c: var(--tblr-yellow, #f59f00); --flowit-bp-lt: var(--tblr-yellow-lt, #fef5e6); }
+.flowit-bp[data-color="lime"] { --flowit-bp-c: var(--tblr-lime, #74b816); --flowit-bp-lt: var(--tblr-lime-lt, #f1f8e8); }
+.flowit-bp[data-color="green"] { --flowit-bp-c: var(--tblr-green, #2fb344); --flowit-bp-lt: var(--tblr-green-lt, #eaf7ec); }
+.flowit-bp[data-color="teal"] { --flowit-bp-c: var(--tblr-teal, #0ca678); --flowit-bp-lt: var(--tblr-teal-lt, #e7f6f2); }
+.flowit-bp[data-color="cyan"] { --flowit-bp-c: var(--tblr-cyan, #17a2b8); --flowit-bp-lt: var(--tblr-cyan-lt, #e8f6f8); }
+.flowit-bp-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  color: var(--flowit-bp-c);
+  background: var(--flowit-bp-lt);
+  border-top: 3px solid var(--flowit-bp-c);
+  border-bottom: 1px solid var(--flowit-node-border);
+  border-radius: var(--flowit-node-radius) var(--flowit-node-radius) 0 0;
+}
+.flowit-bp-icon { font-size: 1.1rem; }
+.flowit-bp-title { font-weight: var(--tblr-font-weight-bold, 600); line-height: 1.2; }
+.flowit-bp-subtitle { font-size: 0.75rem; opacity: 0.75; line-height: 1.2; }
+.flowit-bp-body {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 0.5rem 0;
+}
+.flowit-bp-col { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.flowit-bp-col.is-out { align-items: flex-end; }
+.flowit-bp-pin {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.75rem;
+  padding: 0 0.75rem;
+  transition: opacity 0.15s ease-in-out;
+}
+.flowit-bp-col.is-out .flowit-bp-pin { flex-direction: row-reverse; }
+.flowit-bp-label { white-space: nowrap; }
+.flowit-bp-field { display: inline-flex; align-items: center; }
+.flowit-bp-field .form-control,
+.flowit-bp-field .form-select { width: 6.5rem; }
+.flowit-bp-field:has(.form-check-input) { padding-inline: 0.25rem; }
+/* Inline-Wert nur an unverbundenen Eingaengen */
+.flowit-bp-pin:has(> .flowit-handle.is-connected) .flowit-bp-field { display: none; }
+
+/* Pins */
+.flowit-bp-pin > .flowit-handle.is-placed {
+  position: absolute;
+  top: 50%;
+  margin: calc(var(--flowit-handle-size) / -2) 0 0 calc(var(--flowit-handle-size) / -2);
+}
+.flowit-bp-col.is-in > .flowit-bp-pin > .flowit-handle.is-placed { left: 0; }
+.flowit-bp-col.is-out > .flowit-bp-pin > .flowit-handle.is-placed { left: 100%; }
+.flowit-bp-handle {
+  border-color: var(--flowit-pin-color);
+  border-radius: 50%;
+  transition: background-color 0.15s ease-in-out, opacity 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+.flowit-bp-handle:hover { border-color: var(--flowit-pin-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--flowit-pin-color) 30%, transparent); }
+.flowit-bp-handle.is-connected { background: var(--flowit-pin-color); }
+.flowit-bp-handle[data-shape="square"] { border-radius: 2px; }
+.flowit-bp-handle[data-shape="diamond"] { border-radius: 2px; rotate: 45deg; scale: 0.85; }
+/* Exec = Chevron (gefuellt, Tint wenn frei) */
+.flowit-bp-handle[data-shape="exec"] {
+  width: calc(var(--flowit-handle-size) + 2px);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.flowit-bp-handle[data-shape="exec"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%);
+  background: color-mix(in srgb, var(--flowit-pin-color) 50%, var(--flowit-handle-bg));
+  box-shadow: none;
+  transition: background-color 0.15s ease-in-out;
+}
+.flowit-bp-handle[data-shape="exec"].is-connected::before { background: var(--flowit-pin-color); }
+.flowit-bp-handle[data-shape="exec"]:hover { box-shadow: none; }
+.flowit-bp-handle[data-shape="exec"]:hover::before { background: var(--flowit-pin-color); }
+
+/* Verbinden: passende Pins leuchten, unpassende werden abgeblendet */
+.flowit-bp-handle.is-compatible {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--flowit-pin-color) 35%, transparent);
+  animation: flowit-bp-pulse 1s ease-in-out infinite;
+}
+.flowit-bp-handle[data-shape="exec"].is-compatible { box-shadow: none; filter: drop-shadow(0 0 3px var(--flowit-pin-color)); }
+.flowit-bp-handle.is-incompatible { opacity: 0.25; cursor: not-allowed; }
+.flowit-bp-pin:has(> .flowit-handle.is-incompatible) { opacity: 0.4; }
+.flowit-bp-handle.is-valid { background: var(--flowit-pin-color); border-color: var(--flowit-pin-color); }
+.flowit-bp-handle.is-invalid { border-color: var(--flowit-danger); }
+.flowit-bp-handle.is-connecting { border-color: var(--flowit-pin-color); }
+@keyframes flowit-bp-pulse {
+  50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--flowit-pin-color) 15%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flowit-bp-handle.is-compatible { animation: none; }
+}
+.flowit.is-bp-connecting .flowit-connection-line:not(.is-invalid) .flowit-connection-path {
+  stroke: var(--flowit-bp-line, var(--flowit-accent));
+}
+.flowit.is-bp-exec .flowit-connection-path { stroke-width: 3px; stroke-dasharray: none; }
+
+/* Edges: Exec dick und durchgezogen, Daten duenner; Farbe = Quell-Pin (--flowit-edge-color per Decorator) */
+.flowit-edge.flowit-bp-edge.is-exec { --flowit-edge-width: 3px; }
+.flowit-edge.flowit-bp-edge.is-data { --flowit-edge-width: 1.75px; }
+.flowit-edge.flowit-bp-edge.is-converted .flowit-edge-path { stroke-dasharray: 7 3; }
+
+/* Hinweis am Zeiger */
+.flowit-ui > .flowit-bp-hint {
+  position: absolute;
+  pointer-events: none;
+  max-width: 260px;
+  padding: 0.25rem 0.5rem;
+  font-family: var(--flowit-font);
+  font-size: 0.75rem;
+  color: var(--tblr-body-color, #182433);
+  background: var(--flowit-node-bg);
+  border: 1px solid var(--flowit-node-border);
+  border-radius: var(--flowit-node-radius);
+  box-shadow: var(--tblr-shadow-lg, 0 4px 12px rgba(24, 36, 51, 0.16));
+  z-index: 5;
+}
+.flowit-ui > .flowit-bp-hint[hidden] { display: none; }
+.flowit-ui > .flowit-bp-hint.is-invalid {
+  color: var(--flowit-danger);
+  border-color: var(--flowit-danger);
+}

@@ -532,6 +532,7 @@ P1/P4/P8/P10/P15 (Plugins werden automatisch gefunden).
   nichts; Selektion sichtbar (`is-selected`). Unit: Modifier-Kette.
 - **Dateien:** `src/interaction/{drag,select,keyboard}.ts` (+ Tests), `tests/e2e/drag-select.spec.ts`.
 - **Umfang:** ca. 900 Zeilen.
+Stand: umgesetzt in PR #8
 
 ### P7 – Verbinden
 - **Inhalt:** `connect.ts`: Drag von Handle (beide Richtungen, Ziel-Handle-Drag startet rückwärts),

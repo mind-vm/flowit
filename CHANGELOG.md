@@ -5,6 +5,45 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## [Unveröffentlicht]
 
+## [0.2.0] - 2026-12-10
+
+Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entscheidungen in `docs/plan-etappe2.md`.
+
+### Achtung beim Update
+- **Culling ist jetzt Standard:** `culling` steht auf `'auto'` und greift ab **1.000 Nodes**. Nodes außerhalb des
+  Sichtbereichs sind dann nicht im DOM (`document.querySelector` findet sie nicht; selektierte, fokussierte und gezogene
+  Nodes bleiben gemountet). Abschalten: Option `culling: false` bzw. Attribut `culling="off"` an `<flowit-editor>`.
+  Unter 1.000 Nodes ändert sich nichts. `flow.ensureVisible(id)` mountet einen Node gezielt.
+- Die Standardsprache der Oberfläche ist seit 0.1.0 **Englisch**; `locale` bzw. `lang` am Vorfahren
+  setzt die Sprache, `de` bleibt voll unterstützt.
+- Größenbudgets (gzip): Core 26 kB, **IIFE 50 kB** (vorher 35), CSS 7 kB, je Plugin 5 kB (Blueprint 8 kB).
+
+### Hinzugefügt
+- Viewport-Culling mit Spatial Index (P22, P23): 10.000 Nodes / 10.000 Edges, Erstaufbau < 2 s, Hover ≤ 5 ms je
+  Bewegung. Option `culling` (`'auto' | boolean | { threshold, overscan, maxHidden, mountsPerFrame }`), Event
+  `rendered`, `flow.ensureVisible(id, { focus, padding, duration })`; Plugin-Punkte `ctx.culling` und `ctx.dragExpanders`.
+- Tastaturnavigation und Screenreader-Ansage über gecullte Nodes, Tab in Dokumentreihenfolge (P24).
+- MiniMap, Box-Select und Helper Lines nutzen Store und Index (P25).
+- Plugin `lod`: Detailstufen nach Zoom, `simple` unter 0,6, `far` unter 0,3 als reine Übersicht; auch als
+  `plugins="lod"` (P26).
+- Blueprint: Suchmenü (Pin ins Leere ziehen oder Leertaste, Option `palette`, `quickAddKey`) (P27), Reroute-Knoten per
+  Doppelklick auf eine Edge, `insertReroute`, und als Eintrag „Reroute“ im Suchmenü (P28, P30).
+- Plugin `comment`: Kommentar-Rahmen, die Nodes optisch gruppieren und mitziehen (P29).
+- Demos: `blueprint-comfort`, Stress-Demo mit Culling/LOD (Parameter `culling`, `lod`, `minimap`, `boxselect`),
+  Gesamtdemo mit Kommentar-Rahmen, Suchmenü und Detailstufen (P30).
+- Doku: Performance-Kapitel Etappe 2 mit Messwerten und bekannten Grenzen, Plugins `lod`/`comment`, Blueprint-Suchmenü
+  und Reroute, Attribute `culling` und `plugins="lod"` für templ.
+
+### Behoben
+- Exec-Pins und Exec-Edges waren im Dark-Mode ohne Tabler kaum sichtbar (Dark-Fallback-Tokens in `blueprint.css`).
+- „ResizeObserver loop completed with undelivered notifications“: Die Messung läuft jetzt im nächsten Frame statt im
+  Observer-Callback.
+
+### Bekannte Grenzen
+- Box-Select über mehr als 1.000 Nodes: einmalig ca. 80 ms beim Setzen der Auswahl.
+- `lod`-Stufenwechsel ohne Culling bei 2.000 Nodes: einmalig 226 bis 647 ms (mit Culling 23 bis 41 ms).
+- Overscan-Default 0,1 Viewports; `lod` `far` ist reine Übersicht (kein Drag, kein Verbinden).
+
 ## [0.1.1] - 2026-12-10
 
 ### Behoben

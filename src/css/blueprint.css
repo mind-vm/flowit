@@ -11,6 +11,20 @@
   --flowit-pin-array: var(--tblr-orange, #f76707);
   --flowit-pin-vector: var(--tblr-yellow, #f59f00);
 }
+/* Dark-Fallbacks: ohne Tabler waere Exec dunkel auf dunkel (Pins und Edges kaum sichtbar). */
+[data-bs-theme="dark"] .flowit,
+.flowit[data-bs-theme="dark"] {
+  --flowit-pin-exec: var(--tblr-body-color, #e6ebf2);
+  --flowit-pin-any: var(--tblr-secondary, #9aa6b8);
+  --flowit-pin-boolean: var(--tblr-red, #f26b6b);
+  --flowit-pin-number: var(--tblr-green, #4cc562);
+  --flowit-pin-int: var(--tblr-teal, #2cc9a0);
+  --flowit-pin-float: var(--tblr-lime, #94d82d);
+  --flowit-pin-string: var(--tblr-purple, #c86be0);
+  --flowit-pin-object: var(--tblr-cyan, #3cc3d6);
+  --flowit-pin-array: var(--tblr-orange, #ff8a3d);
+  --flowit-pin-vector: var(--tblr-yellow, #ffc233);
+}
 
 /* Node */
 .flowit-bp {

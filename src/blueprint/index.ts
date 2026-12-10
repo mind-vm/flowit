@@ -39,6 +39,7 @@ import { installReroute } from './reroute.ts';
 
 export { checkPins, needsConversion, wouldCycle } from './compat.ts';
 export { definePinType } from './pinTypes.ts';
+export { insertReroute } from './reroute.ts';
 
 /** Pin-Typ-ID eines Handles anhand der Node-Daten; `undefined` bei Nodes ohne Pins. */
 function pinType(

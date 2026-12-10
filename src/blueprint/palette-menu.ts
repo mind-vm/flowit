@@ -13,6 +13,7 @@ import { h } from '../render/dom.ts';
 import type {
   BlueprintNodeData,
   BlueprintOptions,
+  BlueprintTemplate,
   FlowChange,
   FlowContext,
   HandleRef,
@@ -27,10 +28,13 @@ import {
   placeNode,
 } from './palette.ts';
 import { createPinRegistry, pinColor, pinLabel } from './pinTypes.ts';
+import { REROUTE_IN, REROUTE_OUT, REROUTE_SIZE, REROUTE_TYPE } from './reroute.ts';
 
 const TEXTS: Tables = {
   en: {
     'palette.label': 'Add node',
+    'palette.reroute': 'Reroute',
+    'palette.rerouteLabel': 'Reroute ({type})',
     'palette.search': 'Search nodes…',
     'palette.empty': 'No matching nodes',
     'palette.more': '… more, refine the search',
@@ -40,6 +44,8 @@ const TEXTS: Tables = {
   },
   de: {
     'palette.label': 'Node hinzufügen',
+    'palette.reroute': 'Umleitung',
+    'palette.rerouteLabel': 'Umleitung ({type})',
     'palette.search': 'Nodes suchen…',
     'palette.empty': 'Keine passenden Nodes',
     'palette.more': '… weitere, Suche eingrenzen',
@@ -70,6 +76,22 @@ export function installPalette(
   const root = layers.root;
   const t = translator(TEXTS, { locale: ctx.locale, messages: ctx.options.messages });
   const reg = createPinRegistry(options.pinTypes);
+
+  const rerouteTemplate = (dataType: string): BlueprintTemplate => ({
+    id: 'bp-reroute',
+    title: t('palette.reroute'),
+    keywords: ['reroute', 'umleitung', 'knoten', 'redirect'],
+    type: REROUTE_TYPE,
+    data: {
+      title: '',
+      // `label` ist Screenreader-Beschriftung des Cores (wie in reroute.ts), kein Feld von BlueprintNodeData.
+      ...{ label: t('palette.rerouteLabel', { type: pinLabel(reg, dataType) }) },
+      pins: [
+        { id: REROUTE_IN, kind: 'target', side: 'left', dataType },
+        { id: REROUTE_OUT, kind: 'source', side: 'right', dataType },
+      ],
+    },
+  });
 
   let menu: HTMLElement | null = null;
   let offDoc: (() => void) | null = null;
@@ -122,7 +144,11 @@ export function installPalette(
     const gen = ctx.options.generateId ?? createId;
     const id = gen();
     const tpl = hit.template;
-    const position = placeNode(tpl, ref ? hit.pinId : '', at, metrics());
+    const isReroute = tpl.type === REROUTE_TYPE;
+    // Reroute: Mitte des Kreises am Drop-Punkt (beide Pins liegen dort).
+    const position = isReroute
+      ? { x: at.x - REROUTE_SIZE / 2, y: at.y - REROUTE_SIZE / 2 }
+      : placeNode(tpl, ref ? hit.pinId : '', at, metrics());
     const node = {
       id,
       type: tpl.type ?? 'blueprint',
@@ -175,6 +201,11 @@ export function installPalette(
       from = fromOf(ref);
       if (!from) return; // kein Blueprint-Pin: nicht zustaendig
     }
+    // Eingebauter Eintrag „Reroute“: nur beim Ziehen aus einem Pin (der Pin-Typ ist dann bekannt).
+    const all0 =
+      from && options.reroute !== false
+        ? [...templates, rerouteTemplate(from.dataType)]
+        : templates;
     const sid = `flowit-palette-${++seq}`;
     const input = h('input', {
       type: 'text',
@@ -224,7 +255,7 @@ export function installPalette(
     };
 
     const render = () => {
-      const all = filterTemplates(templates, input.value, from, reg, _tr);
+      const all = filterTemplates(all0, input.value, from, reg, _tr);
       hits = all.slice(0, MAX_HITS);
       items = [];
       const rows: Node[] = [];

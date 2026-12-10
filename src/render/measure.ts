@@ -54,16 +54,26 @@ const sameBounds = (a: HandleBounds[], b: HandleBounds[]): boolean =>
 
 export function createMeasurer(lookup: (id: string) => Measurable | undefined): Measurer {
   const ids = new WeakMap<Element, string>();
+  // Der Observer-Callback misst nicht selbst: Signal-Schreibzugriffe rendern synchron und koennen Groessen
+  // erneut aendern; im Callback fuehrt das zu "ResizeObserver loop completed with undelivered notifications".
+  // Deshalb sammeln und im naechsten Frame messen (ein Frame Verzug, die Messwerte sind danach exakt).
+  const pending = new Set<string>();
+  let raf = 0;
+  const flush = () => {
+    raf = 0;
+    const list = [...pending];
+    pending.clear();
+    measure(list);
+  };
   const ro =
     typeof ResizeObserver === 'undefined'
       ? null
       : new ResizeObserver((entries) => {
-          const changed = new Set<string>();
           for (const e of entries) {
             const id = ids.get(e.target);
-            if (id) changed.add(id);
+            if (id) pending.add(id);
           }
-          measure(changed);
+          if (!raf && pending.size > 0) raf = requestAnimationFrame(flush);
         });
 
   function measure(list: Iterable<string>): void {
@@ -114,6 +124,9 @@ export function createMeasurer(lookup: (id: string) => Measurable | undefined): 
       ro?.unobserve(el);
     },
     destroy() {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      pending.clear();
       ro?.disconnect();
     },
   };

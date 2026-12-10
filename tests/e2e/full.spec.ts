@@ -155,3 +155,96 @@ for (const theme of ['light', 'dark'] as const) {
     await docShot(page, `docs/screenshots/p16/full-mobile-inspector-${theme}.png`);
   });
 }
+
+// P30: Kommentar-Rahmen, Suchmenü (Palette) und Detailstufen in der Gesamtdemo.
+test('Gesamtdemo: Taste c legt einen Kommentar-Rahmen um die Auswahl', async ({
+  page,
+  consoleErrors,
+}) => {
+  await open(page);
+  await page.locator('.flowit-node[data-id="check"]').click();
+  await page.locator('.flowit-node[data-id="ok"]').click({ modifiers: ['Shift'] });
+  await page.keyboard.press('c');
+  const frame = (await nodes(page)).find((n) => n.type === 'comment');
+  expect(frame).toBeTruthy();
+  await expect(page.locator('.flowit-comment').first()).toBeVisible();
+  expect(consoleErrors).toEqual([]);
+});
+
+const openBlueprintPalette = async (page: Page) => {
+  await page.locator('[data-mode="blueprint"]').click();
+  await page.waitForFunction(() => document.querySelectorAll('.flowit-node').length === 5);
+  await page.waitForTimeout(300);
+  const c = (await page.locator('.flowit').boundingBox()) as {
+    x: number;
+    y: number;
+    height: number;
+  };
+  await page.mouse.move(c.x + 300, c.y + c.height - 260);
+  await page.locator('.flowit').focus();
+  await page.keyboard.press(' ');
+  await expect(page.locator('.flowit-palette')).toBeVisible();
+};
+
+test('Gesamtdemo: Blueprint-Modus öffnet das Suchmenü mit Leertaste, Enter legt einen Node an', async ({
+  page,
+  consoleErrors,
+}) => {
+  await open(page);
+  await openBlueprintPalette(page);
+  const menu = page.locator('.flowit-palette');
+  await expect(menu.locator('[role=option]')).toHaveCount(6);
+  await menu.locator('input').fill('http');
+  await page.keyboard.press('Enter');
+  await expect(menu).toHaveCount(0);
+  expect(await nodes(page)).toHaveLength(6);
+  expect(consoleErrors).toEqual([]);
+});
+
+test('Gesamtdemo: bei kleinem Zoom schaltet lod auf die einfache Darstellung', async ({ page }) => {
+  await open(page);
+  await page.evaluate(() =>
+    (window as never as { flow: { setViewport(v: object): void } }).flow.setViewport({
+      x: 0,
+      y: 0,
+      zoom: 0.45,
+    }),
+  );
+  await expect(page.locator('.flowit-nodes.is-lod-simple')).toHaveCount(1);
+});
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`Screenshots Gesamtdemo P30 ${theme}`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('flowit-theme', t), theme);
+    await open(page);
+    await page.locator('.flowit-node[data-id="check"]').click();
+    await page.locator('.flowit-node[data-id="ok"]').click({ modifiers: ['Shift'] });
+    await page.keyboard.press('c');
+    await page.waitForTimeout(300);
+    await docShot(page, `docs/screenshots/p30/full-comment-${theme}.png`);
+    await openBlueprintPalette(page);
+    await docShot(page, `docs/screenshots/p30/full-palette-${theme}.png`);
+  });
+}
+
+test('Screenshots Demo-Übersicht und Stress mit lod/culling (P30)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/examples/');
+  await expect(page.locator('[data-demo="stress-lod"]')).toBeVisible();
+  await docShot(page, 'docs/screenshots/p30/examples-index.png');
+  for (const theme of ['light', 'dark'] as const) {
+    await page.addInitScript((t) => localStorage.setItem('flowit-theme', t), theme);
+    await page.goto('/examples/stress/?nodes=10000&edges=10000&lod=1&culling=auto&minimap=1');
+    await page.waitForFunction(
+      () => (window as never as { stress: { readyMs: number | null } }).stress.readyMs !== null,
+    );
+    await page.waitForTimeout(500);
+    await docShot(page, `docs/screenshots/p30/stress-10k-${theme}.png`);
+    await page.evaluate(() =>
+      (window as never as { flow: { fitView(o?: object): void } }).flow.fitView({ padding: 0.02 }),
+    );
+    await page.waitForTimeout(1500);
+    await docShot(page, `docs/screenshots/p30/stress-10k-far-${theme}.png`);
+  }
+});

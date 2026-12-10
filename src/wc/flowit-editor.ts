@@ -10,6 +10,7 @@
  */
 
 import { createFlow } from '../flow.ts';
+import type { StatusApi } from '../plugins/status/index.ts';
 import type {
   BlueprintOptions,
   Flow,
@@ -35,6 +36,7 @@ const PLUGIN_TOKENS = [
   'clipboard',
   'context-menu',
   'node-resizer',
+  'status',
   'layout',
 ] as const;
 /** Fabrik fuer ein Plugin-Token: `pluginFactories`, sonst `Flowit.plugins.<camel>.<camel>` (IIFE). */
@@ -81,6 +83,8 @@ const EVENTS: Record<keyof FlowEventMap, true> = {
   beforedelete: true,
   drop: true,
   panedblclick: true,
+  statuschange: true,
+  statusclick: true,
   ready: true,
   viewportchange: true,
   viewportchangeend: true,
@@ -162,6 +166,30 @@ export class FlowitEditorElement extends HTMLElement {
   /** Die Flow-Instanz; `null`, solange das Element nicht im DOM haengt. */
   get flow(): Flow | null {
     return this.#flow;
+  }
+
+  /** Plugin `status` (Token `status`): Methoden des Flows, `undefined`/no-op ohne Plugin oder Flow. */
+  setNodeStatus(...a: Parameters<StatusApi['setNodeStatus']>): void {
+    (this.#flow as Partial<StatusApi> | null)?.setNodeStatus?.(...a);
+  }
+  setStatuses(...a: Parameters<StatusApi['setStatuses']>): void {
+    (this.#flow as Partial<StatusApi> | null)?.setStatuses?.(...a);
+  }
+  setEdgeStatus(...a: Parameters<StatusApi['setEdgeStatus']>): void {
+    (this.#flow as Partial<StatusApi> | null)?.setEdgeStatus?.(...a);
+  }
+  clearStatus(...a: Parameters<StatusApi['clearStatus']>): void {
+    (this.#flow as Partial<StatusApi> | null)?.clearStatus?.(...a);
+  }
+  getStatus(
+    ...a: Parameters<StatusApi['getStatus']>
+  ): ReturnType<StatusApi['getStatus']> | undefined {
+    return (this.#flow as Partial<StatusApi> | null)?.getStatus?.(...a);
+  }
+  showValidation(
+    ...a: Parameters<StatusApi['showValidation']>
+  ): ReturnType<StatusApi['showValidation']> | undefined {
+    return (this.#flow as Partial<StatusApi> | null)?.showValidation?.(...a);
   }
 
   /** Aktuelles Dokument (FlowJSON). Setzen laedt es (JSON-String oder Objekt). */

@@ -472,6 +472,7 @@ Status (Stand 10.12.2026):
 | P37 | in Arbeit (dieser PR: Core und Plugins als einzelne Dateien, Plugins dynamisch nachladen), Doku [loading.md](loading.md) | – |
 | P35 | in Arbeit (dieser PR: Events vervollständigen: Hover, Einzel-Events, `connectreject`, `beforedelete`, `drop`), Doku [events.md](events.md) | #35 |
 | P33 | in Arbeit (dieser PR: Plugin `layout`, Richtungen, Node-Hinweise), Doku [layout.md](layout.md) | #36 |
+| P36 | in Arbeit (dieser PR: Plugin `status`, Node-Status, laufende Edges, Meldungen am Node), Doku [status.md](status.md) | #37 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

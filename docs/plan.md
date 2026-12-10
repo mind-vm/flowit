@@ -516,6 +516,7 @@ P1/P4/P8/P10/P15 (Plugins werden automatisch gefunden).
   Pinch mit zwei Touch-Pointern (CDP `Input.dispatchTouchEvent`) zoomt; `fitView` umschließt alle Nodes.
 - **Dateien:** `src/interaction/panzoom.ts` (+ Test), `src/css/base.css` (Cursor-Zustände), `tests/e2e/panzoom.spec.ts`.
 - **Umfang:** ca. 600 Zeilen.
+- **Stand:** umgesetzt in PR #7
 
 ### P6 – Node-Drag, Selektion, Löschen
 - **Inhalt:** `drag.ts` (Threshold 3 px, Δ/zoom, Multi-Drag aller selektierten Nodes in `batch`, `snapToGrid` als
@@ -582,6 +583,7 @@ Stand: umgesetzt in PR #8
   (über API), Marker vorhanden, eigener Edge-Type rendert, Decorator-Klasse gesetzt.
 - **Dateien:** `src/render/edgeLayer.ts`, `src/css/edge.css`, `src/index.ts`, `examples/edges/**`,
   `tests/e2e/edges.spec.ts`. **Umfang:** ca. 500 Zeilen.
+- Stand: umgesetzt in PR #6
 
 ### P11 – Plugins Controls + MiniMap
 - **Inhalt:** `src/plugins/controls/` (Zoom +/−, Fit View, Lock = `readonly`; Tabler-Button-Optik über Tokens,

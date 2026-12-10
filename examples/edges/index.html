@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Edges</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit – Edges</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Labels, Marker (<code>arrow</code>, <code>arrow-closed</code>), animierte Edge, eigener Edge-Type
+          <code>zigzag</code> und ein Decorator (Klasse <code>is-warn</code>, Farbe über <code>--flowit-edge-color</code>).
+        </p>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <style>
+      .flowit-edge.is-warn { --flowit-edge-color: var(--tblr-orange, #f76707); }
+    </style>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow } = window.Flowit;
+      const zigzag = {
+        path(p) {
+          const mx = (p.sourceX + p.targetX) / 2;
+          const my = (p.sourceY + p.targetY) / 2;
+          return {
+            d: `M ${p.sourceX} ${p.sourceY} L ${mx} ${p.sourceY - 30} L ${mx} ${p.targetY + 30} L ${p.targetX} ${p.targetY}`,
+            labelX: mx,
+            labelY: my,
+          };
+        },
+      };
+      const n = (id, x, y, label) => ({ id, position: { x, y }, data: { label } });
+      const e = (id, source, target, extra) => ({
+        id, source, sourceHandle: 'out', target, targetHandle: 'in', ...extra,
+      });
+      window.flow = createFlow(document.getElementById('canvas'), {
+        edgeTypes: { zigzag },
+        fitView: true,
+        nodes: [
+          n('a', 20, 20, 'A'), n('b', 320, 20, 'B'),
+          n('c', 20, 160, 'C'), n('d', 320, 160, 'D'),
+          n('e', 20, 300, 'E'), n('f', 320, 300, 'F'),
+        ],
+        edges: [
+          e('e1', 'a', 'b', { label: 'offen', markerEnd: 'arrow' }),
+          e('e2', 'c', 'd', { label: 'geschlossen', markerEnd: 'arrow-closed', type: 'smoothstep' }),
+          e('e3', 'e', 'f', { label: 'zigzag', type: 'zigzag', markerEnd: 'arrow-closed', animated: true }),
+        ],
+        plugins: [
+          {
+            name: 'warn',
+            install(_f, ctx) {
+              ctx.edgeDecorators.push((edge) => (edge.id === 'e3' ? { className: 'is-warn' } : undefined));
+            },
+          },
+        ],
+      });
+    </script>
+  </body>
+</html>

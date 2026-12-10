@@ -257,6 +257,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   Handle-Mitte (±1 px); `culling=0` bei 1.000 Nodes: alle im DOM (Altverhalten); `flow.getNodes()` liefert immer
   alle. Bestehende Specs inkl. `perf.spec.ts` grün.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 1.000 Zeilen.
+- **Stand:** umgesetzt in PR #28
 
 ### P24 – Fokus, Tastatur und A11y mit Culling
 - **Ziel:** Tastatur- und Screenreader-Bedienung bleibt vollständig, auch wenn Nodes nicht im DOM sind.

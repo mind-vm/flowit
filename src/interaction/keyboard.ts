@@ -51,7 +51,8 @@ export function moveSelection(ctx: FlowContext, dx: number, dy: number, e: Keybo
   const changes: FlowChange[] = [];
   for (const id of store.selectedNodeIds.peek()) {
     const s = store.nodes.get(id);
-    if (!s || !s.flags.peek().draggable) continue;
+    if (!s) continue;
+    if (!s.flags.peek().draggable) continue;
     const prev = s.position.peek();
     changes.push({
       type: 'node.update',

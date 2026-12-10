@@ -430,6 +430,28 @@ P1 ──┬── P2 ──┐
 | P15 | Web Component `<flowit-editor>` | P5, P6, P7 | P8–P14 |
 | P16 | Doku, Demo-Übersicht, Release-Vorbereitung | alle | – |
 
+Status (Stand 10.12.2026):
+
+| PR | Status | PR-Nr. |
+|---|---|---|
+| P1 | gemergt | #2 |
+| P2 | gemergt | #4 |
+| P3 | gemergt | #3 |
+| P4 | gemergt (lokal gesquasht) | #5 |
+| P5 | gemergt | #7 |
+| P6 | gemergt | #8 |
+| P7 | gemergt | #9 |
+| P8 | gemergt | #14 |
+| P9 | gemergt | #15 |
+| P10 | gemergt | #6 |
+| P11 | gemergt | #10 |
+| P12 | gemergt | #12 |
+| P13 | gemergt | #11 |
+| P14 | gemergt | #13 |
+| P15 | gemergt | #16 |
+| P16 | in Arbeit (dieser PR) | #18 |
+| P17 | gemergt (History, Undo/Redo) | #17 |
+
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in
 P1/P4/P8/P10/P15 (Plugins werden automatisch gefunden).
@@ -646,6 +668,7 @@ Stand: umgesetzt in PR #9
   **Umfang:** ca. 500 Zeilen.
 
 ### P16 – Doku, Demo-Übersicht, Release-Vorbereitung
+- **Stand:** umgesetzt in PR #18
 - **Inhalt:** `README.md` (Einbindung per `<link>/<script>` und ESM, Schnellstart), `docs/api.md` (aus 1.3,
   Events, Changes), `docs/theming.md` (Tokens, Tabler, ohne Tabler, Dark), `docs/blueprint.md`,
   `docs/plugins.md` (eigenes Plugin schreiben, Erweiterungspunkte), `docs/security.md` (XSS-Hinweis für

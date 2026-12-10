@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures';
+import { docShot, expect, test } from './fixtures';
 
 type P = { x: number; y: number };
 type W = {
@@ -88,7 +88,7 @@ test('Beim Ziehen leuchten passende Pins, unpassende werden abgeblendet', async 
   await expect(handle(page, 'branch', 'cond')).toHaveClass(/is-incompatible/); // boolean akzeptiert kein number
   await expect(handle(page, 'llm', 'exec')).toHaveClass(/is-incompatible/); // exec
   await expect(page.locator('.flowit.is-bp-connecting')).toHaveCount(1);
-  await page.screenshot({ path: 'docs/screenshots/p8/highlight.png' });
+  await docShot(page, 'docs/screenshots/p8/highlight.png');
   await page.mouse.up();
   await expect(page.locator('.is-compatible')).toHaveCount(0);
   await expect(page.locator('.flowit.is-bp-connecting')).toHaveCount(0);
@@ -101,7 +101,7 @@ test('ungültige Verbindung wird abgelehnt und begründet', async ({ page }) => 
   await drag(page, from, to, true);
   await expect(page.locator('.flowit-bp-hint')).toContainText('lässt sich nicht');
   await expect(page.locator('.flowit-bp-hint')).toBeVisible();
-  await page.screenshot({ path: 'docs/screenshots/p8/invalid.png' });
+  await docShot(page, 'docs/screenshots/p8/invalid.png');
   await page.mouse.up();
   expect(await edges(page)).not.toContain('http.response>branch.cond');
   expect(await edges(page)).toHaveLength(10);
@@ -172,9 +172,9 @@ for (const theme of ['light', 'dark'] as const) {
   test(`Screenshot ${theme}`, async ({ page }) => {
     await page.addInitScript((t) => localStorage.setItem('flowit-theme', t), theme);
     await open(page);
-    await page.screenshot({ path: `docs/screenshots/p8/blueprint-${theme}.png` });
+    await docShot(page, `docs/screenshots/p8/blueprint-${theme}.png`);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(200);
-    await page.screenshot({ path: `docs/screenshots/p8/blueprint-${theme}-mobile.png` });
+    await docShot(page, `docs/screenshots/p8/blueprint-${theme}-mobile.png`);
   });
 }

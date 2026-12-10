@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Demos</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit – Demos</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Jede Demo zeigt ein Thema und lässt sich in Light und Dark ansehen. Die
+          <a href="/examples/full/">Gesamtdemo</a> vereint alle Plugins in einer Tabler-Seite.
+        </p>
+        <div id="demos" class="row row-cards"></div>
+      </div>
+    </div>
+    <script>
+      // Liste der Demos; tests/e2e/examples.spec.ts öffnet jeden Eintrag.
+      const demos = [
+        ['full', 'Gesamtdemo', 'Tabler-Seite mit Palette, Editor, Inspector, Speichern/Laden, Standard- und Blueprint-Modus.'],
+        ['basic', 'Basic', 'Kleinster Aufbau: createFlow mit zwei Nodes über das IIFE-Bundle.'],
+        ['style', 'Stil-Referenz', 'Nodes, Handles und Edges im Tabler-Stil, mit und ohne Tabler.'],
+        ['panzoom', 'Pan & Zoom', 'Mausrad, Pinch, Drag auf der Fläche, Fit View, Animation.'],
+        ['drag', 'Drag und Selektion', 'Nodes verschieben, auswählen, löschen, Tastatur.'],
+        ['connect', 'Verbinden', 'Edges ziehen, Validierung, Handle-Regeln.'],
+        ['edges', 'Edges', 'Pfadarten, Labels, Marker, animierte Kanten, eigene Edge-Types.'],
+        ['blueprint', 'Blueprint', 'Exec- und Daten-Pins, Typfarben, Umwandlung, Inline-Werte.'],
+        ['comfort-view', 'Controls und MiniMap', 'Zoom-Buttons, Sperre, Übersichtskarte.'],
+        ['comfort-edit', 'Box-Select und Helper Lines', 'Rahmen aufziehen, Ausrichtungshilfen beim Verschieben.'],
+        ['comfort-node', 'Node-Toolbar und Node-Resizer', 'Aktionsleiste am Node, Größe ziehen.'],
+        ['comfort-menu', 'Copy/Paste und Kontextmenü', 'Strg+C/X/V/D, Rechtsklick-Menü.'],
+        ['history', 'Undo/Redo', 'Plugin history: Strg+Z, Strg+Shift+Z, Schaltflächen.'],
+        ['web-component', 'Web Component', '<flowit-editor> ohne Build, JSON eingebettet, Formularfeld.'],
+        ['stress', 'Stress-Demo', 'Viele Nodes: Leistung beim Pannen und Ziehen.'],
+      ];
+      const host = document.getElementById('demos');
+      for (const [id, title, text] of demos) {
+        const col = document.createElement('div');
+        col.className = 'col-md-6 col-lg-4';
+        const card = document.createElement('a');
+        card.className = 'card card-link card-link-pop h-100';
+        card.href = `/examples/${id}/`;
+        card.dataset.demo = id;
+        const body = document.createElement('div');
+        body.className = 'card-body';
+        const h = document.createElement('h2');
+        h.className = 'card-title';
+        h.textContent = title;
+        const p = document.createElement('p');
+        p.className = 'text-secondary mb-0';
+        p.textContent = text;
+        body.append(h, p);
+        card.append(body);
+        col.append(card);
+        host.append(col);
+      }
+    </script>
+  </body>
+</html>

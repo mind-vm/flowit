@@ -5,6 +5,18 @@
   "type": "module",
   "private": true,
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mind-vm/flowit.git"
+  },
+  "keywords": [
+    "node-editor",
+    "flow",
+    "graph",
+    "blueprint",
+    "tabler",
+    "web-component"
+  ],
   "main": "./dist/flowit.js",
   "module": "./dist/flowit.js",
   "types": "./dist/types/flowit.d.ts",

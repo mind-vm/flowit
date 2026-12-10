@@ -143,7 +143,6 @@
         plugins: [blueprint({ pinTypes })],
         replaceOnMax: true,
         defaultEdgeType: 'bezier',
-        fitView: true,
         nodes,
         edges,
       });
@@ -158,6 +157,17 @@
       }
       legend.append(list, h('p', {}, 'Zahl und Boolean → Text werden umgewandelt; Objekt passt nur zu Objekt.'));
       canvas.querySelector('.flowit-ui').append(legend);
+
+      // Ausschnitt anpassen, sobald der Container eine Groesse hat und die Nodes gemessen sind, und bei
+      // Groessenaenderung (Drehen, Adressleiste) erneut, solange niemand selbst gepannt oder gezoomt hat.
+      // `fitView: true` beim Erzeugen reichte auf dem Handy nicht: Dort war nur ein Ausschnitt zu sehen.
+      let touched = false;
+      const fit = () => flow.fitView({ padding: 0.05 });
+      canvas.addEventListener('pointerdown', () => (touched = true), { once: true });
+      canvas.addEventListener('wheel', () => (touched = true), { once: true, passive: true });
+      new ResizeObserver(() => !touched && fit()).observe(canvas);
+      requestAnimationFrame(() => requestAnimationFrame(fit));
+      document.fonts?.ready.then(() => !touched && fit());
 
       const count = () => (document.getElementById('count').textContent = String(flow.getEdges().length));
       flow.on('changes', count);

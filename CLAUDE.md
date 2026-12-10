@@ -13,7 +13,7 @@ Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 - `npm run dev` – Build-Watch + Vite, Port per `FLOWIT_PORT` (Default 5317), Demos unter `/examples/<name>/`
 - `npm run build` – `dist/flowit.js`, `dist/flowit.iife.js`, `dist/flowit.css`, `dist/types/`
 - `npm run check` – Build, Biome, `tsc --noEmit`, Vitest, Größenbudget
-- `npm run e2e` – Playwright (nur Chromium; ist installiert, nicht `playwright install` ausführen)
+- `npm run e2e` – Playwright (nur Chromium; ist installiert, nicht `playwright install` ausführen). Schreibt außerhalb von `test-results/` nichts ins Repo; Doku-Screenshots (`docs/screenshots/…`) entstehen nur mit `FLOWIT_DOC_SHOTS=1 npm run e2e`
 
 ## Regeln für Subagenten
 - Nur den eigenen PR aus `docs/plan.md` umsetzen; nur die dort genannten Dateien ändern. Brauchst du eine Änderung an einer fremden Datei (`types.ts`, `context.ts`, `flow.ts`), stoppe und melde es statt sie still zu ändern.

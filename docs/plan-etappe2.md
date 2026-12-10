@@ -175,7 +175,7 @@ Status (Stand 10.12.2026):
 | P27 | gemergt (Blueprint-Palette) | #26 |
 | P28 | gemergt (Reroute) | #25 |
 | P29 | gemergt (Plugin `comment`) | #27 |
-| P30 | in Arbeit (dieser PR: Doku, Demos, Version 0.2.0) | siehe unten |
+| P30 | in Arbeit (dieser PR: Doku, Demos, Version 0.2.0) | #32 |
 
 Dateigrenzen (keine Überschneidung zwischen parallelen PRs):
 
@@ -391,6 +391,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   `examples/index.html`, `examples/full/` (LOD, Kommentar, Palette), Integration Reroute in der Palette falls offen.
 - **Akzeptanz:** `examples.spec.ts` und `full.spec.ts` grün, alle Budgets, Doku-Beispiele durch Demo oder Test gedeckt.
 - **Umfang:** ca. 600 Zeilen.
+- **Stand:** umgesetzt in PR #32
 
 ---
 

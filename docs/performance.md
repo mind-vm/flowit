@@ -58,9 +58,11 @@ erzwungenem Recalc (`el.classList.toggle(...)`, danach `document.body.offsetHeig
 
 Pan und Zoom brauchen bei 2.000 Nodes kein Culling mehr. Es wird ab etwa 3.000 Nodes nötig:
 
-- Hover-Hit-Testing kostet ~10 ms je Mousemove bei 2.000 und ~21 ms bei 5.000 Nodes (jeder Node ist durch `transform`
-  ein eigener PaintLayer, Kosten O(n)),
+- Hover-Hit-Testing kostet ~10 ms je Mousemove bei 2.000 und ~21 ms bei 5.000 Nodes (jeder Node ist als
+  positioniertes Element ein eigener PaintLayer, Kosten O(n); nicht der `transform`: mit `left/top` bleibt es gleich,
+  Mess-Spike in [plan-etappe2.md](plan-etappe2.md) 1.1),
 - `ResizeObserver` über alle Nodes (~0,8 ms je Frame) und
 - die Ladezeit bei 5.000 Nodes (mehrere Tasks von 4–5 s).
 
-Geplant ist Viewport-Culling mit Spatial Index (Stufe 3, siehe `plan.md`, Ausblick).
+Geplant ist Viewport-Culling mit Spatial Index und Detailstufen (Etappe 2, siehe
+[plan-etappe2.md](plan-etappe2.md), FL-31..FL-38).

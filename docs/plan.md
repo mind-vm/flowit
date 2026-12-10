@@ -396,6 +396,7 @@ export interface BlueprintNodeData {
 | FL-28 | Core-Budget (FL-24) von 15 auf 20 kB gzip angehoben; IIFE (35 kB) und CSS (6 kB) bleiben. | Teamlead, 10.12.2026 |
 | FL-29 | Core-Budget darf für die Texte auf bis zu 24 kB gzip steigen (`scripts/size.mjs`), bleibt aber schlank: kompakte Texttabellen, Englisch Default, Deutsch als zweite Tabelle; Plugins tragen ihre eigenen Texte im Plugin-Bundle. | Teamlead, 10.12.2026 |
 | FL-30 | Sprache = `lang` des nächsten Vorfahren (bzw. Option `locale` bei `createFlow`), Default Englisch; nur `en`/`de`; eigene Texte per Option `messages` überschreibbar. Die Demos unter `examples/` setzen `<html lang="de">`. Das native `change`-Event der Web Component feuert nur für nicht-transiente Änderungen (für `hx-trigger="change"` ohne eval-Filter). | Teamlead, 10.12.2026 |
+| FL-31..FL-43 | Etappe 2 (Culling, Spatial Index, LOD, Budgets, Blueprint-Palette, Reroute, Kommentar-Rahmen): siehe [plan-etappe2.md](plan-etappe2.md) Kap. 2. | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
 
 ---
 
@@ -457,6 +458,7 @@ Status (Stand 10.12.2026):
 | P19 | gemergt (MIT-Lizenz, Release v0.1.0) | #20 |
 | P20 | in Arbeit (dieser PR: Web Component – Plugins, Höhe, Sprache) | #21 |
 | P21 | in Arbeit (dieser PR: defer-Fix, fitView-Rand, 0.1.1) | #22 |
+| P22–P30 | geplant (Etappe 2: Culling/LOD, Blueprint-Komfort), Schnitt und Akzeptanz in [plan-etappe2.md](plan-etappe2.md) | – |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in
@@ -723,6 +725,8 @@ Stand: umgesetzt in PR #9
 - **Stand:** umgesetzt in PR #22
 
 ### Ausblick (Stufe 3/4, nicht geplant)
+Culling, LOD, Reroute-Nodes und Kommentar-Rahmen sind in Etappe 2 eingeplant ([plan-etappe2.md](plan-etappe2.md)); Edge-Reconnect, Subflows und Auto-Layout skizziert dort Kap. 5.
+
 - Undo/Redo auf Basis der Changes (`invertChange`, `origin: 'history'`)
 - Auto-Layout (elkjs/dagre) als optionales Plugin-Paket
 - Subflows/Gruppen (`parentId`), Collapse

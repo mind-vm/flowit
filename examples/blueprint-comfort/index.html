@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Blueprint-Komfort</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .bp-canvas { height: max(520px, calc(100vh - 190px)); }
+      .bp-legend {
+        position: absolute; left: 0.75rem; bottom: 0.75rem; padding: 0.5rem 0.75rem;
+        font: 0.75rem var(--flowit-font);
+        color: var(--flowit-node-color); background: var(--flowit-node-bg);
+        border: 1px solid var(--flowit-node-border); border-radius: var(--flowit-node-radius);
+        box-shadow: var(--flowit-node-shadow); max-width: 15rem;
+      }
+      .bp-legend h2 { margin: 0 0 0.25rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; opacity: 0.7; }
+      .bp-legend ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0.125rem 0.75rem; }
+      .bp-legend li { display: flex; align-items: center; gap: 0.4rem; }
+      .bp-legend p { margin: 0.4rem 0 0; font-size: 0.75rem; opacity: 0.75; }
+      .bp-swatch { flex: none; width: 10px; height: 10px; box-sizing: border-box; border: 2px solid var(--c); border-radius: 50%; background: var(--c); }
+      .bp-swatch.is-exec { width: 12px; border: 0; border-radius: 0; clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%); }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Blueprint-Komfort</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Gemeinsame Demo für Etappe 2: Such-/Erstellmenü (Pin ins Leere ziehen oder Leertaste), Reroute-Knoten
+          (Doppelklick auf eine Verbindung), Kommentar-Rahmen, Verlauf (Undo/Redo), Kontextmenü und MiniMap.
+          Plugins, die noch fehlen, werden übersprungen. Sprache: <code>?lang=en</code>.
+          Verbindungen: <code id="count">0</code>
+        </p>
+        <div class="flowit-demo-canvas bp-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, h } = window.Flowit;
+      const P = window.Flowit.plugins ?? {};
+      const { blueprint, definePinType } = P.blueprint;
+
+      // Sprache: ?lang=en|de, sonst <html lang>. Titel der Vorlagen kommen vom Host (FL-40).
+      const lang = new URLSearchParams(location.search).get('lang');
+      if (lang) document.documentElement.lang = lang;
+      const de = !document.documentElement.lang.startsWith('en');
+      const L = (deText, enText) => (de ? deText : enText);
+
+      const pinTypes = [
+        definePinType({ id: 'exec', label: L('Ausführung', 'Execution') }),
+        definePinType({ id: 'boolean', label: 'Boolean', shape: 'diamond' }),
+        definePinType({ id: 'number', label: L('Zahl', 'Number'), accepts: ['boolean'] }),
+        definePinType({ id: 'string', label: L('Text', 'Text'), accepts: ['number', 'boolean'] }),
+        definePinType({ id: 'object', label: L('Objekt', 'Object'), shape: 'square' }),
+        definePinType({ id: 'any', label: L('Beliebig', 'Any') }),
+      ];
+
+      const inp = (id, dataType, label) => ({ id, kind: 'target', side: 'left', dataType, label });
+      const out = (id, dataType, label) => ({ id, kind: 'source', side: 'right', dataType, label });
+      const tpl = (id, category, title, keywords, color, pins, extra = {}) => ({
+        id,
+        category,
+        title,
+        keywords,
+        data: { title, color, pins, ...extra },
+      });
+
+      // Vorlagen der Palette: 4 Kategorien, 14 Einträge.
+      const cFlow = L('Ablauf', 'Flow');
+      const cMath = L('Mathematik', 'Math');
+      const cText = L('Text', 'Text');
+      const cIo = L('Ein-/Ausgabe', 'Input/Output');
+      const palette = [
+        tpl('branch', cFlow, L('Verzweigung', 'Branch'), ['if', 'wenn', 'condition'], 'orange', [
+          inp('exec', 'exec', ''), inp('cond', 'boolean', L('Bedingung', 'Condition')),
+          out('true', 'exec', L('Wahr', 'True')), out('false', 'exec', L('Falsch', 'False')),
+        ]),
+        tpl('sequence', cFlow, L('Sequenz', 'Sequence'), ['reihenfolge', 'order'], 'orange', [
+          inp('exec', 'exec', ''), out('a', 'exec', 'A'), out('b', 'exec', 'B'),
+        ]),
+        tpl('delay', cFlow, L('Verzögerung', 'Delay'), ['warten', 'wait', 'timer'], 'orange', [
+          inp('exec', 'exec', ''), inp('ms', 'number', 'ms'), out('then', 'exec', ''),
+        ]),
+        tpl('add', cMath, L('Addieren', 'Add'), ['plus', 'summe', 'sum'], 'indigo', [
+          inp('a', 'number', 'A'), inp('b', 'number', 'B'), out('result', 'number', L('Ergebnis', 'Result')),
+        ]),
+        tpl('multiply', cMath, L('Multiplizieren', 'Multiply'), ['mal', 'times', 'produkt'], 'indigo', [
+          inp('a', 'number', 'A'), inp('b', 'number', 'B'), out('result', 'number', L('Ergebnis', 'Result')),
+        ]),
+        tpl('compare', cMath, L('Vergleichen', 'Compare'), ['größer', 'greater', 'equal', 'gleich'], 'indigo', [
+          inp('a', 'number', 'A'), inp('b', 'number', 'B'), out('result', 'boolean', L('Ergebnis', 'Result')),
+        ]),
+        tpl('not', cMath, L('Nicht', 'Not'), ['negation', 'invert'], 'indigo', [
+          inp('in', 'boolean', ''), out('out', 'boolean', ''),
+        ]),
+        tpl('concat', cText, L('Text verbinden', 'Concatenate'), ['join', 'zusammenfügen'], 'teal', [
+          inp('a', 'string', 'A'), inp('b', 'string', 'B'), out('result', 'string', L('Ergebnis', 'Result')),
+        ]),
+        tpl('length', cText, L('Länge', 'Length'), ['anzahl', 'count', 'strlen'], 'teal', [
+          inp('text', 'string', 'Text'), out('result', 'number', L('Ergebnis', 'Result')),
+        ]),
+        tpl('upper', cText, L('Großbuchstaben', 'Uppercase'), ['gross', 'upper', 'case'], 'teal', [
+          inp('text', 'string', 'Text'), out('result', 'string', L('Ergebnis', 'Result')),
+        ]),
+        tpl('print', cIo, L('Ausgeben', 'Print'), ['log', 'ausgabe', 'console'], 'green', [
+          inp('exec', 'exec', ''), inp('value', 'any', L('Wert', 'Value')), out('then', 'exec', ''),
+        ]),
+        tpl('http', cIo, L('HTTP-Request', 'HTTP request'), ['api', 'fetch', 'url'], 'cyan', [
+          inp('exec', 'exec', ''), inp('url', 'string', 'URL'),
+          out('then', 'exec', ''), out('response', 'object', L('Antwort', 'Response')), out('status', 'number', 'Status'),
+        ]),
+        tpl('llm', cIo, L('LLM-Aufruf', 'LLM call'), ['ki', 'ai', 'sprachmodell', 'prompt'], 'purple', [
+          inp('exec', 'exec', ''), inp('prompt', 'string', 'Prompt'),
+          out('then', 'exec', ''), out('answer', 'string', L('Antwort', 'Answer')),
+        ]),
+        tpl('read', cIo, L('Datei lesen', 'Read file'), ['file', 'datei', 'load'], 'cyan', [
+          inp('exec', 'exec', ''), inp('path', 'string', L('Pfad', 'Path')),
+          out('then', 'exec', ''), out('content', 'string', L('Inhalt', 'Content')),
+        ]),
+      ];
+
+      const nodes = [
+        {
+          id: 'event', type: 'blueprint', position: { x: 0, y: 60 },
+          data: { title: L('Bei Start', 'On start'), subtitle: 'Event', color: 'blue', pins: [out('then', 'exec', ''), out('text', 'string', 'Text')] },
+        },
+        {
+          id: 'length', type: 'blueprint', position: { x: 280, y: 230 },
+          data: {
+            title: L('Länge', 'Length'), color: 'teal',
+            pins: [inp('text', 'string', 'Text'), out('result', 'number', L('Ergebnis', 'Result'))],
+          },
+        },
+        {
+          id: 'cmp', type: 'blueprint', position: { x: 540, y: 230 },
+          data: {
+            title: L('Vergleichen', 'Compare'), color: 'indigo',
+            pins: [inp('a', 'number', 'A'), inp('b', 'number', 'B'), out('result', 'boolean', L('Ergebnis', 'Result'))],
+            fields: [{ pin: 'b', kind: 'number' }],
+            values: { b: 20 },
+          },
+        },
+        {
+          id: 'branch', type: 'blueprint', position: { x: 820, y: 60 },
+          data: {
+            title: L('Verzweigung', 'Branch'), color: 'orange',
+            pins: [inp('exec', 'exec', ''), inp('cond', 'boolean', L('Bedingung', 'Condition')), out('true', 'exec', L('Wahr', 'True')), out('false', 'exec', L('Falsch', 'False'))],
+          },
+        },
+        {
+          id: 'print', type: 'blueprint', position: { x: 1120, y: 0 },
+          data: {
+            title: L('Ausgeben', 'Print'), color: 'green',
+            pins: [inp('exec', 'exec', ''), inp('value', 'any', L('Wert', 'Value')), out('then', 'exec', '')],
+            fields: [{ pin: 'value', kind: 'text' }],
+            values: { value: 'ok' },
+          },
+        },
+      ];
+      const e = (id, source, sourceHandle, target, targetHandle) => ({ id, source, sourceHandle, target, targetHandle });
+      const edges = [
+        e('e1', 'event', 'then', 'branch', 'exec'),
+        e('e2', 'event', 'text', 'length', 'text'),
+        e('e3', 'length', 'result', 'cmp', 'a'),
+        e('e4', 'cmp', 'result', 'branch', 'cond'),
+        e('e5', 'branch', 'true', 'print', 'exec'),
+      ];
+
+      // Optionale Plugins: fehlende (comment, bis P29) werden übersprungen.
+      const plugins = [
+        blueprint({ pinTypes, palette, reroute: true }),
+        P.history?.history?.(),
+        P.contextMenu?.contextMenu?.(),
+        P.minimap?.minimap?.(),
+        P.controls?.controls?.(),
+        P.comment?.comment?.(),
+      ].filter(Boolean);
+
+      const canvas = document.getElementById('canvas');
+      const flow = createFlow(canvas, {
+        plugins,
+        replaceOnMax: true,
+        defaultEdgeType: 'bezier',
+        nodes,
+        edges,
+      });
+
+      let touched = false;
+      const fit = () => flow.fitView({ padding: 0.08 });
+      canvas.addEventListener('pointerdown', () => (touched = true), { once: true });
+      canvas.addEventListener('wheel', () => (touched = true), { once: true, passive: true });
+      new ResizeObserver(() => !touched && fit()).observe(canvas);
+      requestAnimationFrame(() => requestAnimationFrame(fit));
+      document.fonts?.ready.then(() => !touched && fit());
+
+      const count = () => (document.getElementById('count').textContent = String(flow.getEdges().length));
+      flow.on('changes', count);
+      count();
+      window.flow = flow;
+      window.palette = palette;
+    </script>
+  </body>
+</html>

@@ -32,6 +32,8 @@ const flow = createFlow(container, options);
 | `panOnScroll` | Mausrad pannt statt zu zoomen (Strg/Cmd+Rad zoomt) |
 | `connectionRadius` | Fangradius beim Verbinden in px, Default 20 |
 | `replaceOnMax` | Ziehen auf ein belegtes Handle mit `maxConnections: 1` ersetzt die alte Edge |
+| `culling` | Viewport-Culling (Etappe 2): `'auto'` (Default, ab 1.000 Nodes), `true`, `false` oder `{ threshold, overscan, maxHidden, mountsPerFrame }`. Wirkt ab P23; bis dahin sind alle Nodes gemountet |
+| `estimatedNodeSize` | Schätzgröße `{ width, height }` (oder Funktion je Node) für Nodes ohne Messung und ohne `width/height`; Default 150×40 |
 
 ## Datenmodell
 
@@ -54,6 +56,7 @@ Schreiben: `addNodes`, `updateNode(id, patch)`, `updateNodeData(id, patch)` (fla
 `applyChanges(changes, origin?)`, `setSelection({ nodes, edges })`, `setReadonly(on)`.
 
 Viewport: `setViewport(v, { duration })`, `zoomIn()`, `zoomOut()`, `zoomTo(z)`, `fitView(opts)`,
+`ensureVisible(id, { focus, padding, duration })` (pannt minimal, bis der Node sichtbar ist; mountet ihn bei Culling),
 `screenToFlow(p)` und `flowToScreen(p)` (Koordinaten relativ zum Container).
 
 `screenToFlow` ist die Grundlage für Drag & Drop von außen: in `examples/full/` zieht man Bausteine aus
@@ -121,15 +124,17 @@ flow.applyChanges([{ type: 'node.remove', id: 'a', prev: flow.getNode('a') }], '
 | Name | Nutzlast |
 |---|---|
 | `changes` | `ChangeSet`, nach dem Anwenden |
-| `connectstart`, `connectend`, `connect` | `HandleRef`; `{ connection \| null }`; `Connection` (gültig, vor `edge.add`) |
+| `connectstart`, `connectend`, `connect` | `HandleRef`; `{ connection \| null, from?, position?, event? }` (`position` = Loslass-Punkt in Flow-Koordinaten); `Connection` (gültig, vor `edge.add`) |
 | `nodeclick`, `nodedblclick` | `{ node, event }` |
 | `nodedragstart`, `nodedrag`, `nodedragstop` | `{ nodes, event }` |
 | `edgeclick` | `{ edge, event }` |
+| `edgedblclick` | `{ edge, position, event }` |
 | `paneclick` | `{ position, event }` |
 | `contextmenu` | `{ target: 'node' \| 'edge' \| 'pane', id?, position, event }` |
 | `selectionchange` | `{ nodes, edges }` |
 | `viewportchange`, `viewportchangeend` | `Viewport` |
 | `init`, `destroy` | die Flow-Instanz |
+| `rendered` | `{ mounted, total }`: Mount-Warteschlange leer (ohne Culling einmal direkt nach `createFlow`) |
 
 Die Web Component spiegelt jedes Event als `CustomEvent('flowit:<name>', { detail, bubbles: true })`.
 

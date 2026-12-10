@@ -6,11 +6,15 @@
  * oder ersetzen Member von `ctx.viewportApi`.
  */
 
+import { computed, signal } from '@preact/signals-core';
 import type { Emitter } from './events.ts';
-import { fitViewport, nodesBounds } from './geometry/bounds.ts';
+import { fitViewport } from './geometry/bounds.ts';
 import { clampZoom, zoomAt } from './geometry/coords.ts';
+import { createSpatialIndex } from './geometry/spatial.ts';
 import { CORE, localeOf, translator } from './i18n.ts';
+import { nodeRectOf, resolveEstimate } from './store/spatial.ts';
 import type {
+  CullingApi,
   Flow,
   FlowContext,
   FlowEventMap,
@@ -18,6 +22,7 @@ import type {
   FlowOptions,
   KeyHandler,
   PointerApi,
+  Rect,
   Store,
   ViewportApi,
 } from './types.ts';
@@ -45,6 +50,66 @@ export function keyOf(
 /** Zeigt, ob der Tastaturfokus in einem Eingabeelement liegt (dann laufen keine Keymap-Handler). */
 export const inFormField = (t: EventTarget | null): boolean =>
   t instanceof Element && t.closest(FORM) !== null;
+
+const union = (a: Rect, b: Rect): Rect => {
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return {
+    x,
+    y,
+    width: Math.max(a.x + a.width, b.x + b.width) - x,
+    height: Math.max(a.y + a.height, b.y + b.height) - y,
+  };
+};
+
+type MountCb = (id: string, el: HTMLElement) => void;
+
+/**
+ * Culling-Stub (P22): Indizes werden gepflegt (`syncIndex` in flow.ts), `active` ist `false`, `mounted` = alle
+ * Nodes, `pin` merkt nur, `suppress` ohne Wirkung. P23 ersetzt die Member in `render/culling.ts`.
+ */
+function stubCulling(store: Store, options: Readonly<FlowOptions>): CullingApi {
+  const estimate = resolveEstimate(options.estimatedNodeSize);
+  const mountCbs = new Set<MountCb>();
+  const unmountCbs = new Set<MountCb>();
+  const pins = new Map<string, number>();
+  const on = (set: Set<MountCb>, cb: MountCb) => {
+    set.add(cb);
+    return () => void set.delete(cb);
+  };
+  const fire = (set: Set<MountCb>, id: string, el: HTMLElement) => {
+    for (const cb of [...set]) {
+      try {
+        cb(id, el);
+      } catch (err) {
+        console.error('[flowit] Fehler in culling.onMount/onUnmount', err);
+      }
+    }
+  };
+  return {
+    nodes: createSpatialIndex(),
+    edges: createSpatialIndex(),
+    nodeRect: (id) => nodeRectOf(store, estimate, id),
+    active: signal(false),
+    mounted: computed<ReadonlySet<string>>(() => new Set(store.nodeIds.value)),
+    suppress: signal(false),
+    pin(id) {
+      pins.set(id, (pins.get(id) ?? 0) + 1);
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        const n = (pins.get(id) ?? 1) - 1;
+        if (n <= 0) pins.delete(id);
+        else pins.set(id, n);
+      };
+    },
+    onMount: (cb) => on(mountCbs, cb),
+    onUnmount: (cb) => on(unmountCbs, cb),
+    emitMount: (id, el) => fire(mountCbs, id, el),
+    emitUnmount: (id, el) => fire(unmountCbs, id, el),
+  };
+}
 
 /** Default-Viewport-Operationen: synchron, ohne Animation. P5 ersetzt Member. */
 function defaultViewportApi(ctx: () => FlowContext): ViewportApi {
@@ -82,12 +147,43 @@ function defaultViewportApi(ctx: () => FlowContext): ViewportApi {
     fitView(opts = {}) {
       const c = ctx();
       const ids = opts.nodes ? new Set(opts.nodes) : null;
-      const nodes = c.flow.getNodes().filter((n) => !ids || ids.has(n.id));
-      const bounds = nodesBounds(nodes);
+      // Rechtecke aus dem Store (FL-35): ungemessene Nodes zaehlen mit der Schaetzung.
+      let bounds: Rect | null = null;
+      for (const id of c.store.nodeIds.peek()) {
+        if (ids && !ids.has(id)) continue;
+        const r = c.culling.nodeRect(id);
+        if (!r) continue;
+        bounds = bounds ? union(bounds, r) : r;
+      }
       const s = size();
       if (!bounds || s.width === 0 || s.height === 0) return;
       const { min, max } = limits();
       api.setViewport(fitViewport(bounds, s, { minZoom: min, maxZoom: max, ...opts }), opts);
+    },
+    ensureVisible(id, opts = {}) {
+      const c = ctx();
+      const r = c.culling.nodeRect(id);
+      if (!r) return;
+      // Der Node-Layer ist bei aktivem Culling (P23) ueber `culling.pin` bzw. den Sichtbereich zu mounten.
+      const s = size();
+      const vp = c.store.viewport.peek();
+      const pad = opts.padding ?? 24;
+      // Minimaler Pan je Achse in Screen-Pixeln; passt der Node nicht hinein, bleibt seine linke/obere Kante sichtbar.
+      const pan = (pos: number, len: number, view: number): number => {
+        if (pos < pad) return pad - pos;
+        if (pos + len > view - pad) return Math.max(view - pad - (pos + len), pad - pos);
+        return 0;
+      };
+      const dx = pan(vp.x + r.x * vp.zoom, r.width * vp.zoom, s.width);
+      const dy = pan(vp.y + r.y * vp.zoom, r.height * vp.zoom, s.height);
+      if (dx !== 0 || dy !== 0)
+        api.setViewport({ x: vp.x + dx, y: vp.y + dy, zoom: vp.zoom }, opts);
+      if (opts.focus) {
+        const el = c.layers.nodes.querySelector<HTMLElement>(
+          `.flowit-node[data-id="${CSS.escape(id)}"]`,
+        );
+        el?.focus({ preventScroll: true });
+      }
     },
   };
   return api;
@@ -122,6 +218,8 @@ export function createContext(deps: ContextDeps): ContextHandle {
         }),
     },
     dragModifiers: [],
+    dragExpanders: [],
+    culling: stubCulling(deps.store, deps.options),
     connectionValidators: [],
     edgeDecorators: [],
     handleDecorators: [],

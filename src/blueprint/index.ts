@@ -23,6 +23,7 @@ import type {
 import { checkPins, type GraphEdge, needsConversion, wouldCycle } from './compat.ts';
 import { BP, bpT } from './messages.ts';
 import { blueprintNodeType } from './node.ts';
+import { installPalette } from './palette-menu.ts';
 import {
   createPinRegistry,
   EXEC,
@@ -31,6 +32,7 @@ import {
   pinLabel,
   pinShape,
 } from './pinTypes.ts';
+import { installReroute } from './reroute.ts';
 
 export { checkPins, needsConversion, wouldCycle } from './compat.ts';
 export { definePinType } from './pinTypes.ts';
@@ -192,7 +194,12 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
         });
       });
 
+      const stopPalette = installPalette(ctx, options, tr);
+      const stopReroute = installReroute(ctx, options, tr);
+
       return () => {
+        stopReroute();
+        stopPalette();
         stopHighlight();
         clear();
         hint.remove();

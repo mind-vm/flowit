@@ -36,6 +36,8 @@ export const CORE_CSS = [
   'connect',
   'a11y',
   'blueprint',
+  'blueprint-menu',
+  'blueprint-reroute',
   'wc',
 ];
 

@@ -13,6 +13,9 @@
  *   6. Store-Zustand (1.4)
  *   7. Plugin-API und FlowContext mit Erweiterungspunkten (1.8, FL-16)
  *   8. Blueprint (1.9, FL-21)
+ *
+ * Etappe 2 (plan-etappe2.md, FL-31..FL-43) ergaenzt additiv: Culling-/Index-Vertraege, `ensureVisible`,
+ * `connectend`-Felder, Events `edgedblclick`/`rendered`, `dragExpanders`, Blueprint-Palette und Reroute.
  */
 
 import type { ReadonlySignal, Signal } from '@preact/signals-core';
@@ -212,8 +215,17 @@ export interface FlowEventMap {
   changes: ChangeSet;
   /** Handle-Drag beginnt. */
   connectstart: HandleRef;
-  /** Handle-Drag endet; `connection` ist `null`, wenn nichts verbunden wurde. */
-  connectend: { connection: Connection | null };
+  /**
+   * Handle-Drag endet; `connection` ist `null`, wenn nichts verbunden wurde.
+   * Etappe 2 (FL-39, additiv): `from` ist der Start-Handle, `position` der Loslass-Punkt in Flow-Koordinaten,
+   * `event` das Pointer-Event (`null` bei Abbruch). Eine Palette reagiert auf `connection === null` mit `from`.
+   */
+  connectend: {
+    connection: Connection | null;
+    from?: HandleRef;
+    position?: XY;
+    event?: PointerEvent | null;
+  };
   /** Gueltige Verbindung, vor `edge.add`. */
   connect: Connection;
   nodeclick: { node: FlowNode; event: MouseEvent | PointerEvent };
@@ -233,6 +245,14 @@ export interface FlowEventMap {
     event: MouseEvent;
   };
   selectionchange: { nodes: string[]; edges: string[] };
+  /** Doppelklick auf eine Edge (Etappe 2, FL-39); `position` in Flow-Koordinaten. */
+  edgedblclick: { edge: FlowEdge; position: XY; event: MouseEvent };
+  /**
+   * Die Mount-Warteschlange ist leer (Etappe 2, FL-39): ohne Culling einmal nach dem synchronen Aufbau
+   * (per Microtask, Listener direkt nach `createFlow` sehen es), mit Culling (P23) nach dem gestueckelten
+   * Erstaufbau. `mounted` = Nodes mit DOM, `total` = alle Nodes.
+   */
+  rendered: { mounted: number; total: number };
   /** Jedes Frame einer Viewport-Aenderung. */
   viewportchange: Viewport;
   /** Ende der Geste/Animation. */
@@ -356,6 +376,38 @@ export interface FlowOptions {
   connectionRadius?: number;
   /** Beim Ziehen auf ein belegtes Handle mit `maxConnections` 1 die alte Edge ersetzen (P7). */
   replaceOnMax?: boolean;
+  /**
+   * Viewport-Culling (Etappe 2, FL-31). Default `'auto'`: aktiv ab `threshold` (1.000) Nodes; `false` = aus,
+   * `true` = immer an, oder `CullingOptions`. Wirkt erst ab P23; bis dahin sind immer alle Nodes gemountet.
+   */
+  culling?: boolean | 'auto' | CullingOptions;
+  /**
+   * Geschaetzte Node-Groesse, solange ein Node weder gemessen ist noch `width/height` hat (FL-35).
+   * Default `{ width: 150, height: 40 }`.
+   */
+  estimatedNodeSize?: Size | ((node: FlowNode) => Size);
+}
+
+/** Feineinstellungen des Viewport-Cullings (FL-31, FL-34). */
+export interface CullingOptions {
+  /** Ab so vielen Nodes aktiv, wenn `culling: 'auto'`. Default `1000`. */
+  threshold?: number;
+  /** Ueberhang je Seite als Anteil des Viewports. Default `0.5`. */
+  overscan?: number;
+  /** Versteckte (nicht sichtbare, aber gemountete) Nodes, bevor ein LRU abbaut. Default `3000`. */
+  maxHidden?: number;
+  /** Neue Nodes je Frame (gestueckelter Erstaufbau). Default `150`. */
+  mountsPerFrame?: number;
+}
+
+/** Optionen von `flow.ensureVisible`. */
+export interface EnsureVisibleOptions {
+  /** Node danach fokussieren. Default `false`. */
+  focus?: boolean;
+  /** Mindestabstand zum Rand in Screen-Pixeln. Default `24`. */
+  padding?: number;
+  /** Animationsdauer in ms; `0`/fehlend = sofort. */
+  duration?: number;
 }
 
 /** Auswahl nach IDs. */
@@ -397,6 +449,12 @@ export interface Flow {
   zoomOut(): void;
   zoomTo(z: number): void;
   fitView(opts?: FitViewOptions): void;
+  /**
+   * Pannt minimal, bis der Node sichtbar ist (Etappe 2, FL-39); mountet ihn bei aktivem Culling und fokussiert
+   * ihn optional. `padding` in Screen-Pixeln Abstand zum Rand (Default 24), `duration` wie bei `setViewport`.
+   * Unbekannte ID: keine Wirkung.
+   */
+  ensureVisible(id: string, opts?: EnsureVisibleOptions): void;
   /** Screen-Koordinaten (relativ zum Container) nach Flow-Koordinaten. */
   screenToFlow(p: XY): XY;
   /** Flow-Koordinaten nach Screen-Koordinaten (relativ zum Container). */
@@ -668,6 +726,8 @@ export interface ViewportApi {
   zoomOut(): void;
   zoomTo(z: number): void;
   fitView(opts?: FitViewOptions): void;
+  /** Siehe `Flow.ensureVisible`. Default: minimaler Pan per `setViewport` (mit `duration` animiert). */
+  ensureVisible(id: string, opts?: EnsureVisibleOptions): void;
 }
 
 /** Interaktionsmodul (panzoom, drag, select, keyboard, connect): installiert sich und liefert den Cleanup. */
@@ -701,8 +761,62 @@ export interface FlowContext {
   announce(text: string): void;
   /** Aufgeloeste Sprache der UI-Texte (FL-30). */
   readonly locale: 'en' | 'de';
+  /** Spatial Index, Geometrie und Mount-Zustand (Etappe 2, FL-32..FL-35). Bis P23 ein Stub: alles gemountet. */
+  readonly culling: CullingApi;
+  /**
+   * Erweitert die Menge der gezogenen Nodes (Etappe 2, FL-42): laeuft nach der Selektion, Ergebnis wird
+   * dedupliziert und auf `draggable` gefiltert. Beispiel: Kommentar-Rahmen nimmt enthaltene Nodes mit.
+   */
+  dragExpanders: DragExpander[];
   /** Text des Cores nach Schluessel (nur `CORE` aus `i18n.ts`); Plugins bauen sich `translator()` mit eigenen Tabellen. */
   t(key: string, params?: Record<string, string | number>): string;
+}
+
+/** Erweitert die Drag-Menge: bekommt die IDs (Selektion bzw. gegriffener Node), liefert die zu ziehenden IDs. */
+export type DragExpander = (ids: readonly string[], ctx: FlowContext) => readonly string[];
+
+/**
+ * Raeumlicher Index (Etappe 2, FL-32): festes Raster (Zelle 256 Flow-px), O(1)-Update, Abfrage O(Zellen + Treffer).
+ * Rechtecke in Flow-Koordinaten; `query` liefert alle Rechtecke, die das Abfragerechteck schneiden
+ * (Beruehren der Kanten zaehlt nicht).
+ */
+export interface SpatialIndex {
+  /** Fuegt ein Rechteck ein oder ersetzt das vorhandene. */
+  set(id: string, r: Rect): void;
+  remove(id: string): void;
+  get(id: string): Rect | undefined;
+  /** IDs, deren Rechteck `r` schneidet. `out` wird geleert und wiederverwendet, falls angegeben. */
+  query(r: Rect, out?: string[]): string[];
+  readonly size: number;
+}
+
+/**
+ * `ctx.culling` (Etappe 2, FL-31..FL-35). Die Indizes werden immer gepflegt, auch ohne Culling.
+ * P22 liefert einen Stub (`active` false, `mounted` = alle Nodes); P23 ersetzt die Member.
+ */
+export interface CullingApi {
+  /** Rechtecke aller Nodes. */
+  readonly nodes: SpatialIndex;
+  /** Rechtecke aller Edges: Vereinigung beider Node-Rechtecke plus Rand fuer den Kurvenbauch. */
+  readonly edges: SpatialIndex;
+  /** Rechteck eines Nodes aus dem Store: Messung, sonst `width/height`, sonst `estimatedNodeSize` (FL-35). */
+  nodeRect(id: string): Rect | null;
+  /** Culling wirksam (Option und Schwelle). */
+  readonly active: ReadonlySignal<boolean>;
+  /** Nodes mit sichtbarem DOM. */
+  readonly mounted: ReadonlySignal<ReadonlySet<string>>;
+  /** LOD `far`: nur gepinnte Nodes mounten. */
+  readonly suppress: Signal<boolean>;
+  /** Haelt einen Node gemountet, bis die Rueckgabefunktion aufgerufen wird. */
+  pin(id: string): () => void;
+  /** Aufruf, wenn das Element eines Nodes erzeugt wird; Rueckgabe entfernt den Listener. */
+  onMount(cb: (id: string, el: HTMLElement) => void): () => void;
+  /** Aufruf, bevor das Element eines Nodes entfernt wird. */
+  onUnmount(cb: (id: string, el: HTMLElement) => void): () => void;
+  /** Intern: der Node-Layer meldet ein erzeugtes Element an die `onMount`-Listener. */
+  emitMount(id: string, el: HTMLElement): void;
+  /** Intern: der Node-Layer meldet ein zu entfernendes Element an die `onUnmount`-Listener. */
+  emitUnmount(id: string, el: HTMLElement): void;
 }
 
 /**
@@ -738,6 +852,28 @@ export interface BlueprintOptions {
   pinTypes: PinType[];
   /** Zyklen erlauben. Default: Daten `false`, Exec `true` (Schleifen). */
   allowCycles?: { data?: boolean; exec?: boolean };
+  /** Vorlagen fuer das Such-/Erstellmenue (Etappe 2, FL-40). Ohne Eintraege kein Menue. */
+  palette?: BlueprintTemplate[];
+  /** Taste, die das Menue an der Zeigerposition oeffnet (nur bei Fokus auf der Flaeche). Default `' '`; `false` = aus. */
+  quickAddKey?: string | false;
+  /** Reroute-Knoten (`bp-reroute`, Doppelklick auf Edge). Default `true` (FL-41). */
+  reroute?: boolean;
+}
+
+/** Node-Vorlage der Blueprint-Palette (FL-40). */
+export interface BlueprintTemplate {
+  /** Eindeutige ID der Vorlage. */
+  id: string;
+  /** Titel im Menue (ueber `messages` bzw. vom Host je Sprache lokalisiert). */
+  title: string;
+  /** Kategorie als Gruppenueberschrift. */
+  category?: string;
+  /** Zusaetzliche Suchbegriffe. */
+  keywords?: string[];
+  /** Node-Typ. Default `'blueprint'`. */
+  type?: string;
+  /** `data` des neuen Nodes; Pins bestimmen, ob die Vorlage zu einem Quell-Pin passt. */
+  data: BlueprintNodeData;
 }
 
 /** Farbname eines Blueprint-Node-Headers (Tabler-Farben, `--tblr-<farbe>-lt`). */

@@ -359,6 +359,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   aktiv, Teil der Nodes außerhalb des Viewports) zieht auch die gecullten Nodes mit (`flow.getNode` danach
   verschoben); Screenshot Light/Dark.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 600 Zeilen.
+- **Stand:** umgesetzt in PR #27
 
 ### P30 – Doku, Demos, Release 0.2.0
 - **Inhalt:** `docs/performance.md` (Etappe-2-Zahlen, Culling/LOD-Empfehlung, Faustregel ergänzt: „Plugins fragen

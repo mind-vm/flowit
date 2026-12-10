@@ -5,6 +5,15 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## [Unveröffentlicht]
 
+## [0.1.1] - 2026-12-10
+
+### Behoben
+- Web Component: Mit `defer` im Head (Element schon im DOM) baute sich `<flowit-editor>` noch während der IIFE auf,
+  bevor `window.Flowit` gesetzt war; `plugins` und `blueprint` schlugen mit "Plugin … ist nicht geladen" fehl. Die
+  IIFE registriert das Element jetzt in einer Microtask nach dem Setzen des Globals (P21). E2E für alle Ladevarianten.
+- `fitView`: Ohne explizites `padding` mindestens 64 px Rand je Seite (höchstens 25 %), damit die Controls in der
+  Ecke auf dem Handy keinen Node verdecken.
+
 ## [0.1.0] - 2026-12-10
 
 Erste Version, öffentlich unter MIT-Lizenz (P19). Zusammenfassung der PRs P1 bis P18:

@@ -36,15 +36,18 @@ export function nodesBounds(
 
 /**
  * Viewport, der `bounds` in einen Container der Groesse `size` einpasst und zentriert.
- * `padding` ist der Rand je Seite als Anteil der Containergroesse (Default 0.1);
+ * `padding` ist der Rand je Seite als Anteil der Containergroesse (Default 10 %, mindestens 64 px);
  * der Zoom wird auf `[minZoom, maxZoom]` (Default 0.1 / 4) geklemmt.
  */
 export function fitViewport(bounds: Rect, size: Size, opts: FitViewOptions = {}): Viewport {
-  const padding = opts.padding ?? 0.1;
+  // Ohne explizites `padding`: 10 % der Groesse, mindestens 64 px (hoechstens 25 %), damit Controls/MiniMap
+  // in den Ecken (ca. 12 px Abstand + 34 px Breite) nach fitView keinen Node verdecken, auch auf dem Handy.
+  const pad = (dim: number) =>
+    opts.padding !== undefined ? dim * opts.padding : Math.max(dim * 0.1, Math.min(64, dim * 0.25));
   const minZoom = opts.minZoom ?? 0.1;
   const maxZoom = opts.maxZoom ?? 4;
-  const availW = size.width * (1 - 2 * padding);
-  const availH = size.height * (1 - 2 * padding);
+  const availW = size.width - 2 * pad(size.width);
+  const availH = size.height - 2 * pad(size.height);
   const zx = bounds.width > 0 ? availW / bounds.width : Number.POSITIVE_INFINITY;
   const zy = bounds.height > 0 ? availH / bounds.height : Number.POSITIVE_INFINITY;
   const zoom = clampZoom(Math.min(zx, zy), minZoom, maxZoom);

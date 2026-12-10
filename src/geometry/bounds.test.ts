@@ -33,6 +33,14 @@ describe('fitViewport', () => {
     expect(c.y).toBeCloseTo(250, 10);
   });
 
+  it('Default-Rand mindestens 64 px, hoechstens 25 %', () => {
+    const phone = fitViewport({ x: 0, y: 0, width: 100, height: 100 }, { width: 390, height: 844 });
+    // Breite: 390 - 2*64 = 262 -> Zoom 2.62 (statt 3.12 bei 10 %)
+    expect(phone.zoom).toBeCloseTo(2.62, 10);
+    const tiny = fitViewport({ x: 0, y: 0, width: 100, height: 100 }, { width: 100, height: 100 });
+    expect(tiny.zoom).toBeCloseTo(0.5, 10);
+  });
+
   it('waehlt die engere Achse', () => {
     const vp = fitViewport({ x: 0, y: 0, width: 100, height: 400 }, size, { padding: 0 });
     expect(vp.zoom).toBeCloseTo(500 / 400, 10);

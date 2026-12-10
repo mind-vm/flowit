@@ -51,9 +51,10 @@ templ Page(title string) {
 }
 ```
 
-`flowit.css` kommt nach dem Tabler-CSS. `flowit.iife.js` darf mit `defer` im `<head>` stehen (empfohlen, lädt
-parallel) oder am Ende des `<body>`; seit P20 baut `<flowit-editor>` sich auch dann korrekt auf, wenn das Script ohne
-`defer` im Head steht, weil der Aufbau bis zum Ende des Parsens wartet. Die Reihenfolge zu den Tabler-Skripten ist
+`flowit.css` kommt nach dem Tabler-CSS. `flowit.iife.js` steht mit `defer` im `<head>` (empfohlen, lädt
+parallel); es geht auch am Ende des `<body>`, im Head ohne `defer` oder dynamisch nachgeladen. `<flowit-editor>` baut
+sich erst auf, wenn das Dokument geparst und `window.Flowit` (samt Plugins) gesetzt ist (ab 0.1.1; in 0.1.0 scheiterte
+`defer` mit "Plugin … ist nicht geladen"). Die Reihenfolge zu den Tabler-Skripten ist
 egal. `assets.Theme()` (Tabler-Themeskript) setzt `data-bs-theme` vor dem ersten Paint, sodass
 Hell/Dunkel im Editor mit der Seite wechselt.
 

@@ -188,8 +188,10 @@ Startdokument steht als `<script type="application/json">` im Element, die Pin-T
 `clipboard` im selben Attribut) Kopieren, Ausschneiden, Einfügen, Duplizieren. Eigene Einträge per Option `items`
 gibt es nur über JavaScript; ebenso `node-toolbar` und eigene Node-Typen.
 
-Der Aufbau erfolgt erst, wenn das Dokument geparst ist (`DOMContentLoaded`). Das Script darf daher im `<head>`
-auch ohne `defer` stehen; das JSON-Kind ist dann schon da. Ohne ESM-Bundle (IIFE) kommen die Plugins aus
+Der Aufbau erfolgt erst, wenn das Dokument geparst ist (`DOMContentLoaded`) und `window.Flowit` gesetzt ist.
+Empfohlen ist `<script defer src="flowit.iife.js">` im `<head>` (lädt parallel, das Element steht beim Ausführen
+schon im DOM). Ebenso gehen das Script im `<head>` ohne `defer`, am Ende des `<body>` und dynamisch nachgeladen;
+im ESM ruft man `defineFlowitEditor()` selbst auf. Ohne ESM-Bundle (IIFE) kommen die Plugins aus
 `Flowit.plugins`; im ESM übergibt man sie mit `defineFlowitEditor({ plugins: { controls, minimap } })`
 (Tokens in kebab-case oder camelCase).
 

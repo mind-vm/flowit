@@ -264,3 +264,76 @@ test('strikte CSP (kein unsafe-inline, style-src mit Nonce): Aufbau, Plugins, Ho
   ).toEqual([]);
   expect(consoleErrors).toEqual([]);
 });
+
+// --- P21: alle Ladevarianten (Aufbau erst nach dem Setzen von window.Flowit) ---
+
+const WC = `<flowit-editor plugins="controls minimap" blueprint>${DOC}</flowit-editor>`;
+const CSS = '<link rel="stylesheet" href="/dist/flowit.css">';
+
+/** Seite unter /wc-load; `head` und `body` frei, damit jede Ladevariante nachgestellt werden kann. */
+async function load(page: import('@playwright/test').Page, head: string, body: string) {
+  await page.route('**/wc-load', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<!doctype html><html><head><meta charset="utf-8">${CSS}${head}</head><body>${body}</body></html>`,
+    }),
+  );
+  await page.goto('/wc-load');
+}
+
+/** Aufbau samt Plugins und Blueprint, ohne `flowit:error` und ohne Konsolenfehler. */
+async function expectBuilt(page: import('@playwright/test').Page, errors: string[]) {
+  await page.waitForSelector('flowit-editor .flowit');
+  await expect(page.locator('flowit-editor .flowit-node')).toHaveCount(2);
+  await expect(page.locator('flowit-editor .flowit-controls')).toHaveCount(1);
+  await expect(page.locator('flowit-editor .flowit-minimap')).toHaveCount(1);
+  expect(await page.evaluate(() => (window as never as { wcErrors: string[] }).wcErrors)).toEqual(
+    [],
+  );
+  expect(errors).toEqual([]);
+}
+
+const listen = `<script>window.wcErrors=[];document.addEventListener('flowit:error',e=>window.wcErrors.push(e.detail.message));</script>`;
+
+test('Ladevariante: defer im Head, Element schon im DOM', async ({ page, consoleErrors }) => {
+  await load(page, `${listen}<script defer src="/dist/flowit.iife.js"></script>`, WC);
+  await expectBuilt(page, consoleErrors);
+});
+
+test('Ladevariante: Script im Head ohne defer', async ({ page, consoleErrors }) => {
+  await load(page, `${listen}<script src="/dist/flowit.iife.js"></script>`, WC);
+  await expectBuilt(page, consoleErrors);
+});
+
+test('Ladevariante: Script am Body-Ende', async ({ page, consoleErrors }) => {
+  await load(page, listen, `${WC}<script src="/dist/flowit.iife.js"></script>`);
+  await expectBuilt(page, consoleErrors);
+});
+
+test('Ladevariante: ESM mit defineFlowitEditor', async ({ page, consoleErrors }) => {
+  await load(
+    page,
+    `${listen}<script type="importmap">{"imports":{"@preact/signals-core":"/node_modules/@preact/signals-core/dist/signals-core.module.js"}}</script>`,
+    `${WC}<script type="module">
+      import * as F from '/dist/flowit.js';
+      F.defineFlowitEditor({ plugins: { controls: F.controls, minimap: F.minimap }, blueprint: F.blueprint });
+    </script>`,
+  );
+  await expectBuilt(page, consoleErrors);
+});
+
+test('Ladevariante: dynamisch nachgeladen, Element schon im DOM', async ({
+  page,
+  consoleErrors,
+}) => {
+  await load(
+    page,
+    listen,
+    `${WC}<script>setTimeout(() => {
+      const s = document.createElement('script');
+      s.src = '/dist/flowit.iife.js';
+      document.head.append(s);
+    }, 200);</script>`,
+  );
+  await expectBuilt(page, consoleErrors);
+});

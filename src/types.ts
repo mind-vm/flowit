@@ -128,7 +128,7 @@ export interface Connection {
 
 /** Optionen fuer `fitView` und `fitViewport`. */
 export interface FitViewOptions {
-  /** Rand um die Nodes als Anteil der Viewport-Groesse (React-Flow-artig). Default: `0.1`. */
+  /** Rand um die Nodes als Anteil der Viewport-Groesse (React-Flow-artig). Default: 10 %, mindestens 64 px (hoechstens 25 %), damit Controls in den Ecken frei bleiben. */
   padding?: number;
   /** Untergrenze des berechneten Zooms. Default: `FlowOptions.minZoom`. */
   minZoom?: number;

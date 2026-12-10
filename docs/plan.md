@@ -581,6 +581,7 @@ P1/P4/P8/P10/P15 (Plugins werden automatisch gefunden).
   (über API), Marker vorhanden, eigener Edge-Type rendert, Decorator-Klasse gesetzt.
 - **Dateien:** `src/render/edgeLayer.ts`, `src/css/edge.css`, `src/index.ts`, `examples/edges/**`,
   `tests/e2e/edges.spec.ts`. **Umfang:** ca. 500 Zeilen.
+- Stand: umgesetzt in PR #6
 
 ### P11 – Plugins Controls + MiniMap
 - **Inhalt:** `src/plugins/controls/` (Zoom +/−, Fit View, Lock = `readonly`; Tabler-Button-Optik über Tokens,

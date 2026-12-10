@@ -35,6 +35,7 @@ const PLUGIN_TOKENS = [
   'clipboard',
   'context-menu',
   'node-resizer',
+  'layout',
 ] as const;
 const camel = (s: string) => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 /** CSS-Laengen fuer `height`, wenn `CSS.supports` fehlt. */
@@ -77,6 +78,7 @@ const OBSERVED = [
   'height',
   'replace-on-max',
   'culling',
+  'layout-direction',
 ];
 
 const EMPTY: FlowJSON = { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } };
@@ -294,6 +296,10 @@ export class FlowitEditorElement extends HTMLElement {
       // Das Kontextmenue ohne eigene Eintraege nutzt das Clipboard-Plugin fuer Kopieren/Einfuegen.
       if (token === 'context-menu' && out.has('clipboard'))
         Object.assign(o, { clipboard: out.get('clipboard') });
+      // `layout-direction="TB"` setzt die Standardrichtung des Plugins `layout`.
+      const dir = this.getAttribute('layout-direction');
+      if (token === 'layout' && dir && ['LR', 'RL', 'TB', 'BT'].includes(dir.toUpperCase()))
+        Object.assign(o, { direction: dir.toUpperCase() });
       try {
         return factory(o);
       } catch (error) {

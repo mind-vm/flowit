@@ -395,6 +395,24 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
 
 ---
 
+## 4a. Nachträge (nach 0.2.0-Schnitt)
+
+Entscheidungen des Teamleads im Auftrag des Benutzers, 10.12.2026. FL-44 (IIFE-Budget 60 kB) setzt P35 in `scripts/size.mjs`;
+P33 hat es vorab ebenfalls gesetzt, weil das Layout den Stand auf 54,7 kB hebt.
+
+### P33 – Auto-Layout (Plugin `layout`)
+
+| ID | Entscheidung |
+|---|---|
+| FL-45 | **Richtungen** `LR`, `RL`, `TB`, `BT` vollständig (`layoutLayered`/`layoutGraph`, `flow.layout`, Builder `graph({ direction })`). |
+| FL-46 | **Node-Hinweise** in `node.layout` (optional, im FlowJSON gespeichert, in Schema und `validate`): `rank: 'first' \| 'last' \| number`, `place: 'before' \| 'after' \| 'below'` relativ zum Parent (Quelle der ersten eingehenden Edge, bei Blueprint bevorzugt Exec), `sameRank: '<id>'`, `fixed: true`, `order: number`. Widersprüche werden deterministisch aufgelöst (`rank` vor `sameRank` vor `place`, Zyklen, unbekannte Referenzen) und als Warnungen zurückgegeben. `FlowNode.layout` ist dafür Teil von Store, `node.update` und `toJSON` (Schnittstellenänderung, additiv). |
+| FL-47 | **Blueprint:** Exec-Edges haben Vorrang (Exec-Pfad gerade, gleiche Querposition über die Lage des Exec-Pins); die Ordnung innerhalb der Ebene folgt der Pin-Reihenfolge. |
+| FL-48 | **Kommentar-Rahmen** bleiben zusammen (Inhalt wird als Cluster gelegt) und werden danach an den Inhalt angepasst (Bounding-Box + Rand); Reroute-Knoten sind kleine Nodes. |
+| FL-49 | **Plugin `layout`:** `flow.layout(opts)` (additive, optionale Methode, nur mit installiertem Plugin) → ein ChangeSet, optional animiert über transiente Changes (~250 ms, `prefers-reduced-motion` respektiert), danach optional `fitView`; `selectionOnly` ordnet nur die Auswahl, der Rest ist fix. Controls: Option `showLayout` (Button „Anordnen“), Kontextmenü-Eintrag, Tastenkürzel `Mod+Shift+L`; Web Component: Token `layout`, Attribut `layout-direction`. |
+| FL-50 | **Grenzen:** kein Edge-Routing, kein elkjs; ein elk-Adapter ist ein späteres optionales Plugin. Das Layout liegt nicht im Core (Core-Budget unberührt, Plugin `layout` 1,5 kB, Engine zählt zur IIFE). |
+
+---
+
 ## 5. Ausblick (c): React-Flow-Abgleich, grob
 
 - **Edge-Reconnect:** Ende einer selektierten Edge greifen (Griff im Overlay), über die Connect-Logik aus P7 neu

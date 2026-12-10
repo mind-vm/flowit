@@ -16,7 +16,7 @@ Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entschei
   Unter 1.000 Nodes ändert sich nichts. `flow.ensureVisible(id)` mountet einen Node gezielt.
 - Die Standardsprache der Oberfläche ist seit 0.1.0 **Englisch**; `locale` bzw. `lang` am Vorfahren
   setzt die Sprache, `de` bleibt voll unterstützt.
-- Größenbudgets (gzip): Core 26 kB, **IIFE 50 kB** (vorher 35), CSS 7 kB, je Plugin 5 kB (Blueprint 8 kB).
+- Größenbudgets (gzip): Core 26 kB, **IIFE 60 kB** (vorher 35, FL-44), CSS 7 kB, je Plugin 5 kB (Blueprint 8 kB).
 
 ### Hinzugefügt
 - Viewport-Culling mit Spatial Index (P22, P23): 10.000 Nodes / 10.000 Edges, Erstaufbau < 2 s, Hover ≤ 5 ms je
@@ -33,6 +33,15 @@ Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entschei
   Gesamtdemo mit Kommentar-Rahmen, Suchmenü und Detailstufen (P30).
 - Doku: Performance-Kapitel Etappe 2 mit Messwerten und bekannten Grenzen, Plugins `lod`/`comment`, Blueprint-Suchmenü
   und Reroute, Attribute `culling` und `plugins="lod"` für templ.
+
+- Auto-Layout (P33): Plugin `layout` mit `flow.layout({ direction, spacing, animate, selectionOnly, fitView })` (ein
+  Undo-Schritt, optional animiert, `prefers-reduced-motion` wird beachtet), Tastenkürzel `Mod+Shift+L`, Button
+  „Anordnen“ (`controls({ showLayout: true })`), Kontextmenü-Eintrag, Token `layout` und Attribut `layout-direction`
+  der Web Component. Richtungen `LR`, `RL`, `TB`, `BT`; Hinweise je Node in `node.layout` (`rank`, `place`,
+  `sameRank`, `fixed`, `order`, im Schema und in `validate`); Exec-Vorrang und Pin-Reihenfolge bei Blueprint;
+  Kommentar-Rahmen werden um ihren Inhalt neu gezogen. Der Builder kennt `graph({ direction })` und `node(id, { layout })`,
+  `Flowit.layoutGraph` gibt Rahmen-Größen und Warnungen zurück. Doku: `docs/layout.md`, Demo `examples/layout/`.
+- `FlowNode.layout` ist Teil des Dokuments: `toJSON`/`fromJSON`, `node.update` und Clipboard erhalten es.
 
 ### Behoben
 - Exec-Pins und Exec-Edges waren im Dark-Mode ohne Tabler kaum sichtbar (Dark-Fallback-Tokens in `blueprint.css`).

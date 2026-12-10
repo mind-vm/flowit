@@ -1,0 +1,88 @@
+/* flowit: context-menu (P14). Tabler-dropdown-menu-Optik ueber Tokens, funktioniert auch ohne Tabler. */
+.flowit {
+  --flowit-menu-bg: var(--tblr-bg-surface, #fff);
+  --flowit-menu-color: var(--tblr-body-color, #182433);
+  --flowit-menu-border: var(--tblr-border-color-translucent, rgba(24, 36, 51, 0.12));
+  --flowit-menu-radius: var(--tblr-border-radius, 4px);
+  --flowit-menu-shadow: var(--tblr-shadow-dropdown, 0 16px 24px rgba(24, 36, 51, 0.16));
+  --flowit-menu-hover-bg: var(--tblr-active-bg, rgba(32, 107, 196, 0.06));
+  --flowit-menu-muted: var(--tblr-secondary, #667382);
+}
+[data-bs-theme="dark"] .flowit,
+.flowit[data-bs-theme="dark"] {
+  --flowit-menu-bg: var(--tblr-bg-surface, #182433);
+  --flowit-menu-color: var(--tblr-body-color, #dce1e7);
+  --flowit-menu-border: var(--tblr-border-color-translucent, rgba(255, 255, 255, 0.12));
+  --flowit-menu-hover-bg: var(--tblr-active-bg, rgba(255, 255, 255, 0.06));
+  --flowit-menu-muted: var(--tblr-secondary, #8b97ab);
+}
+.flowit .flowit-context-menu {
+  position: absolute;
+  display: block;
+  z-index: 10;
+  min-width: 12rem;
+  margin: 0;
+  padding: 0.25rem;
+  color: var(--flowit-menu-color);
+  background: var(--flowit-menu-bg);
+  border: 1px solid var(--flowit-menu-border);
+  border-radius: var(--flowit-menu-radius);
+  box-shadow: var(--flowit-menu-shadow);
+  font-size: var(--flowit-font-size);
+  cursor: default;
+  inset: auto;
+  transform: none;
+}
+.flowit .flowit-context-menu .flowit-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--flowit-menu-radius) - 1px);
+  cursor: pointer;
+}
+.flowit .flowit-context-menu .flowit-menu-item:hover,
+.flowit .flowit-context-menu .flowit-menu-item:focus-visible {
+  background: var(--flowit-menu-hover-bg);
+  outline: none;
+}
+.flowit .flowit-context-menu .flowit-menu-item:focus-visible {
+  box-shadow: var(--flowit-focus-ring);
+}
+.flowit .flowit-context-menu .flowit-menu-item:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: transparent;
+}
+.flowit .flowit-context-menu .flowit-menu-item.is-danger {
+  color: var(--flowit-danger);
+}
+.flowit .flowit-context-menu .flowit-menu-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--flowit-menu-muted);
+}
+.flowit .flowit-context-menu .is-danger .flowit-menu-icon {
+  color: inherit;
+}
+.flowit .flowit-context-menu .flowit-menu-label {
+  flex: 1;
+}
+.flowit .flowit-context-menu .flowit-menu-shortcut {
+  margin-left: 1rem;
+  color: var(--flowit-menu-muted);
+  font-size: 0.75rem;
+}
+.flowit .flowit-context-menu .dropdown-divider {
+  height: 0;
+  margin: 0.25rem 0;
+  border: 0;
+  border-top: 1px solid var(--flowit-menu-border);
+}

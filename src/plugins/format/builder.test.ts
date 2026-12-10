@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
+import { layoutLayered } from '../../layout/layered.ts';
 import type { PinType } from '../../types.ts';
 import { graph } from './builder.ts';
-import { layoutLayered } from './layout.ts';
 import { validate } from './validate.ts';
 
 const schema = JSON.parse(

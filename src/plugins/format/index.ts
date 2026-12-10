@@ -3,6 +3,14 @@
  * Haengt nicht am Core-Bundle (Core-Budget unberuehrt); `src/iife.ts` hebt die Funktionen zusaetzlich auf
  * `Flowit.validate` / `Flowit.graph` / `Flowit.createGraph`.
  */
+
+export {
+  estimateSize,
+  type LayoutDirection,
+  type LayoutNode,
+  type LayoutOptions,
+  layoutLayered,
+} from '../../layout/layered.ts';
 export {
   type BlueprintSpec,
   createGraph,
@@ -13,7 +21,6 @@ export {
   type NodeSpec,
   type PinSpec,
 } from './builder.ts';
-export { estimateSize, type LayoutNode, type LayoutOptions, layoutLayered } from './layout.ts';
 export {
   type ValidateNodeType,
   type ValidateOptions,

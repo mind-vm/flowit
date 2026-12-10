@@ -29,6 +29,13 @@ export const test = base.extend<{ consoleErrors: string[] }>({
     await use(errors);
   },
   page: async ({ page }, use) => {
+    // "ResizeObserver loop completed with undelivered notifications" ist nur ein window-`error`-Event und fehlt
+    // in `pageerror`/`console`; als Konsolenfehler melden, damit `consoleErrors` es sieht (Messung in rAF, P30).
+    await page.addInitScript(() => {
+      window.addEventListener('error', (e) => {
+        if (/ResizeObserver loop/.test(e.message)) console.error(`window error: ${e.message}`);
+      });
+    });
     await page.route(
       /^https:\/\/(cdn\.jsdelivr\.net|unpkg\.com)\/npm\/@tabler\/core[^/]*\/dist\//,
       async (route) => {

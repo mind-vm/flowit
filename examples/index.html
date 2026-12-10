@@ -25,7 +25,7 @@
     <script>
       // Liste der Demos; tests/e2e/examples.spec.ts öffnet jeden Eintrag.
       const demos = [
-        ['full', 'Gesamtdemo', 'Tabler-Seite mit Palette, Editor, Inspector, Speichern/Laden, Standard- und Blueprint-Modus.'],
+        ['full', 'Gesamtdemo', 'Tabler-Seite mit Palette, Editor, Inspector, Speichern/Laden, Standard- und Blueprint-Modus, Kommentar-Rahmen, Suchmenü und Detailstufen (LOD).'],
         ['basic', 'Basic', 'Kleinster Aufbau: createFlow mit zwei Nodes über das IIFE-Bundle.'],
         ['style', 'Stil-Referenz', 'Nodes, Handles und Edges im Tabler-Stil, mit und ohne Tabler.'],
         ['panzoom', 'Pan & Zoom', 'Mausrad, Pinch, Drag auf der Fläche, Fit View, Animation.'],
@@ -39,15 +39,17 @@
         ['comfort-menu', 'Copy/Paste und Kontextmenü', 'Strg+C/X/V/D, Rechtsklick-Menü.'],
         ['history', 'Undo/Redo', 'Plugin history: Strg+Z, Strg+Shift+Z, Schaltflächen.'],
         ['web-component', 'Web Component', '<flowit-editor> ohne Build, JSON eingebettet, Formularfeld.'],
+        ['blueprint-comfort', 'Blueprint-Komfort', 'Suchmenü (Pin ins Leere ziehen, Leertaste), Reroute-Knoten, Kommentar-Rahmen, Undo/Redo.'],
         ['stress', 'Stress-Demo', 'Viele Nodes: Leistung beim Pannen und Ziehen.'],
+        ['stress-lod', 'Stress: 10.000 Nodes mit Culling und LOD', 'Viewport-Culling (auto) und Detailstufen bei 10.000 Nodes und 10.000 Edges; Parameter in der Stress-Demo.', '/examples/stress/?nodes=10000&edges=10000&lod=1&culling=auto&minimap=1'],
       ];
       const host = document.getElementById('demos');
-      for (const [id, title, text] of demos) {
+      for (const [id, title, text, href] of demos) {
         const col = document.createElement('div');
         col.className = 'col-md-6 col-lg-4';
         const card = document.createElement('a');
         card.className = 'card card-link card-link-pop h-100';
-        card.href = `/examples/${id}/`;
+        card.href = href ?? `/examples/${id}/`;
         card.dataset.demo = id;
         const body = document.createElement('div');
         body.className = 'card-body';

@@ -154,7 +154,7 @@ Nodes ohne `position` ordnet `toJSON()` an (`layout: 'layered'`, Default; `graph
    `spacing: { gapX: 80, gapY: 40 }`; jede Spalte ist vertikal zentriert.
 
 Das Layout ist deterministisch und bewusst klein (kein elkjs). Ein vollwertiges Auto-Layout-Plugin (Etappe c) bleibt
-offen; die Funktion steht als `layoutLayered(nodes, edges, opts)` zur Verfügung.
+offen; die Funktion steht als `layoutLayered(nodes, edges, opts)` zur Verfügung (pures Modul `src/layout/layered.ts`, getrennt vom Builder, mit den Schritten `assignRanks`, `orderRanks`, `assignCoordinates`; `opts.direction` ist vorbereitet, umgesetzt ist nur `LR`).
 
 ## 5. Go-Seite
 

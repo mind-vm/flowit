@@ -15,7 +15,33 @@ benannte Exporte. Die Gesamtdemo (`examples/full/`) nutzt alle zusammen.
 | `clipboard` | `clipboard({ offset, pasteAtPointer })` | Strg+C/X/V/D; API `copy`, `cut`, `paste(pos)`, `duplicate` | `comfort-menu` |
 | `contextMenu` | `contextMenu({ items, selectOnOpen })` | Kontextmenü für Node, Edge, Fläche | `comfort-menu` |
 | `history` | `history({ maxSize, mergeMs, onChange })` | Undo/Redo (Strg+Z, Strg+Shift+Z, Strg+Y); API `undo`, `redo`, `canUndo`, `subscribe` | `history` |
-| `blueprint` | `blueprint({ pinTypes, allowCycles })` | Exec-/Daten-Pins, [Blueprint](blueprint.md) | `blueprint` |
+| `blueprint` | `blueprint({ pinTypes, allowCycles, palette, quickAddKey, reroute })` | Exec-/Daten-Pins, Suchmenü, Reroute, [Blueprint](blueprint.md) | `blueprint`, `blueprint-comfort` |
+| `lod` | `lod({ simple, far, hysteresis, color })` | Detailstufen nach Zoom: `simple` (< 0,6) nur Titel, `far` (< 0,3) reine Übersicht | `stress` (`?lod=1`), `full` |
+| `comment` | `comment({ colors, defaultColor, key })`, API `createAround(ids, data?)` | Kommentar-Rahmen: gruppiert Nodes optisch und bewegt sie mit; Taste `c` legt einen Rahmen um die Auswahl | `blueprint-comfort`, `full` |
+
+### `lod`
+
+Opt-in, wirkt ohne weitere Einstellung. Unter Zoom 0,6 (`simple`) bleiben Titel und Kopfzeile, Handles, Formulare,
+Edge-Labels, Marker und Schatten verschwinden. Unter 0,3 (`far`) ist der Editor eine **reine Übersicht**: ein SVG mit
+Sammelpfaden statt HTML-Nodes; Pan, Zoom, Klick-Auswahl und Box-Select funktionieren, Doppelklick zoomt auf 1, aber
+einzelne Nodes lassen sich dort weder ziehen noch verbinden, bis man hineinzoomt. Die Stufe wechselt am Gestenende
+(Zurückschalten mit 10 % Hysterese). Die Farbe eines Nodes in der Übersicht kommt aus `color(node)`, sonst aus
+`data.color` (Tabler-Farbname, Blueprint). Mit der Web Component: `plugins="lod"`. Ohne Culling kostet ein Stufenwechsel
+bei 2.000 Nodes 226–647 ms, siehe [Performance](performance.md).
+
+### `comment`
+
+Der Rahmen ist ein normaler Node vom Typ `comment` hinter allen anderen (`zIndex` −1) und liegt im Dokument
+(`data: { title, color }`, `width`/`height`). Ziehen an der Kopfzeile bewegt alle enthaltenen Nodes samt Kanten in einem
+Undo-Schritt mit (auch gecullte). Titel per Doppelklick bearbeiten (Enter übernimmt, Esc verwirft), Farbe über die Punkte
+in der Kopfzeile, Größe über die Eckgriffe. Nur per JavaScript (ESM oder `Flowit.plugins.comment.comment()`), nicht als
+Token der Web Component.
+
+```js
+const c = plugins.comment.comment({ defaultColor: 'blue' });
+const flow = createFlow(el, { plugins: [c] });
+c.createAround(['a', 'b'], { title: 'Berechnung' });
+```
 
 Optionen im Detail: Typen `ControlsOptions` usw. in `dist/types/` und die Kommentare in
 `src/plugins/<name>/index.ts`.
@@ -57,6 +83,8 @@ dort ein, statt den Kern zu ändern:
 | `ctx.layers` | DOM-Schichten; `ctx.layers.ui` ist unbewegt (Controls, MiniMap, Menüs) |
 | `ctx.emit`, `ctx.announce(text)` | Events auslösen, Text für die Screenreader-Live-Region |
 | `ctx.measureNode(id)` | Node nach Layoutänderung neu vermessen |
+| `ctx.culling` | Geometrie und Mount-Zustand: `nodeRect(id)`, Indizes `nodes`/`edges` (`query(rect)`), `mounted`, `active`, `pin(id)` (Node gemountet halten), `onMount(cb)`/`onUnmount(cb)` (Elemente nachträglich dekorieren), `suppress` (nur `lod`). Geometrie nie über das DOM abfragen: gecullte Nodes haben kein Element |
+| `ctx.dragExpanders` | Funktionen `(ids, ctx) => ids`, die die Menge der gezogenen Nodes erweitern (der Kommentar-Rahmen nimmt so seinen Inhalt mit) |
 
 Regeln für Plugins im Repo: Ordner `src/plugins/<name>/index.ts` (der Build findet ihn selbst), Styles in
 `<name>.css` mit `--flowit-*`-Tokens, Klassen `flowit-*`, kein `innerHTML`, Dokumentänderungen immer als Changes

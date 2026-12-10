@@ -108,6 +108,18 @@ also lässt sich per `hx-trigger="flowit:changes from:closest flowit-editor"` od
 Für htmx gibt es zusätzlich das native `change`-Event, das nur nach endgültigen Änderungen (nicht während eines
 Drags) feuert: `hx-trigger="change"` genügt, ohne Filter-Ausdruck (der bräuchte `eval` und scheitert an der CSP).
 
+**Große Flows:** `culling` (`auto` | `on` | `off`, Default `auto` ab 1.000 Nodes) und der Plugin-Token `lod`
+(Detailstufen nach Zoom, siehe [Plugins](plugins.md)) gehören ans Element:
+
+```templ
+<flowit-editor name={ name } culling="auto" plugins="controls minimap lod history" height="640px">
+	@templ.JSONScript(name+"-data", doc)
+</flowit-editor>
+```
+
+`culling="off"` stellt das Verhalten vor 0.2.0 her (alle Nodes im DOM). Der Kommentar-Rahmen (`comment`) und das
+Blueprint-Suchmenü brauchen JavaScript-Optionen und sind kein Token; Blueprint-Pins kommen wie unten als JSON.
+
 Für den Blueprint-Modus: Attribut `blueprint` und die Pin-Typen als zweites JSON mit `data-pin-types`
 ([Blueprint](blueprint.md)).
 

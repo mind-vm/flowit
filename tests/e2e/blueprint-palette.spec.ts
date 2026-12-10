@@ -99,6 +99,7 @@ test('Ziehen ins Leere oeffnet das Menue am Drop-Punkt, nur kompatible Eintraege
       'HTTP-Request',
       'LLM-Aufruf',
       'Sequenz',
+      'Umleitung',
       'Verzweigung',
       'Verzögerung',
     ].sort(),
@@ -300,4 +301,50 @@ test('Doku-Screenshot Palette Handy', async ({ page }) => {
   await expect(menu(page)).toBeVisible();
   await menu(page).locator('input').fill('ver');
   await docShot(page, 'docs/screenshots/p27/palette-mobile-light.png');
+});
+
+test('Reroute ist Eintrag der Palette: Pin-Typ vom Quell-Pin, Mitte am Drop-Punkt, ein Undo', async ({
+  page,
+  consoleErrors,
+}) => {
+  await open(page);
+  const before = await counts(page);
+  const from = await handle(page, 'cmp', 'result'); // boolean
+  const to = await emptySpot(page);
+  await dragTo(page, from, to);
+  await expect(menu(page)).toBeVisible();
+  await menu(page).locator('input').fill('umleit');
+  expect(await titles(page)).toEqual(['Umleitung']);
+  await page.keyboard.press('Enter');
+  await expect(menu(page)).toHaveCount(0);
+  const after = await page.evaluate(() => {
+    const f = (window as never as W).flow as unknown as {
+      getNodes(): { id: string; type: string; data: { pins: { dataType: string }[] } }[];
+      getEdges(): { source: string; target: string }[];
+    };
+    const rr = f.getNodes().find((n) => n.type === 'bp-reroute');
+    return {
+      nodes: f.getNodes().length,
+      edges: f.getEdges().length,
+      types: rr?.data.pins.map((p) => p.dataType),
+      id: rr?.id,
+      linked: f.getEdges().some((e) => e.source === 'cmp' && e.target === rr?.id),
+    };
+  });
+  expect(after.nodes).toBe(before.nodes + 1);
+  expect(after.edges).toBe(before.edges + 1);
+  expect(after.types).toEqual(['boolean', 'boolean']);
+  expect(after.linked).toBe(true);
+  const box = (await page.locator(`.flowit-node[data-id="${after.id}"]`).boundingBox()) as {
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  };
+  expect(Math.abs(box.x + box.width / 2 - to.x)).toBeLessThanOrEqual(4);
+  expect(Math.abs(box.y + box.height / 2 - to.y)).toBeLessThanOrEqual(4);
+  await page.locator('.flowit').focus();
+  await page.keyboard.press('Control+z');
+  expect(await counts(page)).toEqual(before);
+  expect(consoleErrors).toEqual([]);
 });

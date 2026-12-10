@@ -10,6 +10,7 @@
  * Fehlende Positionen ordnet `layout: 'layered'` an (Default, `layout: false` schaltet ab).
  */
 
+import { estimateSize, type LayoutOptions, layoutLayered } from '../../layout/layered.ts';
 import type {
   BlueprintColor,
   BlueprintField,
@@ -21,7 +22,6 @@ import type {
   Viewport,
   XY,
 } from '../../types.ts';
-import { estimateSize, type LayoutOptions, layoutLayered } from './layout.ts';
 import { type ValidateOptions, type ValidationResult, validate } from './validate.ts';
 
 export type LayoutMode = 'layered' | false;

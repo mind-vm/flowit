@@ -174,6 +174,7 @@ test('Titel editieren (Enter, Escape) und Farbe wechseln, je ein Undo-Schritt', 
   await input.fill('Berechnung');
   await page.keyboard.press('Enter');
   await expect(title).toHaveText('Berechnung');
+  await expect(el).toBeFocused(); // Fokus kehrt per setTimeout zurueck; erst danach gilt Strg+Z dem Editor
   expect(((await frames(page))[0] as N).data.title).toBe('Berechnung');
   // Undo des Umbenennens: genau ein Schritt.
   await page.keyboard.press('Control+z');

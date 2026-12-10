@@ -668,7 +668,7 @@ Stand: umgesetzt in PR #9
 - **Akzeptanz:** Drag, Resize, Connect mit `replaceOnMax`, Löschen mit Kaskade und Paste je ein Schritt;
   Unit-Tests am Plugin, E2E `tests/e2e/history.spec.ts`.
 - **Dateien:** `src/plugins/history/**`, `examples/history/**`, Spec.
-- **Stand:** in Arbeit.
+- **Stand:** umgesetzt in PR #17.
 
 ### Ausblick (Stufe 3/4, nicht geplant)
 - Undo/Redo auf Basis der Changes (`invertChange`, `origin: 'history'`)

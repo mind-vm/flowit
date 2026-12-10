@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Pan &amp; Zoom</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit – Pan &amp; Zoom</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Ziehen im Leeren pannt, Mausrad/Pinch zoomt. Der Node „Notiz“ hat ein scrollbares
+          <code>.nowheel</code>-Feld, „Fixiert“ ist <code>.nopan</code>.
+          <button id="fit" type="button" class="btn btn-sm">Fit View (animiert)</button>
+          <button id="scroll" type="button" class="btn btn-sm">panOnScroll an/aus</button>
+        </p>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, h } = window.Flowit;
+      const noteType = {
+        handles: [{ id: 'out', kind: 'source', side: 'right' }],
+        render(node, el) {
+          const box = h('div', { class: 'nowheel', id: 'nowheel-box' });
+          box.style.cssText = 'height:50px;width:140px;overflow:auto;font-size:12px';
+          for (let i = 0; i < 20; i++) box.append(h('div', {}, `Zeile ${i + 1}`));
+          el.append(h('div', { class: 'flowit-node-title' }, node.data.label ?? ''), box);
+        },
+      };
+      const lockedType = {
+        handles: [{ id: 'in', kind: 'target', side: 'left' }],
+        render(node, el) {
+          el.classList.add('nopan');
+          el.append(h('div', { class: 'flowit-node-title' }, node.data.label ?? ''));
+        },
+      };
+      const flow = createFlow(document.getElementById('canvas'), {
+        nodeTypes: { note: noteType, locked: lockedType },
+        fitView: true,
+        panOnScroll: location.search.includes('scroll=1'),
+        nodes: [
+          { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Start' } },
+          { id: 'n', type: 'note', position: { x: 300, y: 0 }, data: { label: 'Notiz' } },
+          { id: 'l', type: 'locked', position: { x: 600, y: 120 }, data: { label: 'Fixiert' } },
+        ],
+        edges: [{ id: 'e1', source: 'a', sourceHandle: 'out', target: 'l', targetHandle: 'in' }],
+      });
+      window.flow = flow;
+      document.getElementById('fit').onclick = () => flow.fitView({ duration: 300 });
+      document.getElementById('scroll').onclick = () => {
+        location.search = location.search ? '' : '?scroll=1';
+      };
+    </script>
+  </body>
+</html>

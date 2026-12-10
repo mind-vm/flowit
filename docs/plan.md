@@ -588,6 +588,7 @@ Stand: umgesetzt in PR #9
 - Stand: umgesetzt in PR #6
 
 ### P11 – Plugins Controls + MiniMap
+- **Stand:** umgesetzt in PR #10
 - **Inhalt:** `src/plugins/controls/` (Zoom +/−, Fit View, Lock = `readonly`; Tabler-Button-Optik über Tokens,
   Icons als inline-SVG per DOM-API, Position per Option), `src/plugins/minimap/` (eigenes SVG in `ctx.layers.ui`,
   Rechtecke je Node, Viewport-Rechteck, Klick/Drag verschiebt Viewport, Pin-/Node-Farbe per Callback);

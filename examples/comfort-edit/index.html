@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Box-Select und Helper Lines</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Box-Select und Helper Lines</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Shift+Ziehen im Leeren wählt per Box (Strg/Cmd erweitert), Ziehen ohne Shift verschiebt die Fläche.
+          Beim Verschieben eines einzelnen Nodes rastet er an Kanten und Mitten anderer Nodes ein.
+        </p>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow } = window.Flowit;
+      const { boxSelect } = window.Flowit.plugins.boxSelect;
+      const { helperLines } = window.Flowit.plugins.helperLines;
+      const mode = new URLSearchParams(location.search).get('mode') === 'full' ? 'full' : 'partial';
+      const n = (id, x, y, label) => ({ id, type: 'default', position: { x, y }, data: { label } });
+      const flow = createFlow(document.getElementById('canvas'), {
+        nodes: [
+          n('a', 40, 40, 'A'), n('b', 300, 40, 'B'), n('c', 300, 200, 'C'),
+          n('d', 560, 120, 'D'), n('e', 40, 240, 'E'),
+        ],
+        edges: [
+          { id: 'e1', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' },
+          { id: 'e2', source: 'b', sourceHandle: 'out', target: 'd', targetHandle: 'in' },
+        ],
+        plugins: [boxSelect({ mode }), helperLines()],
+      });
+      window.flow = flow;
+    </script>
+  </body>
+</html>

@@ -156,6 +156,8 @@ export class FlowitEditorElement extends HTMLElement {
   #messages: Record<string, string> | null = null;
   /** Laeuft gerade `Flowit.loadPlugins` fuer fehlende Plugins (P37)? */
   #loading = false;
+  /** Nachladen ist fehlgeschlagen: danach ohne die fehlenden Plugins aufbauen, nicht erneut versuchen. */
+  #loadFailed = false;
 
   /** Die Flow-Instanz; `null`, solange das Element nicht im DOM haengt. */
   get flow(): Flow | null {
@@ -234,6 +236,7 @@ export class FlowitEditorElement extends HTMLElement {
       this.#applyHeight();
       return;
     }
+    if (name === 'plugins' || name === 'blueprint') this.#loadFailed = false;
     if (old === val || !this.#flow) return;
     if (name === 'readonly') this.#flow.setReadonly(flag(this, 'readonly'));
     else if (name === 'name') this.#syncInput();
@@ -399,7 +402,7 @@ export class FlowitEditorElement extends HTMLElement {
     const load = (globalThis as { Flowit?: { loadPlugins?: (n: string[]) => Promise<void> } })
       .Flowit?.loadPlugins;
     const missing = this.#missing();
-    if (missing.length === 0 || !load) return false;
+    if (missing.length === 0 || !load || this.#loadFailed) return false;
     if (this.#loading) return true;
     this.#loading = true;
     this.setAttribute('aria-busy', 'true');
@@ -409,6 +412,7 @@ export class FlowitEditorElement extends HTMLElement {
       if (this.isConnected && !this.#flow) this.#mount();
     };
     load(missing).then(done, (error) => {
+      this.#loadFailed = true;
       this.#fail(
         error instanceof Error ? error.message : 'Plugins konnten nicht geladen werden',
         error,

@@ -37,14 +37,9 @@ export function createPluginLoader(env: PluginLoaderEnv): (names: string[]) => P
     const p = new Promise<void>((resolve, reject) => {
       const fail = (why: string) => {
         pending.delete(name);
-        reject(new Error(`[flowit] Plugin "${name}" konnte nicht geladen werden: ${why}`));
+        reject(new Error(`[flowit] Plugin "${name}": ${why}`));
       };
-      let url: string;
-      try {
-        url = new URL(`${name}.iife.js`, env.base()).href;
-      } catch {
-        return fail(`ungueltige Basis-URL "${env.base()}"`);
-      }
+      const url = new URL(`${name}.iife.js`, env.base()).href;
       const s = document.createElement('script');
       s.src = url;
       s.async = true;
@@ -58,11 +53,11 @@ export function createPluginLoader(env: PluginLoaderEnv): (names: string[]) => P
       s.addEventListener('load', () => {
         s.remove();
         if (env.registry()?.[key]) resolve();
-        else fail(`${url} hat sich nicht als Flowit.plugins.${key} angemeldet`);
+        else fail(`${url} did not register`);
       });
       s.addEventListener('error', () => {
         s.remove();
-        fail(`${url} (Netzwerkfehler, falscher Hash oder von der CSP blockiert)`);
+        fail(`${url} failed (network, SRI or CSP)`);
       });
       (env.inject ?? ((el) => document.head.append(el)))(s);
     });

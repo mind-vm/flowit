@@ -81,11 +81,17 @@ JavaScript ausstatten; die Sprache der Oberfläche folgt `<html lang>` (Default 
 entscheidet der Benutzer. `npm run build` erzeugt `dist/flowit.js` (ESM), `dist/flowit.iife.js`,
 `dist/flowit.css` und `dist/types/` (`.d.ts`).
 
+## Laden: eine Datei oder Core + Plugins
+
+`dist/flowit.iife.js` enthält alles. Für Seiten, die nur laden sollen, was sie brauchen, gibt es
+`dist/flowit.core.iife.js` plus `dist/plugins/<name>.iife.js`; `Flowit.loadPlugins([...])` und das Attribut
+`plugins` der Web Component laden fehlende Plugins nach (Nonce, SRI). Siehe [`docs/loading.md`](docs/loading.md).
+
 ## Release-Dateien
 
 `npm run release:pack` baut und legt unter `release/<version>/` das npm-Archiv `flowit-<version>.tgz`,
-`flowit.js`, `flowit.iife.js`, `flowit.css`, `types.tgz` und `integrity.txt` (SHA-384 im SRI-Format für
-`flowit.iife.js` und `flowit.css`) ab, zum Hochladen als GitHub-Release-Assets. Es wird nichts veröffentlicht.
+`flowit.js`, `flowit.iife.js`, `flowit.core.iife.js`, `plugins/*.iife.js` (auch als `plugins.tgz`), `flowit.css`,
+`types.tgz`, `integrity.txt` und `integrity.json` (SHA-384 im SRI-Format für alle JS-Dateien und `flowit.css`) ab, zum Hochladen als GitHub-Release-Assets. Es wird nichts veröffentlicht.
 
 ## Dokumentation
 
@@ -96,6 +102,7 @@ entscheidet der Benutzer. `npm run build` erzeugt `dist/flowit.js` (ESM), `dist/
 | Blueprint-Modus: Pin-Typen, Kompatibilität, Node-Daten | [`docs/blueprint.md`](docs/blueprint.md) |
 | Plugins nutzen und schreiben, Erweiterungspunkte | [`docs/plugins.md`](docs/plugins.md) |
 | Sicherheit: XSS bei Render-Funktionen, CSP | [`docs/security.md`](docs/security.md) |
+| Laden: eine Datei, Core + Plugins, dynamisch (CSP, SRI) | [`docs/loading.md`](docs/loading.md) |
 | Einbindung in Go/templ-Apps mit tabler-templ | [`docs/templ.md`](docs/templ.md) |
 | Konzept und Plan | [`docs/fachkonzept.md`](docs/fachkonzept.md), [`docs/plan.md`](docs/plan.md) |
 | Änderungen | [`CHANGELOG.md`](CHANGELOG.md) |

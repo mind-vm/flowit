@@ -26,6 +26,9 @@
       "default": "./dist/flowit.js"
     },
     "./iife": "./dist/flowit.iife.js",
+    "./core-iife": "./dist/flowit.core.iife.js",
+    "./plugins/*": "./dist/plugins/*",
+    "./integrity.json": "./dist/integrity.json",
     "./css": "./dist/flowit.css",
     "./flowit.css": "./dist/flowit.css"
   },
@@ -33,6 +36,9 @@
     "dist/flowit.js",
     "dist/flowit.js.map",
     "dist/flowit.iife.js",
+    "dist/flowit.core.iife.js",
+    "dist/plugins",
+    "dist/integrity.json",
     "dist/flowit.css",
     "dist/types"
   ],

@@ -19,6 +19,7 @@
  */
 
 import type { ReadonlySignal, Signal } from '@preact/signals-core';
+import type { FlowLayoutOptions, FlowLayoutResult } from './layout/layered.ts';
 
 // ---------------------------------------------------------------------------
 // 1. Grundtypen und Datenmodell
@@ -38,6 +39,23 @@ export type Side = 'top' | 'right' | 'bottom' | 'left';
 
 /** Rechteck in Flow-Koordinaten (Ursprung links oben). */
 export type Rect = { x: number; y: number; width: number; height: number };
+
+/**
+ * Layout-Hinweise eines Nodes (P33, FL-46), im FlowJSON gespeichert und vom Auto-Layout (Plugin `layout`, Builder)
+ * gelesen. Alle Felder optional. Der Parent ist die Quelle der ersten eingehenden Edge (Blueprint: bevorzugt Exec).
+ */
+export interface NodeLayoutHints {
+  /** Ebene: `'first'` (erste), `'last'` (letzte) oder eine feste Ebenennummer (ab 0). */
+  rank?: 'first' | 'last' | number;
+  /** Relativ zum Parent: `'before'`/`'after'` = Ebene davor/danach, `'below'` = gleiche Ebene direkt unter dem Parent. */
+  place?: 'before' | 'after' | 'below';
+  /** Gleiche Ebene wie der Node mit dieser ID. */
+  sameRank?: string;
+  /** `true`: Position bleibt, andere Nodes werden darum herum gelegt. */
+  fixed?: boolean;
+  /** Reihenfolge innerhalb der Ebene (0 = zuerst). */
+  order?: number;
+}
 
 /**
  * Ein Node im Dokument. Serialisierbar (JSON); `width`/`height` sind gemessene Werte,
@@ -68,6 +86,8 @@ export interface FlowNode<T = unknown> {
   parentId?: string;
   /** Stapelreihenfolge; hoeher liegt oben. */
   zIndex?: number;
+  /** Layout-Hinweise fuer das Auto-Layout (P33). */
+  layout?: NodeLayoutHints;
 }
 
 /** Beschreibung eines Handles (Anschlusspunkt) eines Node-Typs. */
@@ -163,6 +183,7 @@ export type NodePatch = Partial<
     | 'draggable'
     | 'deletable'
     | 'connectable'
+    | 'layout'
   >
 >;
 
@@ -528,6 +549,11 @@ export interface Flow {
   use(plugin: FlowPlugin): () => void;
   registerNodeType(name: string, t: NodeType<any>): void;
   setReadonly(on: boolean): void;
+  /**
+   * Auto-Layout (P33): nur vorhanden, wenn das Plugin `layout` installiert ist. Ein ChangeSet (ein Undo-Schritt).
+   * Positionen sind bei `animate: false` beim Rueckkehren schon gesetzt.
+   */
+  layout?: (opts?: FlowLayoutOptions) => Promise<FlowLayoutResult>;
   /** Raeumt Effects, Listener, Observer und DOM vollstaendig ab. */
   destroy(): void;
 }
@@ -566,6 +592,8 @@ export interface NodeState {
   selected: Signal<boolean>;
   zIndex: Signal<number>;
   flags: Signal<NodeFlags>;
+  /** Layout-Hinweise (P33); kein Signal, nichts rendert daraus. */
+  layout?: NodeLayoutHints;
   /** Gemessene Handles (relativ zum Node). */
   handles: Signal<HandleBounds[]>;
 }

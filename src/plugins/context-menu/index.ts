@@ -22,6 +22,8 @@ const TEXTS = {
     'menu.delete': 'Delete',
     'menu.selectAll': 'Select all',
     'menu.fitView': 'Fit view',
+    'menu.layout': 'Arrange',
+    'menu.layoutSelection': 'Arrange selection',
   },
   de: {
     'menu.label': 'Kontextmenü',
@@ -32,6 +34,8 @@ const TEXTS = {
     'menu.delete': 'Löschen',
     'menu.selectAll': 'Alles auswählen',
     'menu.fitView': 'Alles einpassen',
+    'menu.layout': 'Anordnen',
+    'menu.layoutSelection': 'Auswahl anordnen',
   },
 };
 
@@ -168,6 +172,15 @@ function standardItems(
         },
       );
     }
+    // Auto-Layout der Auswahl (Plugin `layout`), ab zwei selektierten Nodes.
+    if (info.flow.layout && info.flow.getSelection().nodes.length > 1) {
+      items.push({
+        label: t('menu.layoutSelection'),
+        disabled: ro,
+        separatorBefore: items.length > 0,
+        onSelect: () => void info.flow.layout?.({ selectionOnly: true }),
+      });
+    }
     return [...items, { ...del, separatorBefore: items.length > 0 }];
   }
   const items: ContextMenuItem[] = [];
@@ -191,6 +204,14 @@ function standardItems(
     },
     { label: t('menu.fitView'), onSelect: () => info.flow.fitView() },
   );
+  if (info.flow.layout) {
+    items.push({
+      label: t('menu.layout'),
+      shortcut: 'Ctrl+Shift+L',
+      disabled: ro,
+      onSelect: () => void info.flow.layout?.(),
+    });
+  }
   return items;
 }
 

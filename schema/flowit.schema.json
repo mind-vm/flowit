@@ -123,6 +123,30 @@
           "type": "number",
           "description": "Stacking order; higher is in front. Comment frames use -1."
         },
+        "layout": {
+          "type": "object",
+          "description": "Optional hints for the auto layout (Flowit layout plugin, graph builder). The parent of a node is the source of its first incoming edge (Blueprint: preferably an exec edge). Conflicting hints are resolved deterministically (rank over sameRank over place) and reported as warnings.",
+          "properties": {
+            "rank": {
+              "description": "Level of the node: 'first', 'last' or a level number (0 = first level).",
+              "oneOf": [{ "enum": ["first", "last"] }, { "type": "number" }]
+            },
+            "place": {
+              "enum": ["before", "after", "below"],
+              "description": "Relative to the parent: 'before' = level before, 'after' = level after, 'below' = same level directly below the parent."
+            },
+            "sameRank": {
+              "type": "string",
+              "description": "Id of a node; this node is placed on the same level."
+            },
+            "fixed": {
+              "type": "boolean",
+              "description": "true keeps the position; other nodes are laid out around it."
+            },
+            "order": { "type": "number", "description": "Order within the level (0 = first)." }
+          },
+          "additionalProperties": false
+        },
         "parentId": { "type": "string", "description": "Reserved for groups; currently ignored." },
         "selected": {
           "type": "boolean",

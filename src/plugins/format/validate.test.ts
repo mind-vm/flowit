@@ -59,6 +59,10 @@ describe('validate', () => {
     ['edges-not-array', { version: 1, nodes: [], edges: null }],
     ['bad-viewport', doc([], [], { viewport: { x: 0, y: 0, zoom: 0 } })],
     ['bad-field', doc([node('a', { width: 'x' })])],
+    ['layout-hint', doc([node('a', { layout: { rank: 'middle' } })])],
+    ['layout-hint', doc([node('a', { layout: { place: 'left' } })])],
+    ['layout-hint', doc([node('a', { layout: { nope: 1 } })])],
+    ['layout-ref', doc([node('a', { layout: { sameRank: 'zzz' } })])],
     ['node-id', doc([node('')])],
     ['node-type', doc([node('a', { type: '' })])],
     ['node-position', doc([node('a', { position: { x: 1 } })])],
@@ -97,6 +101,17 @@ describe('validate', () => {
       { pinTypes },
     ],
   ];
+
+  it('akzeptiert gueltige Layout-Hinweise', () => {
+    const r = validate(
+      doc([
+        node('a', { layout: { rank: 'first', fixed: true, order: 0 } }),
+        node('b', { layout: { sameRank: 'a', place: 'below' } }),
+        node('c', { layout: { rank: 2 } }),
+      ]),
+    );
+    expect(r).toEqual({ ok: true, errors: [] });
+  });
 
   for (const [code, json, opts] of cases) {
     it(`meldet ${code}`, () => {

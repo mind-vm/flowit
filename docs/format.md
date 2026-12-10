@@ -25,7 +25,7 @@ Minimales Beispiel (zwei Standard-Nodes, eine Kante):
 
 - `nodes[]`: `id` (eindeutig), `type` (`default`, `blueprint`, `comment`, `bp-reroute` oder ein eigener Typ),
   `position` (linke obere Ecke), `data` (Nutzdaten, hängen vom Typ ab); optional `width`/`height`, `draggable`,
-  `deletable`, `connectable`, `zIndex`.
+  `deletable`, `connectable`, `zIndex` und `layout` (Hinweise für das Auto-Layout, siehe [layout.md](layout.md)).
 - `edges[]`: `id`, `source`/`target` (Node-IDs) und `sourceHandle`/`targetHandle` (Handle- bzw. Pin-IDs). Standard-Nodes
   haben die Handles `out` (Ausgang) und `in` (Eingang). Optional `type` (`bezier`, `straight`, `step`, `smoothstep`),
   `label`, `animated`, `markerEnd`, `data`.
@@ -108,6 +108,7 @@ ist stabil, `message` ein englischer Satz (nicht stabil).
 |---|---|
 | `not-object`, `bad-version`, `nodes-not-array`, `edges-not-array`, `bad-viewport` | Wurzel: kein Objekt, `version` ≠ 1, Felder fehlen oder haben den falschen Typ |
 | `node-id`, `node-type`, `node-position`, `bad-field` | Node ohne ID/Typ/Position, Feld mit falschem Typ |
+| `layout-hint`, `layout-ref` | `layout` ist kein Objekt, hat einen unbekannten Schlüssel oder falschen Wert; `layout.sameRank` zeigt auf einen Node, den es nicht gibt |
 | `duplicate-node-id`, `duplicate-edge-id` | ID doppelt |
 | `edge-id`, `edge-handle` | Edge ohne ID, ohne `source`/`target` bzw. ohne Handle-IDs |
 | `edge-source-missing`, `edge-target-missing` | Edge zeigt auf einen Node, den es nicht gibt |
@@ -146,15 +147,15 @@ const doc = graph()
 
 Nodes ohne `position` ordnet `toJSON()` an (`layout: 'layered'`, Default; `graph({ layout: false })` oder
 `toJSON({ layout: false })` schaltet ab, dann stehen sie auf 0/0). Vorgegebene Positionen bleiben unverändert.
+Richtung (`graph({ direction: 'TB' })`, `toJSON({ direction })`: `LR` Default, `RL`, `TB`, `BT`), Abstände
+(`spacing: { gapX, gapY }`) und Hinweise je Node (`node(id, { layout: { rank, place, sameRank, fixed, order } })`)
+sind in [layout.md](layout.md) beschrieben, ebenso Exec-Vorrang bei Blueprint und Kommentar-Rahmen.
 
-1. Zyklen werden toleriert: Rückkanten (Tiefensuche in Dokumentreihenfolge) zählen nicht für die Ebenen.
-2. Ebene = längster Pfad von einer Quelle; Ebenen laufen von links nach rechts.
-3. Eine Barycenter-Runde je Ebene sortiert gegen Kreuzungen.
-4. Abstände aus geschätzten Node-Größen (`width`/`height`, sonst Schätzung nach Typ, Label und Pin-Zahl) plus
-   `spacing: { gapX: 80, gapY: 40 }`; jede Spalte ist vertikal zentriert.
-
-Das Layout ist deterministisch und bewusst klein (kein elkjs). Ein vollwertiges Auto-Layout-Plugin (Etappe c) bleibt
-offen; die Funktion steht als `layoutLayered(nodes, edges, opts)` zur Verfügung (pures Modul `src/layout/layered.ts`, getrennt vom Builder, mit den Schritten `assignRanks`, `orderRanks`, `assignCoordinates`; `opts.direction` ist vorbereitet, umgesetzt ist nur `LR`).
+Kurz: Zyklen werden toleriert (Rückkanten zählen nicht für die Ebenen), Ebene = längster Pfad, Abstände aus
+geschätzten Node-Größen, das Ergebnis ist deterministisch. Die Funktion steht auch einzeln zur Verfügung:
+`layoutLayered(nodes, edges, opts)` (Positionen) und `layoutGraph(nodes, edges, opts)` (mit Rahmen-Größen und
+Warnungen), pur in `src/layout/layered.ts`. Für ein Dokument mit Blueprint-Pins macht `layoutInput(nodes, edges)` die
+Eingabe (Exec-Kanten, Pin-Reihenfolge). Im Editor selbst ordnet das Plugin `layout` an.
 
 ## 5. Go-Seite
 

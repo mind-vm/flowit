@@ -65,7 +65,7 @@ const flagsOf = (n: FlowNode): NodeFlags => ({
 
 /** Legt den NodeState zu einem `FlowNode` an (ohne ihn zu registrieren). */
 export function createNodeState(n: FlowNode): NodeState {
-  return {
+  const st: NodeState = {
     id: n.id,
     type: n.type ?? 'default',
     position: signal({ x: n.position.x, y: n.position.y }),
@@ -79,6 +79,8 @@ export function createNodeState(n: FlowNode): NodeState {
     flags: signal(flagsOf(n)),
     handles: signal([]),
   };
+  if (n.layout) st.layout = { ...n.layout };
+  return st;
 }
 
 export const edgePropsOf = (e: FlowEdge): EdgeProps => {
@@ -157,6 +159,7 @@ export function readNode(s: NodeState): FlowNode {
   if (!f.connectable) n.connectable = false;
   const z = s.zIndex.peek();
   if (z !== 0) n.zIndex = z;
+  if (s.layout) n.layout = { ...s.layout };
   return n;
 }
 

@@ -1,8 +1,26 @@
 # Flowit
 
-Vanilla-JS-Bibliothek für node-basierte Editoren (React-Flow-artig, plus Blueprint-Stil), passend zu Tabler UI.
+Vanilla-JS-Bibliothek für node-basierte Editoren (React-Flow-artig, plus Blueprint-Modus), passend zu Tabler UI.
+Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 
-- Konzept: `docs/fachkonzept.md`. Plan und Entscheidungen: `docs/plan.md` (sobald vorhanden).
+- Konzept: `docs/fachkonzept.md`. **Plan, Architektur, Entscheidungen (FL-xx) und PR-Schnitt: `docs/plan.md`** – vor jeder Arbeit lesen.
 - Arbeitsweise: Teamlead plant, Subagenten setzen um; ein Thema = ein Worktree = ein PR. Kein Rebase/Force-Push, aktualisieren mit `git merge origin/main`.
 - Tests, Lint und Checks laufen lokal vor jedem PR; GitHub Actions baut nur.
 - Dev-Server an 0.0.0.0 binden, freien Port wählen, Link als `http://dolphin:<port>`.
+
+## Befehle
+- `npm ci` – Abhängigkeiten (im eigenen Worktree)
+- `npm run dev` – Build-Watch + Vite, Port per `FLOWIT_PORT` (Default 5317), Demos unter `/examples/<name>/`
+- `npm run build` – `dist/flowit.js`, `dist/flowit.iife.js`, `dist/flowit.css`, `dist/types/`
+- `npm run check` – Build, Biome, `tsc --noEmit`, Vitest, Größenbudget
+- `npm run e2e` – Playwright (nur Chromium; ist installiert, nicht `playwright install` ausführen)
+
+## Regeln für Subagenten
+- Nur den eigenen PR aus `docs/plan.md` umsetzen; nur die dort genannten Dateien ändern. Brauchst du eine Änderung an einer fremden Datei (`types.ts`, `context.ts`, `flow.ts`), stoppe und melde es statt sie still zu ändern.
+- Verträge stehen in `src/types.ts` und `src/context.ts` (Erweiterungspunkte, plan 1.8). Neue Features hängen sich dort ein, statt `flow.ts` zu ändern.
+- Kein `innerHTML`/`outerHTML`/`insertAdjacentHTML` im Code unter `src/`; DOM über `src/render/dom.ts`. Kein `eval`, kein injiziertes `<style>` (CSP).
+- Einzige Runtime-Abhängigkeit ist `@preact/signals-core`. Neue Runtime-Abhängigkeiten nur nach Rückfrage.
+- Styles nur über `--flowit-*`-Tokens (Defaults auf `--tblr-*` mit Fallback) in der eigenen CSS-Partial; Klassen `flowit-*`, Zustände `is-*`, Opt-out `.nodrag/.nopan/.nowheel`.
+- Dokumentänderungen laufen immer als Change-Objekte durch den Store (plan 1.5), nie direkt am DOM.
+- Tests: Unit neben dem Modul (`*.test.ts`), E2E je PR in `tests/e2e/<feature>.spec.ts` gegen eine Demo unter `examples/`. Demos in Light und Dark prüfen.
+- Vor dem PR: `npm run check` und `npm run e2e` grün. Commit-Messages enden mit der Co-Authored-By-Zeile.

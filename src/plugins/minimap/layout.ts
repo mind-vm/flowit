@@ -48,3 +48,55 @@ export function maskPath(vb: Rect, v: Rect): string {
   const r = (a: Rect) => `M${a.x} ${a.y}h${a.width}v${a.height}h${-a.width}z`;
   return `${r(vb)}${r(v)}`;
 }
+
+/** Ein Node fuer den Sammelpfad. `color` ist `''` fuer den Default. */
+export interface PathItem {
+  rect: Rect;
+  color: string;
+  selected: boolean;
+}
+
+/** Ein Sammelpfad: alle Rechtecke gleicher Farbe (und gleichen Selektionszustands) in einem `d`. */
+export interface PathGroup {
+  color: string;
+  selected: boolean;
+  d: string;
+}
+
+const num = (n: number): string => String(Math.round(n * 100) / 100);
+
+/**
+ * Fasst Nodes zu Sammelpfaden zusammen: ein Pfad je Farbe, Selektion als eigener Pfad je Farbe (zuletzt, damit
+ * sie oben liegt). Die Reihenfolge der Gruppen ist stabil (erstes Auftreten, selektierte nach den normalen).
+ * Gibt zusaetzlich die Gesamtgrenzen zurueck (`null` ohne Nodes).
+ */
+export function buildPaths(items: Iterable<PathItem>): {
+  groups: PathGroup[];
+  bounds: Rect | null;
+} {
+  const plain = new Map<string, string[]>();
+  const picked = new Map<string, string[]>();
+  let x0 = Number.POSITIVE_INFINITY;
+  let y0 = Number.POSITIVE_INFINITY;
+  let x1 = Number.NEGATIVE_INFINITY;
+  let y1 = Number.NEGATIVE_INFINITY;
+  let any = false;
+  for (const { rect: r, color, selected } of items) {
+    any = true;
+    x0 = Math.min(x0, r.x);
+    y0 = Math.min(y0, r.y);
+    x1 = Math.max(x1, r.x + r.width);
+    y1 = Math.max(y1, r.y + r.height);
+    const map = selected ? picked : plain;
+    let parts = map.get(color);
+    if (!parts) {
+      parts = [];
+      map.set(color, parts);
+    }
+    parts.push(`M${num(r.x)} ${num(r.y)}h${num(r.width)}v${num(r.height)}h${num(-r.width)}z`);
+  }
+  const groups: PathGroup[] = [];
+  for (const [color, parts] of plain) groups.push({ color, selected: false, d: parts.join('') });
+  for (const [color, parts] of picked) groups.push({ color, selected: true, d: parts.join('') });
+  return { groups, bounds: any ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : null };
+}

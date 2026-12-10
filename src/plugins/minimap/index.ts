@@ -3,11 +3,19 @@
  * Klick/Drag auf die Karte zentriert den Viewport auf den Punkt. Folgt Drag und Zoom ueber Signale.
  */
 
-import { effect, signal } from '@preact/signals-core';
+import { effect, signal, untracked } from '@preact/signals-core';
 import { translator } from '../../i18n.ts';
 import { h, setClass, svg } from '../../render/dom.ts';
 import type { FlowNode, FlowPlugin, Rect, Size } from '../../types.ts';
-import { centerViewport, maskPath, minimapToFlow, minimapViewBox, viewRect } from './layout.ts';
+import {
+  buildPaths,
+  centerViewport,
+  maskPath,
+  minimapToFlow,
+  minimapViewBox,
+  type PathItem,
+  viewRect,
+} from './layout.ts';
 
 export type MinimapPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
 
@@ -30,17 +38,6 @@ export interface MinimapOptions {
   pannable?: boolean;
   /** `aria-label`. Default `'Minimap'` (de: `'Übersichtskarte'`). */
   label?: string;
-}
-
-function union(a: Rect, b: Rect): Rect {
-  const x = Math.min(a.x, b.x);
-  const y = Math.min(a.y, b.y);
-  return {
-    x,
-    y,
-    width: Math.max(a.x + a.width, b.x + b.width) - x,
-    height: Math.max(a.y + a.height, b.y + b.height) - y,
-  };
 }
 
 /** Legt die MiniMap an. Verwendung: `flow.use(minimap({ nodeColor: (n) => ... }))`. */
@@ -90,52 +87,118 @@ export function minimap(options: MinimapOptions = {}): FlowPlugin {
 
       let frozen: Rect | null = null;
       let currentVb: Rect = { x: 0, y: 0, width: box.width, height: box.height };
-      const rects = new Map<string, SVGRectElement>();
 
+      // Nodes: je Node ein leichter Effect, der nur die ID als schmutzig merkt. Hoechstens einmal je Frame
+      // werden die geaenderten Eintraege neu gelesen und die Sammelpfade neu gebaut (FL-35). Der Viewport
+      // beruehrt diesen Pfad nicht.
+      const bounds = signal<Rect | null>(null);
+      const items = new Map<string, PathItem>();
+      const stops = new Map<string, () => void>();
+      const dirty = new Set<string>();
+      const paths = new Map<string, SVGPathElement>();
+      let raf = 0;
+
+      const sameRect = (a: Rect | null, b: Rect | null): boolean =>
+        a === b ||
+        (a !== null &&
+          b !== null &&
+          a.x === b.x &&
+          a.y === b.y &&
+          a.width === b.width &&
+          a.height === b.height);
+
+      const flush = () => {
+        raf = 0;
+        for (const id of dirty) {
+          const st = store.nodes.get(id);
+          if (!st) continue;
+          const p = st.position.peek();
+          const s = st.size.peek() ?? fallback;
+          let color = '';
+          if (o.nodeColor) {
+            const node = flow.getNode(id);
+            if (node) color = o.nodeColor(node) ?? '';
+          }
+          items.set(id, {
+            rect: { x: p.x, y: p.y, width: s.width, height: s.height },
+            color,
+            selected: st.selected.peek(),
+          });
+        }
+        dirty.clear();
+        const { groups, bounds: b } = buildPaths(items.values());
+        const live = new Set<string>();
+        let created = false;
+        for (const g of groups) {
+          const key = `${g.selected ? 1 : 0}|${g.color}`;
+          live.add(key);
+          let el = paths.get(key);
+          if (!el) {
+            el = svg('path', { class: 'flowit-minimap-node' });
+            el.style.fill = g.color;
+            setClass(el, 'is-selected', g.selected);
+            paths.set(key, el);
+            created = true;
+          }
+          el.setAttribute('d', g.d);
+        }
+        for (const [key, el] of paths) {
+          if (live.has(key)) continue;
+          el.remove();
+          paths.delete(key);
+        }
+        if (created) {
+          // Reihenfolge: normale Gruppen zuerst, selektierte oben.
+          for (const g of groups) {
+            const el = paths.get(`${g.selected ? 1 : 0}|${g.color}`);
+            if (el) nodesG.append(el);
+          }
+        }
+        if (!sameRect(bounds.peek(), b)) bounds.value = b;
+      };
+      const schedule = () => {
+        if (!raf) raf = requestAnimationFrame(flush);
+      };
+
+      const addNode = (id: string) => {
+        const st = store.nodes.get(id);
+        if (!st) return;
+        stops.set(
+          id,
+          effect(() => {
+            st.position.value;
+            st.size.value;
+            st.selected.value;
+            dirty.add(id);
+            schedule();
+          }),
+        );
+      };
+      const stopIds = effect(() => {
+        const ids = store.nodeIds.value;
+        untracked(() => {
+          const keep = new Set(ids);
+          for (const [id, stopNode] of [...stops]) {
+            if (keep.has(id)) continue;
+            stopNode();
+            stops.delete(id);
+            items.delete(id);
+            dirty.delete(id);
+            schedule();
+          }
+          for (const id of ids) if (!stops.has(id)) addNode(id);
+        });
+      });
+      flush(); // erster Stand ohne Frame Verzug
+
+      // Viewport-Rechteck, Maske und viewBox: nur Attribute, keine Node-Arbeit.
       const stop = effect(() => {
         const vp = store.viewport.value;
         const sz = size.value;
-        const ids = store.nodeIds.value;
-        const items: { id: string; rect: Rect; sel: boolean; node: FlowNode }[] = [];
-        for (const id of ids) {
-          const st = store.nodes.get(id);
-          if (!st) continue;
-          const p = st.position.value;
-          const s = st.size.value ?? fallback;
-          const sel = st.selected.value;
-          const node = flow.getNode(id);
-          if (node) items.push({ id, rect: { x: p.x, y: p.y, ...s }, sel, node });
-        }
-        let bounds: Rect | null = null;
-        for (const i of items) bounds = bounds ? union(bounds, i.rect) : i.rect;
         const vr = viewRect(vp, sz);
-        const vb = frozen ?? minimapViewBox(bounds, vr, box, o.padding ?? 0.1);
+        const vb = frozen ?? minimapViewBox(bounds.value, vr, box, o.padding ?? 0.1);
         currentVb = vb;
         root.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
-
-        const live = new Set<string>();
-        for (const i of items) {
-          live.add(i.id);
-          let r = rects.get(i.id);
-          if (!r) {
-            r = svg('rect', { class: 'flowit-minimap-node', rx: 2 });
-            rects.set(i.id, r);
-            nodesG.append(r);
-          }
-          r.setAttribute('x', String(i.rect.x));
-          r.setAttribute('y', String(i.rect.y));
-          r.setAttribute('width', String(i.rect.width));
-          r.setAttribute('height', String(i.rect.height));
-          setClass(r, 'is-selected', i.sel);
-          r.style.fill = o.nodeColor?.(i.node) ?? '';
-        }
-        for (const [id, r] of rects) {
-          if (!live.has(id)) {
-            r.remove();
-            rects.delete(id);
-          }
-        }
-
         mask.setAttribute('d', maskPath(vb, vr));
         view.setAttribute('x', String(vr.x));
         view.setAttribute('y', String(vr.y));
@@ -182,6 +245,9 @@ export function minimap(options: MinimapOptions = {}): FlowPlugin {
 
       return () => {
         stop();
+        stopIds();
+        for (const stopNode of stops.values()) stopNode();
+        if (raf) cancelAnimationFrame(raf);
         ro.disconnect();
         root.removeEventListener('pointerdown', onDown);
         root.removeEventListener('pointermove', onMove);

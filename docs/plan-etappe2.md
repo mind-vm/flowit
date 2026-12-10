@@ -285,6 +285,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   ≤ 2 ms (CDP, unabhängig vom DOM-Culling); Box-Select über 1.000 Nodes ohne Long Task > 50 ms; Drag mit
   Helper Lines ohne Long Task > 50 ms; bestehende Specs `controls-minimap`, `box-helper` grün.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 500 Zeilen.
+- **Stand:** umgesetzt in PR #29
 
 ### P26 – Plugin `lod` (Detailstufen)
 - **Ziel:** Auch herausgezoomt (bis `minZoom`) bleibt der 10.000er-Flow flüssig und lesbar (FL-36).

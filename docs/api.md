@@ -144,6 +144,8 @@ Payload, transient/abbrechbar und Beispielen für JS, Web Component und htmx: [e
 
 Die Web Component spiegelt jedes Event als `CustomEvent('flowit:<name>', { detail, bubbles: true })`.
 
+Plugin `status` (additiv, nur mit installiertem Plugin): `statuschange` und `statusclick`, siehe [status.md](status.md).
+
 ## Tastatur
 
 Mit Fokus im Editor: Pfeiltasten verschieben die Auswahl (mit Shift in größeren Schritten), Entf/Rück löscht,

@@ -316,6 +316,13 @@ export interface FlowEventMap {
   /** HTML5-Drop auf die Flaeche (P35); `position` in Flow-Koordinaten. */
   drop: { position: XY; dataTransfer: DataTransfer | null; event: DragEvent };
   panedblclick: { position: XY; event: MouseEvent };
+  /**
+   * Plugin `status` (P36): der Status eines Nodes oder einer Edge hat sich geaendert (`'idle'` = kein Status).
+   * Kein Change, kein Undo-Eintrag. Nur bei geaendertem Status, nicht bei Fortschritt oder Meldung.
+   */
+  statuschange: { id: string; kind: 'node' | 'edge'; status: string; prev: string };
+  /** Plugin `status` (P36): Klick auf die Meldung eines Nodes. */
+  statusclick: { id: string; kind: 'node'; status: string; message?: string; event: MouseEvent };
   /** Einmal, nach dem ersten `rendered` (P35). */
   ready: { mounted: number; total: number };
   /**

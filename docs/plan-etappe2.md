@@ -411,6 +411,18 @@ P33 hat es vorab ebenfalls gesetzt, weil das Layout den Stand auf 54,7 kB hebt.
 | FL-49 | **Plugin `layout`:** `flow.layout(opts)` (additive, optionale Methode, nur mit installiertem Plugin) → ein ChangeSet, optional animiert über transiente Changes (~250 ms, `prefers-reduced-motion` respektiert), danach optional `fitView`; `selectionOnly` ordnet nur die Auswahl, der Rest ist fix. Controls: Option `showLayout` (Button „Anordnen“), Kontextmenü-Eintrag, Tastenkürzel `Mod+Shift+L`; Web Component: Token `layout`, Attribut `layout-direction`. |
 | FL-50 | **Grenzen:** kein Edge-Routing, kein elkjs; ein elk-Adapter ist ein späteres optionales Plugin. Das Layout liegt nicht im Core (Core nur um das Hinweis-Feld größer, Plugin `layout` 1,5 kB, Engine zählt zur IIFE). |
 
+### P36 – Plugin `status` (Node-Status)
+
+Wunsch des Benutzers (10.12.2026): Workflow-Apps sollen den Ausführungszustand im Editor zeigen. Entscheidungen des Teamleads:
+
+| ID | Entscheidung |
+|---|---|
+| FL-51 | **Plugin `status`** (`src/plugins/status/`), nicht im Core. API am Plugin und additiv am Flow: `setNodeStatus`, `setStatuses`, `clearStatus`, `getStatus`, `setEdgeStatus`; Status `idle`, `queued`, `running`, `done`, `warning`, `error`, `skipped`, Edges `active`, `done`, `error`; Optionen `message`, `progress`, `badge`. Core-Änderung nur additiv: Events `statuschange`, `statusclick` in `FlowEventMap`. |
+| FL-52 | **Darstellung im Tabler-Look:** Statuspunkt/Badge oben rechts (Spinner, Häkchen), farbiger Rand und Statusleiste, Fortschrittsbalken unten, Meldung als Tooltip und bei `error`/`warning` als aufklappbare Zeile unter dem Node; aktive Edges laufen gestrichelt (`prefers-reduced-motion` respektiert). Option `edgesFollowNodes`. |
+| FL-53 | **Laufzeitzustand:** nicht in FlowJSON, keine Changes, kein Undo; übersteht Culling (`ctx.culling.onMount`) und `fromJSON` mit gleichen IDs; keine class/style-Änderung an `.flowit`/`.flowit-viewport`; 1.000 Nodes per `setStatuses` ohne Long Task über 50 ms (Perf-Test). |
+| FL-54 | **`showValidation(result, json?)`** ordnet `Flowit.validate`-Fehler über den JSON-Pointer Nodes und Edges zu (Fehler `error`, `pin-cycle`/`unknown-node-type` `warning`); Edge-Fehler hängen die Meldung zusätzlich als `warning` an den Ziel-Node. |
+| FL-55 | **Events, a11y, Web Component:** `statuschange` nur bei Statuswechsel, `statusclick` beim Klick auf die Meldung; Ansagen für done/warning/error gedrosselt und zusammengefasst, `aria-describedby` am Node; Token `status` und Methoden am Element, Events als `flowit:<name>`. |
+
 ---
 
 ## 5. Ausblick (c): React-Flow-Abgleich, grob

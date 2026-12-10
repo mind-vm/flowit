@@ -5,6 +5,13 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- Plugin `status` (P36): Ausführungszustand an Nodes und Edges (`setNodeStatus`, `setStatuses`, `setEdgeStatus`,
+  `clearStatus`, `getStatus`), Statuspunkt, Fortschrittsbalken, Meldungszeile, animierte laufende Edges, Option
+  `edgesFollowNodes`, `showValidation` für Ergebnisse von `Flowit.validate`. Events `statuschange` und `statusclick`;
+  Web Component: `plugins="status"` mit Methoden am Element. Laufzeitzustand, nicht in FlowJSON und nicht im Undo.
+  Doku [status.md](docs/status.md), Demo `examples/status`.
+
 ## [0.2.0] - 2026-12-10
 
 Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entscheidungen in `docs/plan-etappe2.md`.

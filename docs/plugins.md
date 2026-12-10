@@ -50,6 +50,13 @@ ChangeSet (ein Undo-Schritt) an, Tastenkürzel `Mod+Shift+L`; `controls({ showLa
 „Anordnen“, das Kontextmenü den Eintrag „Anordnen“. Mit der Web Component: `plugins="layout"` und
 `layout-direction="TB"`. Richtungen, Hinweise je Node, Exec-Vorrang und Rahmen: [layout.md](layout.md).
 
+### `status`
+
+Ausführungszustand am Node und an der Edge (`flow.setNodeStatus(id, 'running', { progress, message, badge })`,
+`setEdgeStatus`, `setStatuses`, `clearStatus`, `getStatus`, `showValidation(Flowit.validate(json))`), Statuspunkt,
+Fortschrittsbalken, Meldungszeile, laufende Edges; Laufzeitzustand ohne Undo und ohne FlowJSON. Auch als
+`plugins="status"` mit Methoden am Element. Details: [status.md](status.md).
+
 Optionen im Detail: Typen `ControlsOptions` usw. in `dist/types/` und die Kommentare in
 `src/plugins/<name>/index.ts`.
 

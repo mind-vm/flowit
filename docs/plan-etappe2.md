@@ -339,6 +339,7 @@ PR-Text (Tabelle wie in performance.md), Aktualisierung nur per `git merge origi
   zweiter Ausgang ersetzt (Kardinalität); Daten-Zyklus über Reroute wird abgelehnt; Doppelklick auf Nicht-Blueprint-
   Edge tut nichts.
 - **Dateien:** siehe Tabelle. **Umfang:** ca. 400 Zeilen.
+- **Stand:** umgesetzt in PR #25
 
 ### P29 – Plugin `comment` (Kommentar-Rahmen)
 - **Ziel:** Rahmen gruppieren Nodes optisch und verschieben sie mit (FL-42).

@@ -23,9 +23,16 @@ Etappe 2 (P22 bis P30): große Flows und Blueprint-Komfort. Details und Entschei
   Unter 1.000 Nodes ändert sich nichts. `flow.ensureVisible(id)` mountet einen Node gezielt.
 - Die Standardsprache der Oberfläche ist seit 0.1.0 **Englisch**; `locale` bzw. `lang` am Vorfahren
   setzt die Sprache, `de` bleibt voll unterstützt.
-- Größenbudgets (gzip): Core 28 kB (FL-46), **IIFE 60 kB** (vorher 35), CSS 7 kB, je Plugin 5 kB (Blueprint 8 kB).
+- Größenbudgets (gzip): Core 28 kB (FL-46), **IIFE 70 kB** (vorher 35; nur noch die Bequem-Variante, siehe `docs/loading.md`), CSS 7 kB, je Plugin-Datei 6 kB (Blueprint 9 kB).
 
 ### Hinzugefügt
+- Core und Plugins als einzelne Dateien (P37): `dist/flowit.core.iife.js` (nur Core, `Flowit.plugins = {}`),
+  `dist/plugins/<name>.iife.js` je Plugin (neue Plugins erhalten automatisch eine Datei) und `dist/integrity.json`
+  (SHA-384). `Flowit.loadPlugins(names)` lädt fehlende Plugins nach (Nonce des Core-Skripts, SRI aus dem Core,
+  jede Datei höchstens einmal); Basis per `Flowit.config({ pluginBase })` oder `data-flowit-plugin-base`.
+  `<flowit-editor>` lädt für `plugins`/`blueprint` fehlende Plugins nach (`aria-busy`, Fehler als `flowit:error`).
+  `flowit.iife.js` und `flowit.js` bleiben unverändert. Release: alle Dateien in `integrity.txt`/`integrity.json`.
+  Doku: `docs/loading.md`, Demo `examples/loading/`.
 - Viewport-Culling mit Spatial Index (P22, P23): 10.000 Nodes / 10.000 Edges, Erstaufbau < 2 s, Hover ≤ 5 ms je
   Bewegung. Option `culling` (`'auto' | boolean | { threshold, overscan, maxHidden, mountsPerFrame }`), Event
   `rendered`, `flow.ensureVisible(id, { focus, padding, duration })`; Plugin-Punkte `ctx.culling` und `ctx.dragExpanders`.

@@ -11,6 +11,10 @@ CSP-Nonce).
 > Formularfeld mit `flowit.ParseForm` zurück. Sobald es veröffentlicht ist, ist das der empfohlene Weg; dieses
 > Dokument beschreibt die manuelle Einbindung, die ohne das Paket (und mit anderen Go-Frameworks) weiter gilt.
 
+> **Nur laden, was die Seite braucht.** Statt `flowit.iife.js` (alles) kann die Seite `flowit.core.iife.js` im Head mit
+> `defer` laden; Plugins lädt der Core bei Bedarf selbst nach (mit Nonce und SRI). Drei Wege, CSP und ein Beispiel mit
+> `go:embed`: [loading.md](loading.md).
+
 ## 1. Assets ausliefern
 
 tabler-templ lädt Tabler standardmäßig von jsDelivr (`assets.Head()` im `<head>`, `assets.Scripts()` am Ende des

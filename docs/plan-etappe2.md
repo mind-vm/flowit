@@ -411,6 +411,16 @@ P33 hat es vorab ebenfalls gesetzt, weil das Layout den Stand auf 54,7 kB hebt.
 | FL-49 | **Plugin `layout`:** `flow.layout(opts)` (additive, optionale Methode, nur mit installiertem Plugin) → ein ChangeSet, optional animiert über transiente Changes (~250 ms, `prefers-reduced-motion` respektiert), danach optional `fitView`; `selectionOnly` ordnet nur die Auswahl, der Rest ist fix. Controls: Option `showLayout` (Button „Anordnen“), Kontextmenü-Eintrag, Tastenkürzel `Mod+Shift+L`; Web Component: Token `layout`, Attribut `layout-direction`. |
 | FL-50 | **Grenzen:** kein Edge-Routing, kein elkjs; ein elk-Adapter ist ein späteres optionales Plugin. Das Layout liegt nicht im Core (Core nur um das Hinweis-Feld größer, Plugin `layout` 1,5 kB, Engine zählt zur IIFE). |
 
+### P37 – Core und Plugins als einzelne Dateien
+
+| ID | Entscheidung |
+|---|---|
+| FL-56 | **Dateien:** zusätzlich zu `flowit.iife.js` und `flowit.js` (unverändert) erzeugt der Build `dist/flowit.core.iife.js` (Core, `Flowit.plugins = {}`, Web Component, `loadPlugins`, `config`), `dist/plugins/<name>.iife.js` je Plugin (Auto-Discovery) und `dist/integrity.json`. Plugin-Dateien bündeln den Core nicht: Core-Module kommen zur Laufzeit aus `Flowit.__internal` (nur Namen, die Plugins nutzen und die im Core schon stecken; Signals immer geteilt); Namen, die nur Plugins brauchen, und Plugin-eigener Code (z. B. Blueprint-Kompatibilität in `format`) stehen in der Plugin-Datei (Duplikate erlaubt). Ohne Core wirft ein Plugin „braucht den Core“. **Budgets (gzip):** Core-IIFE ≤ 28 kB, gemessen ohne die eingebettete SRI-Tabelle (wächst mit der Plugin-Zahl, ca. 1 kB, wird gesondert ausgewiesen); Plugin-Datei ≤ 6 kB, `blueprint` ≤ 9 kB; Ausnahmen `format` 10 kB (enthält die Blueprint-Kompatibilität) und `layout` 7 kB (enthält die Layout-Engine). |
+| FL-57 | **`Flowit.loadPlugins(names)`:** Script relativ zum Core-Skript (`document.currentScript`, Basis `plugins/`), überschreibbar per `Flowit.config({ pluginBase })` oder `data-flowit-plugin-base`; `nonce` des Core-Skripts, `integrity` (sha384, **in den Core eingebettet**, kein zusätzlicher Request) und `crossorigin="anonymous"`; jede Datei höchstens einmal, parallele Aufrufe teilen das Promise, Fehler lehnen mit dem Plugin-Namen ab und erlauben einen neuen Versuch. |
+| FL-58 | **Web Component:** fehlen für `plugins`/`blueprint` die Fabriken und ist `Flowit.loadPlugins` da, lädt sie nach, bis dahin `aria-busy="true"` und kein Editor; Fehler → `flowit:error`, danach Aufbau ohne die fehlenden Plugins (kein erneuter Versuch bis das Attribut wechselt). Mit `flowit.iife.js` ändert sich nichts. |
+| FL-59 | **IIFE-Budget gesamt 60 → 70 kB** (Teamlead, 10.12.2026): `flowit.iife.js` ist nur noch die Bequem-Variante; maßgeblich sind Core-IIFE und Plugin-Dateien. CSS bleibt eine Datei (`flowit.css`, 7 kB). |
+| FL-60 | **Dev-Server:** `vite.config.ts` liefert `/dist/**.js` unverändert aus (Vite hängt sonst eine Inline-Sourcemap an und die SRI-Hashes passen nicht). |
+
 ### P36 – Plugin `status` (Node-Status)
 
 Wunsch des Benutzers (10.12.2026): Workflow-Apps sollen den Ausführungszustand im Editor zeigen. Entscheidungen des Teamleads:

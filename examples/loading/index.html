@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Laden: Core und Plugins</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <!-- Nur der Core (ohne Plugins); Plugins kommen aus /dist/plugins/ bei Bedarf. -->
+    <script defer src="/dist/flowit.core.iife.js"></script>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Die Seite lädt nur <code>flowit.core.iife.js</code>. Das erste Element verlangt per Attribut
+          <code>plugins="minimap controls"</code>; der Core lädt diese Plugin-Dateien nach. Der Button lädt
+          das Plugin <code>history</code> per <code>Flowit.loadPlugins</code> und baut danach den zweiten Editor auf.
+        </p>
+        <p>Geladene Plugins: <code id="loaded">-</code></p>
+
+        <h2 class="h3">Per Web-Component-Attribut</h2>
+        <flowit-editor id="wc" aria-label="Ablauf" plugins="minimap controls" height="260px" fit-view>
+          <script type="application/json">
+            {
+              "version": 1,
+              "nodes": [
+                { "id": "a", "type": "default", "position": { "x": 40, "y": 60 }, "data": { "label": "Start" } },
+                { "id": "b", "type": "default", "position": { "x": 300, "y": 120 }, "data": { "label": "Ende" } }
+              ],
+              "edges": [],
+              "viewport": { "x": 0, "y": 0, "zoom": 1 }
+            }
+          </script>
+        </flowit-editor>
+
+        <h2 class="h3 mt-4">Per Button</h2>
+        <div class="mb-2 d-flex gap-2 align-items-center">
+          <button type="button" class="btn btn-primary" id="load-history">Plugin history nachladen</button>
+          <span id="status" class="text-secondary" role="status"></span>
+        </div>
+        <div id="host" style="height: 260px"></div>
+      </div>
+    </div>
+    <script>
+      const show = () => {
+        document.getElementById('loaded').textContent = Object.keys(Flowit.plugins).join(', ') || '-';
+      };
+      document.addEventListener('DOMContentLoaded', () => {
+        show();
+        document.getElementById('wc').addEventListener('flowit:init', () => setTimeout(show, 0));
+        document.getElementById('load-history').addEventListener('click', async () => {
+          const status = document.getElementById('status');
+          try {
+            await Flowit.loadPlugins(['history']);
+            Flowit.createFlow(document.getElementById('host'), {
+              nodes: [
+                { id: 'x', type: 'default', position: { x: 30, y: 40 }, data: { label: 'X' } },
+                { id: 'y', type: 'default', position: { x: 260, y: 90 }, data: { label: 'Y' } },
+              ],
+              edges: [],
+              plugins: [Flowit.plugins.history.history()],
+            });
+            status.textContent = 'history geladen: Strg+Z ist aktiv.';
+          } catch (e) {
+            status.textContent = e.message;
+          }
+          show();
+        });
+      });
+    </script>
+  </body>
+</html>

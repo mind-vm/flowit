@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 /**
  * Groessenbudget (FL-24, FL-37), gzip. Laeuft nach `npm run build`.
- * Zusaetzlich: Groesse jedes Plugins (nur eigener Code, Core und Abhaengigkeiten ausgenommen) mit Grenze je Plugin.
+ * Zusaetzlich (P37): Core-IIFE (28 kB) und jede Plugin-Datei in dist/plugins/ (6 kB, Blueprint 9 kB).
  */
 import { existsSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { dirname, join, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import * as esbuild from 'esbuild';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
@@ -25,18 +24,12 @@ const discoverPlugins = () => {
 
 const budgets = [
   { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 28 * kB },
-  { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 60 * kB },
+  { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 70 * kB },
   { label: 'CSS', file: 'flowit.css', max: 7 * kB },
 ];
 
-/** Grenze je Plugin (FL-37): 5 kB, Blueprint 8 kB. */
-const pluginMax = (name) => (name === 'blueprint' ? 8 : 5) * kB;
-/** Ordner, die zum eigenen Code eines Plugins zaehlen. */
-const ownDirs = (name) =>
-  [
-    join(root, 'src', 'plugins', name),
-    ...(name === 'blueprint' ? [join(root, 'src', 'blueprint')] : []),
-  ].map((d) => d + sep);
+/** Grenze je Plugin-Datei (FL-56): 6 kB, Blueprint 9 kB; format (dupliziert Blueprint-Kompatibilitaet) 10 kB, layout 7 kB. */
+const pluginMax = (name) => (({ blueprint: 9, format: 10, layout: 7 })[name] ?? 6) * kB;
 
 let failed = false;
 const line = (ok, label, size, max) => {
@@ -51,42 +44,31 @@ for (const b of budgets) {
   line(size <= b.max, b.label, size, b.max);
 }
 
-for (const name of discoverPlugins()) {
-  const own = ownDirs(name);
-  const entry = join(root, 'src', 'plugins', name, 'index.ts');
-  const res = await esbuild.build({
-    entryPoints: [entry],
-    bundle: true,
-    write: false,
-    minify: true,
-    format: 'esm',
-    target: 'es2022',
-    legalComments: 'none',
-    logLevel: 'silent',
-    absWorkingDir: root,
-    plugins: [
-      {
-        name: 'own-code-only',
-        setup(build) {
-          build.onResolve({ filter: /.*/ }, async (args) => {
-            if (args.kind === 'entry-point' || args.pluginData === 'inner') return undefined;
-            const r = await build.resolve(args.path, {
-              importer: args.importer,
-              resolveDir: args.resolveDir,
-              kind: args.kind,
-              pluginData: 'inner',
-            });
-            if (r.errors.length > 0 || r.external) return { external: true, path: args.path };
-            return own.some((d) => r.path.startsWith(d))
-              ? { path: r.path }
-              : { external: true, path: args.path };
-          });
-        },
-      },
-    ],
-  });
-  const code = res.outputFiles[0]?.contents ?? new Uint8Array();
-  const size = gzipSync(code, { level: 9 }).length;
-  line(size <= pluginMax(name), `Plugin ${name}`, size, pluginMax(name));
+// Core-IIFE (FL-56): ohne die eingebettete SRI-Tabelle gemessen; sie waechst mit der Zahl der Plugins und steht gesondert.
+const integrity = JSON.parse(await readFile(join(dist, 'integrity.json'), 'utf8'));
+let coreText = await readFile(join(dist, 'flowit.core.iife.js'), 'utf8');
+const names = discoverPlugins();
+let sriBytes = 0;
+for (const n of names) {
+  const h = integrity[`plugins/${n}.iife.js`];
+  if (h && coreText.includes(h)) {
+    coreText = coreText.replace(h, '');
+    sriBytes += h.length;
+  }
+}
+line(
+  gzipSync(coreText, { level: 9 }).length <= 28 * kB,
+  'Core-IIFE (flowit.core.iife.js, ohne SRI-Tabelle)',
+  gzipSync(coreText, { level: 9 }).length,
+  28 * kB,
+);
+console.log(
+  `     SRI-Tabelle im Core: ${names.length} Hashes, ${sriBytes} Zeichen (ca. ${(sriBytes / kB).toFixed(1)} kB roh)`,
+);
+
+for (const name of names) {
+  const file = join(dist, 'plugins', `${name}.iife.js`);
+  const size = gzipSync(await readFile(file), { level: 9 }).length;
+  line(size <= pluginMax(name), `Plugin-Datei ${name}`, size, pluginMax(name));
 }
 if (failed) process.exit(1);

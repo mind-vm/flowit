@@ -11,7 +11,7 @@ Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 ## Befehle
 - `npm ci` – Abhängigkeiten (im eigenen Worktree)
 - `npm run dev` – Build-Watch + Vite, Port per `FLOWIT_PORT` (Default 5317), Demos unter `/examples/<name>/`
-- `npm run build` – `dist/flowit.js`, `dist/flowit.iife.js`, `dist/flowit.css`, `dist/types/`
+- `npm run build` – `dist/flowit.js`, `dist/flowit.iife.js`, `dist/flowit.core.iife.js`, `dist/plugins/<name>.iife.js`, `dist/integrity.json`, `dist/flowit.css`, `dist/types/`
 - `npm run check` – Build, Biome, `tsc --noEmit`, Vitest, Größenbudget
 - `npm run e2e` – Playwright (nur Chromium; ist installiert, nicht `playwright install` ausführen). Schreibt außerhalb von `test-results/` nichts ins Repo; Doku-Screenshots (`docs/screenshots/…`) entstehen nur mit `FLOWIT_DOC_SHOTS=1 npm run e2e`
 

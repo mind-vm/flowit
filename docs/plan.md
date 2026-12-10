@@ -605,6 +605,7 @@ Stand: umgesetzt in PR #9
 - **Dateien:** `src/plugins/{box-select,helper-lines}/**`, `examples/comfort-edit/**`, Spec. **Umfang:** ca. 700 Zeilen.
 
 ### P13 – Plugins Node-Toolbar + Node-Resizer
+- **Stand:** umgesetzt in PR #11
 - **Inhalt:** `src/plugins/node-toolbar/` (Overlay über selektiertem Node in `ui`-Layer, Position aus
   `flowToScreen`, Inhalt per Render-Callback mit Element), `src/plugins/node-resizer/` (Ecken-/Kanten-Griffe,
   min/max, schreibt `width/height` als `node.update`, Node-Element bekommt feste Größe);

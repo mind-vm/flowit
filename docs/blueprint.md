@@ -63,6 +63,42 @@ Eingänge stehen links, Ausgänge rechts, Exec-Pins in der ersten Zeile. Ein Inl
 zugehörige Eingang verbunden ist. Änderungen am Inline-Wert landen als `node.update` in `data.values`.
 `icon` nimmt CSS-Klassen eines Icons, etwa `ti ti-bolt` (Tabler Icons, optional).
 
+## Suchmenü (Palette)
+
+Mit `blueprint({ pinTypes, palette })` öffnet ein **Pin, der ins Leere gezogen wird**, ein Suchmenü am Loslass-Punkt;
+die **Leertaste** (bei Fokus auf der Fläche, nicht in einem Eingabefeld; `quickAddKey` ändert die Taste, `false`
+schaltet sie ab) öffnet es ungefiltert an der Zeigerposition. Das Menü zeigt nur Vorlagen mit einem passenden Pin
+(Exec nur zu Exec, Typen nach den Regeln oben, Umwandlungen mit Hinweis), gruppiert nach Kategorie. Tippen filtert
+über Titel, Kategorie und `keywords` (Groß/Klein und Umlaute egal), Pfeiltasten, Enter, Esc. Enter legt den Node so an,
+dass der Pin am Loslass-Punkt sitzt, und verbindet ihn: ein ChangeSet, ein Undo-Schritt.
+
+```js
+blueprint({
+  pinTypes,
+  palette: [
+    { id: 'branch', title: 'Verzweigung', category: 'Ablauf', keywords: ['if', 'wenn'],
+      data: { title: 'Verzweigung', color: 'orange', pins: [ /* ... */ ] } },
+  ],
+});
+```
+
+Die Vorlagen (`BlueprintTemplate`: `id`, `title`, `category`, `keywords`, `type`, `data`) liefert der Host in seiner
+Sprache. Ohne `palette` gibt es kein Menü. Per Code: `openPalette(at, from?)` am Plugin-Objekt. Die Demos
+`blueprint-comfort` und `full` zeigen es.
+
+## Reroute
+
+Ein Doppelklick auf eine Blueprint-Edge setzt einen **Reroute-Knoten** (Kreis in der Pin-Farbe, Node-Typ
+`bp-reroute`) an den Klickpunkt; die Edge läuft dann über ihn. Der Pin-Typ ist der des Quell-Pins (keine dynamische
+Typ-Weitergabe), Kardinalität und Zyklenprüfung gelten wie bei jedem Node. Einfügen und Auflösen sind je ein Undo-Schritt.
+Mit einer Palette steht „Reroute“ (de „Umleitung“) auch beim Ziehen aus einem Pin als Menüeintrag bereit. Aus Code:
+`insertReroute(flow, edgeId, at)` (`Flowit.plugins.blueprint.insertReroute`). Abschalten mit `blueprint({ reroute: false })`.
+
+## Kommentar-Rahmen
+
+Für Rahmen um Gruppen von Blueprint-Nodes gibt es das Plugin `comment` ([Plugins](plugins.md)); Taste `c` legt einen
+Rahmen um die Auswahl.
+
 ## Als Web Component
 
 ```html

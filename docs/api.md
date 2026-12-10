@@ -32,7 +32,7 @@ const flow = createFlow(container, options);
 | `panOnScroll` | Mausrad pannt statt zu zoomen (Strg/Cmd+Rad zoomt) |
 | `connectionRadius` | Fangradius beim Verbinden in px, Default 20 |
 | `replaceOnMax` | Ziehen auf ein belegtes Handle mit `maxConnections: 1` ersetzt die alte Edge |
-| `culling` | Viewport-Culling (Etappe 2): `'auto'` (Default, ab 1.000 Nodes), `true`, `false` oder `{ threshold, overscan, maxHidden, mountsPerFrame }`. Wirkt ab P23; bis dahin sind alle Nodes gemountet |
+| `culling` | Viewport-Culling (ab 0.2.0): `'auto'` (Default, ab 1.000 Nodes), `true`, `false` oder `{ threshold, overscan, maxHidden, mountsPerFrame }` (Defaults 1000 / 0,1 / 3000 / 150). Nodes außerhalb des Sichtbereichs sind nicht im DOM; selektierte, fokussierte, gezogene und gepinnte Nodes bleiben gemountet. `false` stellt das Verhalten vor 0.2.0 her, siehe [Performance](performance.md) |
 | `estimatedNodeSize` | Schätzgröße `{ width, height }` (oder Funktion je Node) für Nodes ohne Messung und ohne `width/height`; Default 150×40 |
 
 ## Datenmodell

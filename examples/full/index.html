@@ -216,6 +216,13 @@
         { title: 'HTTP-Request', text: 'Extern', color: 'cyan', data: bpNode('HTTP-Request', 'Extern', 'cyan', [inp('exec', 'exec', ''), inp('url', 'string', 'URL'), out('then', 'exec', ''), out('response', 'object', 'Antwort'), out('status', 'number', 'Status')], [{ pin: 'url', kind: 'text' }], { url: 'https://api.example.com' }) },
         { title: 'Antwort senden', text: 'Ergebnis', color: 'green', data: bpNode('Antwort senden', 'Ergebnis', 'green', [inp('exec', 'exec', ''), inp('content', 'string', 'Inhalt'), inp('code', 'number', 'Code')], [{ pin: 'content', kind: 'text' }, { pin: 'code', kind: 'number' }], { content: '', code: 200 }) },
       ].map((p) => ({ ...p, type: 'blueprint' }));
+      // Such-/Erstellmenü (Pin ins Leere ziehen oder Leertaste): die Bausteine der Seitenleiste als Vorlagen.
+      const bpTemplates = bpPalette.map((p) => ({
+        id: p.title,
+        title: p.title,
+        category: p.text,
+        data: structuredClone(p.data),
+      }));
       const bpDoc = () => {
         const n = (id, i, x, y) => ({ id, type: 'blueprint', position: { x, y }, data: structuredClone(bpPalette[i].data) });
         const e = (id, source, sourceHandle, target, targetHandle) => ({ id, source, sourceHandle, target, targetHandle });
@@ -237,7 +244,7 @@
       // ---------------------------------------------------------------- Modi
       const MODES = {
         standard: { palette: standardPalette, doc: standardDoc, nodeTypes: standardTypes, edge: 'smoothstep', plugins: () => [], offset: { x: 70, y: 22 } },
-        blueprint: { palette: bpPalette, doc: bpDoc, nodeTypes: {}, edge: 'bezier', plugins: () => [blueprint({ pinTypes })], offset: { x: 100, y: 40 } },
+        blueprint: { palette: bpPalette, doc: bpDoc, nodeTypes: {}, edge: 'bezier', plugins: () => [blueprint({ pinTypes, palette: bpTemplates })], offset: { x: 100, y: 40 } },
       };
       let mode = 'standard';
       let flow = null;
@@ -276,6 +283,9 @@
             plugins.helperLines.helperLines(),
             plugins.nodeResizer.nodeResizer({ minWidth: 100, minHeight: 36 }),
             plugins.clipboard.clipboard(),
+            // Kommentar-Rahmen (Taste c um die Auswahl) und Detailstufen bei kleinem Zoom.
+            plugins.comment.comment(),
+            plugins.lod.lod(),
             hist,
             plugins.nodeToolbar.nodeToolbar({
               render(el, node, ctx) {

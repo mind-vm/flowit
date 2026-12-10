@@ -458,7 +458,15 @@ Status (Stand 10.12.2026):
 | P19 | gemergt (MIT-Lizenz, Release v0.1.0) | #20 |
 | P20 | in Arbeit (dieser PR: Web Component – Plugins, Höhe, Sprache) | #21 |
 | P21 | in Arbeit (dieser PR: defer-Fix, fitView-Rand, 0.1.1) | #22 |
-| P22–P30 | geplant (Etappe 2: Culling/LOD, Blueprint-Komfort), Schnitt und Akzeptanz in [plan-etappe2.md](plan-etappe2.md) | – |
+| P22 | gemergt (Etappe 2: Verträge, Spatial Index, Messhilfen; Schnitt in [plan-etappe2.md](plan-etappe2.md)) | #24 |
+| P23 | gemergt (Viewport-Culling) | #28 |
+| P24 | gemergt (Fokus, Tastatur, A11y mit Culling) | #31 |
+| P25 | gemergt (MiniMap, Box-Select, Helper Lines auf Store und Index) | #29 |
+| P26 | gemergt (Plugin `lod`) | #30 |
+| P27 | gemergt (Blueprint-Palette) | #26 |
+| P28 | gemergt (Blueprint-Reroute) | #25 |
+| P29 | gemergt (Plugin `comment`) | #27 |
+| P30 | in Arbeit (dieser PR: Doku, Demos, Version 0.2.0) | siehe [plan-etappe2.md](plan-etappe2.md) |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

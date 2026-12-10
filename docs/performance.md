@@ -1,6 +1,6 @@
 # Performance
 
-Ziel (Fachkonzept Kap. 8): Pan und Zoom bei 2.000 Nodes / 2.000 Edges ohne Long Task über 50 ms. Gemessen wird mit
+Ziel (Fachkonzept Kap. 8): Pan und Zoom bei 2.000 Nodes / 2.000 Edges ohne Long Task über 50 ms; ab 0.2.0 auch 10.000 / 10.000 (Kapitel „Etappe 2“). Gemessen wird mit
 `tests/e2e/perf.spec.ts` gegen die Stress-Demo (`/examples/stress/?nodes=2000&edges=2000`, `&tabler=0` ohne Tabler).
 
 ## Befund (P18)
@@ -54,15 +54,83 @@ Overlay, Node oder Edge, Cursor auf das jeweilige Element. Das gilt auch für ge
 Mit Tabler kostet jede solche Änderung bei 2.000 Nodes 110–260 ms. Ob eine Änderung teuer ist, zeigt eine Messung mit
 erzwungenem Recalc (`el.classList.toggle(...)`, danach `document.body.offsetHeight`).
 
-## Ausblick: Culling
+## Etappe 2: Culling, Spatial Index, LOD (0.2.0)
 
-Pan und Zoom brauchen bei 2.000 Nodes kein Culling mehr. Es wird ab etwa 3.000 Nodes nötig:
+Ziel: 10.000 Nodes / 10.000 Edges flüssig (FL-38). Gemessen mit der Stress-Demo
+(`/examples/stress/?nodes=10000&edges=10000&lod=1`, Parameter `culling=0|1|auto`, `minimap=1`, `boxselect=1`,
+`tabler=0`) und den Specs `tests/e2e/{perf,perf-plugins,culling,lod}.spec.ts`.
 
-- Hover-Hit-Testing kostet ~10 ms je Mousemove bei 2.000 und ~21 ms bei 5.000 Nodes (jeder Node ist als
-  positioniertes Element ein eigener PaintLayer, Kosten O(n); nicht der `transform`: mit `left/top` bleibt es gleich,
-  Mess-Spike in [plan-etappe2.md](plan-etappe2.md) 1.1),
-- `ResizeObserver` über alle Nodes (~0,8 ms je Frame) und
-- die Ladezeit bei 5.000 Nodes (mehrere Tasks von 4–5 s).
+**Befund (Mess-Spike, [plan-etappe2.md](plan-etappe2.md) 1.1):** Hover-Hit-Testing, Layerize und Paint wachsen linear
+mit der Zahl der gemounteten Elemente (jeder Node ist ein PaintLayer). Pan, Zoom und Drag kosten nichts mehr, seit
+P18 den Transform per Web Animations API setzt; teuer blieb alles, was alle Nodes anfasst.
 
-Geplant ist Viewport-Culling mit Spatial Index und Detailstufen (Etappe 2, siehe
-[plan-etappe2.md](plan-etappe2.md), FL-31..FL-38).
+**Was 0.2.0 ändert:**
+
+- **Culling** (`culling: 'auto'`, ab 1.000 Nodes; `false` bzw. `culling="off"` schaltet ab): Nodes werden erst
+  gerendert, wenn sie sichtbar werden. Verlassen sie den Sichtbereich, bekommen sie `hidden`; ein LRU (`maxHidden`)
+  baut die ältesten ab. Edges sind gemountet, wenn ihr Index-Rechteck den Sichtbereich schneidet; ihre Endpunkt-Nodes
+  werden mitgemountet. Selektierte, fokussierte, gezogene Nodes und der Start einer Verbindung werden nie gecullt.
+  Überhang `overscan` 0,1 Viewports je Seite, Hysterese beim Verstecken, höchstens `mountsPerFrame` (150) neue Nodes
+  je Frame (gestückelter Erstaufbau).
+- **Spatial Index** (festes Raster, Zelle 256 Flow-px) für Nodes und Edges: MiniMap, Box-Select, Helper Lines und
+  Hit-Tests fragen den Index statt das DOM oder alle Nodes.
+- **Plugin `lod`** (opt-in): `simple` unter Zoom 0,6 (nur Titel, keine Handles/Labels/Schatten), `far` unter 0,3
+  (reine Übersicht: ein SVG mit Sammelpfaden; Pan, Zoom, Auswahl und Box-Select, kein Drag/Verbinden).
+
+### Zahlen Etappe 2 (10.000 Nodes / 10.000 Edges, Tabler, headless Chromium mit Software-Rendering)
+
+| Messung | Ziel (FL-38) | Ergebnis | Quelle |
+|---|---|---|---|
+| Erstaufbau (`createFlow` bis `rendered`) | < 2 s | 0,35–1,5 s | P23 |
+| Pan, 61 Bewegungen | kein Long Task > 50 ms | 0 Long Tasks, Frame max 16,8–33 ms | P23 |
+| Wheel-Zoom, 60 Events | kein Long Task > 50 ms | bester Lauf 0, unter Parallellast einmal 53 ms | P23 |
+| Hover (ohne Taste) | ≤ 5 ms `TaskDuration` je Bewegung | 1,6 / 1,7 / 3,5 ms (vorher 62,7 ms) | P23 |
+| Node-Drag | kein Long Task > 50 ms | 0 | P23 |
+| Gemountete Nodes | ≤ 3× sichtbare (inkl. Edge-Endpunkte) | 1,9× bei Zoom 0,5; 2,5× bei Zoom 1 | P23 |
+| Wheel-Zoom 1 → 0,1 → 1,6 mit `lod`, 80 Events | kein Long Task > 50 ms | bester Lauf 0, ein Lauf 55 ms | P26 |
+| Pan bei Zoom 0,4 (`simple`) / 0,15 (`far`) | kein Long Task > 50 ms | 0 Long Tasks, Frame 16,7 ms | P26 |
+| HTML-Nodes bei Zoom 0,15 (`far`) | ≤ 50 | 0 | P26 |
+| Stufenwechsel `lod` mit Culling (ca. 100 gemountet) | – | 23–41 ms | P26 |
+| MiniMap-Pan, `ScriptDuration` je Bewegung | ≤ 2 ms | 0,7–0,8 ms | P25 |
+| Box-Select über 1.120 Nodes, Plugin-Skript je Bewegung | ≤ 15 ms | 9,6 ms | P25 |
+| Drag mit Helper Lines | kein Long Task > 50 ms | 0 | P25 |
+
+Die Perf-Specs sind unter Parallellast flaky; zur Abnahme laufen sie einzeln mit `--workers=1` (Wheel-Zoom: bester
+von zwei Läufen). Die 2.000er-Specs aus P9/P18 bleiben unverändert grün.
+
+### Bekannte Grenzen
+
+- **Box-Select von mehr als 1.000 Nodes:** einmalig ca. 80 ms (Long Task 79–86 ms) beim Wechsel des
+  Selektionszustands der gemounteten Nodes (Style und Paint, Core, nicht das Plugin; das Skript kostet ca. 10 ms je
+  Bewegung). Kein Dauerproblem, nur der Moment, in dem die Auswahl gesetzt wird.
+- **`lod`-Stufenwechsel ohne Culling:** Mit `culling: false` und 2.000 gemounteten Nodes (Tabler) kostet ein Wechsel
+  einmalig am Gestenende 226 ms (full → simple) bis 647 ms (far → full); simple → full 434 ms, full → far 395 ms.
+  Mit Culling (ca. 100 gemountete Nodes) sind es 23–41 ms. Wer `lod` bei großen Flows nutzt, lässt Culling an.
+- **Gepinnte Nodes in `far`:** Die Auswahl bleibt gemountet (unsichtbar); eine Box-Auswahl von 1.000+ Nodes in `far`
+  hält so viele DOM-Nodes.
+- **Culling und DOM-Zugriff:** Hosts, die Node-Elemente per `querySelector` abfragen, finden nur gemountete Nodes
+  (`ctx.culling.mounted`, `flow.ensureVisible(id)` mountet gezielt).
+- **`ResizeObserver`:** Messungen laufen im nächsten Frame (siehe unten); ein Node ist nach dem Mounten einen Frame
+  lang mit Schätzgröße im Index.
+
+### Empfehlung
+
+- Bis ca. 1.000 Nodes: nichts tun, Culling bleibt aus.
+- Ab 1.000 Nodes: Standard (`culling: 'auto'`); mit Übersicht (`lod()`) und MiniMap bleiben auch 10.000/10.000
+  bedienbar. `estimatedNodeSize` setzen, wenn Nodes deutlich von 150×40 abweichen (genauere Culling-Rechtecke vor der
+  ersten Messung).
+- Eigene Node-Typen: `NodeType.destroy` für Aufräumen implementieren, weil das LRU versteckte Nodes abbaut; Zustand
+  gehört in `data`, nicht ins DOM.
+
+## Faustregel für Plugin-Autoren: Geometrie
+
+**Plugins fragen Geometrie über `ctx.culling` (`nodeRect`, `nodes.query`, `edges.query`), nie über das DOM.**
+Gecullte Nodes haben kein (sichtbares) Element; `ctx.culling.onMount(cb)` meldet Elemente, die ein Plugin nachträglich
+dekorieren muss, `ctx.culling.pin(id)` hält einen Node gemountet.
+
+### ResizeObserver-Warnung (behoben in 0.2.0)
+
+„ResizeObserver loop completed with undelivered notifications“ (z. B. im Vite-Log bei `comment.spec`) kam daher, dass
+der Observer-Callback die Messung samt Signal-Schreibzugriffen synchron ausführte: das Rendern änderte Größen
+erneut, noch bevor der Browser alle Meldungen ausgeliefert hatte. `measure.ts` sammelt die Meldungen jetzt und misst
+im nächsten `requestAnimationFrame`. Die E2E-Fixture meldet das Ereignis als Konsolenfehler.

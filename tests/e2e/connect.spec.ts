@@ -52,7 +52,7 @@ test('Source nach Target legt eine Edge an, Connection-Line folgt dem Pointer un
   await page.mouse.down();
   await page.mouse.move(a.x + 60, a.y + 40, { steps: 5 });
   await expect(line(page)).toBeVisible();
-  await expect(page.locator('.flowit.is-connecting')).toHaveCount(1);
+  await expect(page.locator('.flowit-overlay.is-connecting')).toHaveCount(1);
   const end = async () =>
     page.evaluate(() => {
       const d = document.querySelector('.flowit-connection-path')?.getAttribute('d') ?? '';

@@ -228,7 +228,7 @@ export const connect: Interaction = (ctx) => {
       const startEl = t.el as HTMLElement;
       mark(null, null);
       setClass(startEl, 'is-connecting', false);
-      setClass(layers.root, 'is-connecting', false);
+      setClass(layers.overlay, 'is-connecting', false);
       store.connection.value = null;
       store.interaction.value = 'idle';
       active = null;
@@ -261,7 +261,7 @@ export const connect: Interaction = (ctx) => {
           active = session;
           store.interaction.value = 'connect';
           setClass(t.el as HTMLElement, 'is-connecting', true);
-          setClass(layers.root, 'is-connecting', true);
+          setClass(layers.overlay, 'is-connecting', true);
           ctx.emit('connectstart', from);
         }
         update(ev);

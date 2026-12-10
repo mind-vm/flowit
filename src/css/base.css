@@ -98,11 +98,8 @@
 .flowit-ui {
   cursor: default;
 }
-.flowit.is-panning,
-.flowit.is-panning * {
+/* Pan-Zustand am Overlay (Shield ueber dem Viewport, unter .flowit-ui), nie am Root: siehe docs/performance.md */
+.flowit-overlay.is-panning {
+  pointer-events: auto;
   cursor: grabbing;
-}
-.flowit.is-panning .flowit-ui,
-.flowit.is-panning .flowit-ui * {
-  cursor: default;
 }

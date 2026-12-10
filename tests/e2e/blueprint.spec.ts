@@ -87,11 +87,11 @@ test('Beim Ziehen leuchten passende Pins, unpassende werden abgeblendet', async 
   await expect(handle(page, 'result', 'code')).toHaveClass(/is-compatible/); // number -> number
   await expect(handle(page, 'branch', 'cond')).toHaveClass(/is-incompatible/); // boolean akzeptiert kein number
   await expect(handle(page, 'llm', 'exec')).toHaveClass(/is-incompatible/); // exec
-  await expect(page.locator('.flowit.is-bp-connecting')).toHaveCount(1);
+  await expect(page.locator('.flowit-overlay.is-bp-connecting')).toHaveCount(1);
   await docShot(page, 'docs/screenshots/p8/highlight.png');
   await page.mouse.up();
   await expect(page.locator('.is-compatible')).toHaveCount(0);
-  await expect(page.locator('.flowit.is-bp-connecting')).toHaveCount(0);
+  await expect(page.locator('.flowit-overlay.is-bp-connecting')).toHaveCount(0);
 });
 
 test('ungültige Verbindung wird abgelehnt und begründet', async ({ page }) => {

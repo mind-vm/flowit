@@ -9,13 +9,8 @@
 .flowit-connection-line.is-invalid .flowit-connection-path {
   stroke: var(--flowit-danger);
 }
-.flowit.is-connecting,
-.flowit.is-connecting .flowit-handle {
-  cursor: crosshair;
-}
-.flowit.is-connecting .flowit-handle.is-invalid {
-  cursor: not-allowed;
-}
+/* Zustand `is-connecting` liegt am Overlay, nie am Root (docs/performance.md). Cursor: .flowit-handle
+   ist immer crosshair, ungueltige Ziele not-allowed (handle.css). */
 .flowit-handle.is-connecting {
   border-color: var(--flowit-accent);
   box-shadow: var(--flowit-focus-ring);

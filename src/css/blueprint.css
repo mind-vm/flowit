@@ -127,10 +127,10 @@
 @media (prefers-reduced-motion: reduce) {
   .flowit-bp-handle.is-compatible { animation: none; }
 }
-.flowit.is-bp-connecting .flowit-connection-line:not(.is-invalid) .flowit-connection-path {
+.flowit-overlay.is-bp-connecting .flowit-connection-line:not(.is-invalid) .flowit-connection-path {
   stroke: var(--flowit-bp-line, var(--flowit-accent));
 }
-.flowit.is-bp-exec .flowit-connection-path { stroke-width: 3px; stroke-dasharray: none; }
+.flowit-overlay.is-bp-exec .flowit-connection-path { stroke-width: 3px; stroke-dasharray: none; }
 
 /* Edges: Exec dick und durchgezogen, Daten duenner; Farbe = Quell-Pin (--flowit-edge-color per Decorator) */
 .flowit-edge.flowit-bp-edge.is-exec { --flowit-edge-width: 3px; }

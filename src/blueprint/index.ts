@@ -118,8 +118,9 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
         }
         marked = [];
         markedKey = '';
-        setClass(layers.root, 'is-bp-connecting', false);
-        layers.root.style.removeProperty('--flowit-bp-line');
+        // Zustand am Overlay statt am Root: siehe docs/performance.md
+        setClass(layers.overlay, 'is-bp-connecting', false);
+        layers.overlay.style.removeProperty('--flowit-bp-line');
         hint.hidden = true;
         lastReason = '';
       };
@@ -134,9 +135,9 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
           if (key !== markedKey) {
             clear();
             markedKey = key;
-            setClass(layers.root, 'is-bp-connecting', true);
-            layers.root.style.setProperty('--flowit-bp-line', pinColor(reg, fromType));
-            setClass(layers.root, 'is-bp-exec', fromType === EXEC);
+            setClass(layers.overlay, 'is-bp-connecting', true);
+            layers.overlay.style.setProperty('--flowit-bp-line', pinColor(reg, fromType));
+            setClass(layers.overlay, 'is-bp-exec', fromType === EXEC);
             const want = d.from.kind === 'source' ? 'target' : 'source';
             for (const nodeEl of layers.nodes.querySelectorAll<HTMLElement>('.flowit-node')) {
               const nodeId = nodeEl.dataset.id ?? '';

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Stress-Demo</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Stress-Demo</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Parameter: <code>?nodes=2000&amp;edges=2000</code> (Default 2000/2000). Kein Culling (Stufe 3).
+          <span id="stats">FPS –</span>
+        </p>
+        <div class="flowit-demo-canvas" id="canvas" style="height: min(75vh, 640px)"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow } = window.Flowit;
+      const q = new URLSearchParams(location.search);
+      const nNodes = Math.max(0, Number(q.get('nodes') ?? 2000));
+      const nEdges = Math.max(0, Number(q.get('edges') ?? nNodes));
+      const cols = Math.ceil(Math.sqrt(nNodes * 1.6));
+      const nodes = [];
+      for (let i = 0; i < nNodes; i++) {
+        nodes.push({
+          id: `n${i}`,
+          type: 'default',
+          position: { x: (i % cols) * 220, y: Math.floor(i / cols) * 90 },
+          data: { label: `Node ${i}` },
+        });
+      }
+      // Deterministisch: Edge i verbindet Node s mit einem Node in der Naehe (rechts oder darunter).
+      const edges = [];
+      for (let i = 0; i < nEdges && nNodes > 1; i++) {
+        const s = i % nNodes;
+        const t = (s + 1 + (i % 2 ? (i * 7) % 3 : cols)) % nNodes;
+        if (t !== s)
+          edges.push({ id: `e${i}`, source: `n${s}`, sourceHandle: 'out', target: `n${t}`, targetHandle: 'in' });
+      }
+      const t0 = performance.now();
+      const flow = createFlow(document.getElementById('canvas'), {
+        nodes,
+        edges,
+        snapToGrid: [10, 10],
+        viewport: { x: 20, y: 20, zoom: 0.5 },
+      });
+      window.flow = flow;
+      window.stress = { nodes: nNodes, edges: edges.length, createMs: performance.now() - t0 };
+      // FPS-Anzeige: Frames der letzten Sekunde.
+      const stats = document.getElementById('stats');
+      let frames = 0;
+      let last = performance.now();
+      const tick = (t) => {
+        frames++;
+        if (t - last >= 1000) {
+          stats.textContent = `FPS ${Math.round((frames * 1000) / (t - last))} · ${nNodes} Nodes · ${edges.length} Edges`;
+          frames = 0;
+          last = t;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    </script>
+  </body>
+</html>

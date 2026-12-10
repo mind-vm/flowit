@@ -28,14 +28,12 @@ describe('checkPins', () => {
   });
 
   it('Exec und Daten verbieten sich mit Begründung', () => {
-    expect(checkPins(reg, 'exec', 'int').reason).toMatch(/Ausführung/);
+    expect(checkPins(reg, 'exec', 'int').reason).toMatch(/Execution/);
     expect(checkPins(reg, 'string', 'exec').ok).toBe(false);
   });
 
   it('Begründung nennt die Labels', () => {
-    expect(checkPins(reg, 'string', 'int').reason).toBe(
-      'String lässt sich nicht in Integer umwandeln',
-    );
+    expect(checkPins(reg, 'string', 'int').reason).toBe('String cannot be converted to Integer');
   });
 
   it('unbekannter Typ wird abgelehnt', () => {

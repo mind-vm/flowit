@@ -6,8 +6,34 @@
  * Tastatur: Pfeile, Home/End, Enter/Leertaste, Escape. Schliesst bei Klick ausserhalb, Pan/Zoom und Tab.
  */
 
+import { translator } from '../../i18n.ts';
+import { deleteSelection } from '../../interaction/keyboard.ts';
 import { h, svg } from '../../render/dom.ts';
-import type { Flow, FlowPlugin, XY } from '../../types.ts';
+import type { Flow, FlowContext, FlowPlugin, XY } from '../../types.ts';
+import type { ClipboardPlugin } from '../clipboard/index.ts';
+
+const TEXTS = {
+  en: {
+    'menu.label': 'Context menu',
+    'menu.copy': 'Copy',
+    'menu.cut': 'Cut',
+    'menu.paste': 'Paste',
+    'menu.duplicate': 'Duplicate',
+    'menu.delete': 'Delete',
+    'menu.selectAll': 'Select all',
+    'menu.fitView': 'Fit view',
+  },
+  de: {
+    'menu.label': 'Kontextmenü',
+    'menu.copy': 'Kopieren',
+    'menu.cut': 'Ausschneiden',
+    'menu.paste': 'Einfügen',
+    'menu.duplicate': 'Duplizieren',
+    'menu.delete': 'Löschen',
+    'menu.selectAll': 'Alles auswählen',
+    'menu.fitView': 'Alles einpassen',
+  },
+};
 
 export type ContextMenuIcon = 'copy' | 'cut' | 'paste' | 'duplicate' | 'trash' | 'edit';
 
@@ -38,8 +64,14 @@ export interface ContextMenuInfo {
 }
 
 export interface ContextMenuOptions {
-  /** Eintraege je Ziel; leere Liste oder `undefined` = kein Menue (natives Menue bleibt dann erhalten). */
-  items: (info: ContextMenuInfo) => ContextMenuItem[] | undefined;
+  /**
+   * Eintraege je Ziel; leere Liste oder `undefined` = kein Menue (natives Menue bleibt dann erhalten).
+   * Ohne Angabe gelten die eingebauten Standard-Eintraege (Loeschen, Alles auswaehlen, Einpassen und mit
+   * `clipboard` Kopieren/Ausschneiden/Einfuegen/Duplizieren).
+   */
+  items?: (info: ContextMenuInfo) => ContextMenuItem[] | undefined;
+  /** Clipboard-Plugin fuer die Standard-Eintraege Kopieren, Ausschneiden, Einfuegen, Duplizieren. */
+  clipboard?: ClipboardPlugin;
   /** Rechtsklick selektiert das getroffene Element, falls es nicht selektiert ist. Default `true`. */
   selectOnOpen?: boolean;
 }
@@ -106,8 +138,64 @@ function icon(i: ContextMenuItem['icon']): SVGElement | null {
   );
 }
 
+/** Standard-Eintraege je Ziel (ohne eigenes `items`). */
+function standardItems(
+  info: ContextMenuInfo,
+  ctx: FlowContext,
+  t: ReturnType<typeof translator>,
+  clip?: ClipboardPlugin,
+): ContextMenuItem[] {
+  const ro = ctx.store.readonly.peek();
+  const del: ContextMenuItem = {
+    label: t('menu.delete'),
+    icon: 'trash',
+    danger: true,
+    disabled: ro,
+    onSelect: () => void deleteSelection(ctx),
+  };
+  if (info.target === 'edge') return [del];
+  if (info.target === 'node') {
+    const items: ContextMenuItem[] = [];
+    if (clip) {
+      items.push(
+        { label: t('menu.copy'), icon: 'copy', onSelect: () => void clip.copy() },
+        { label: t('menu.cut'), icon: 'cut', disabled: ro, onSelect: () => void clip.cut() },
+        {
+          label: t('menu.duplicate'),
+          icon: 'duplicate',
+          disabled: ro,
+          onSelect: () => void clip.duplicate(),
+        },
+      );
+    }
+    return [...items, { ...del, separatorBefore: items.length > 0 }];
+  }
+  const items: ContextMenuItem[] = [];
+  if (clip) {
+    items.push({
+      label: t('menu.paste'),
+      icon: 'paste',
+      disabled: ro,
+      onSelect: () => void clip.paste(info.position),
+    });
+  }
+  items.push(
+    {
+      label: t('menu.selectAll'),
+      separatorBefore: items.length > 0,
+      onSelect: () =>
+        info.flow.setSelection({
+          nodes: info.flow.getNodes().map((n) => n.id),
+          edges: info.flow.getEdges().map((e) => e.id),
+        }),
+    },
+    { label: t('menu.fitView'), onSelect: () => info.flow.fitView() },
+  );
+  return items;
+}
+
 /** Erzeugt das Kontextmenue-Plugin. */
-export function contextMenu(options: ContextMenuOptions): ContextMenuPlugin {
+export function contextMenu(options: ContextMenuOptions = {}): ContextMenuPlugin {
   let closeFn: () => void = () => {};
 
   const api: ContextMenuPlugin = {
@@ -115,6 +203,7 @@ export function contextMenu(options: ContextMenuOptions): ContextMenuPlugin {
     close: () => closeFn(),
     install(flow, ctx) {
       const root = ctx.layers.root;
+      const t = translator(TEXTS, { locale: ctx.locale, messages: ctx.options.messages });
       let menu: HTMLElement | null = null;
       let offDoc: (() => void) | null = null;
 
@@ -133,7 +222,7 @@ export function contextMenu(options: ContextMenuOptions): ContextMenuPlugin {
         const el = h('div', {
           class: 'dropdown-menu show flowit-context-menu nodrag nopan nowheel',
           role: 'menu',
-          'aria-label': 'Kontextmenü',
+          'aria-label': t('menu.label'),
         });
         const buttons: HTMLButtonElement[] = [];
         for (const it of items) {
@@ -211,7 +300,10 @@ export function contextMenu(options: ContextMenuOptions): ContextMenuPlugin {
       };
 
       const off = flow.on('contextmenu', ({ target, id, position, event }) => {
-        const items = options.items({ target, id, position, flow });
+        const info: ContextMenuInfo = { target, id, position, flow };
+        const items = options.items
+          ? options.items(info)
+          : standardItems(info, ctx, t, options.clipboard);
         if (!items || items.length === 0) {
           close();
           return;

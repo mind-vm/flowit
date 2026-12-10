@@ -30,14 +30,14 @@ describe('a11y/live', () => {
     const move = set([
       { type: 'node.update', id: 'a', patch: { position: { x: 10.4, y: 20 } }, prev: {} },
     ]);
-    expect(describeChanges(move, defaultNodeLabel, lookup)).toBe('Alpha verschoben nach 10, 20');
+    expect(describeChanges(move, defaultNodeLabel, lookup)).toBe('Alpha moved to 10, 20');
     const conn = set([
       {
         type: 'edge.add',
         edge: { id: 'e', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in' },
       },
     ]);
-    expect(describeChanges(conn, defaultNodeLabel, lookup)).toBe('Verbunden: Alpha mit b');
+    expect(describeChanges(conn, defaultNodeLabel, lookup)).toBe('Connected: Alpha to b');
     const del = set([
       {
         type: 'edge.remove',
@@ -46,7 +46,7 @@ describe('a11y/live', () => {
       },
       { type: 'node.remove', id: 'a', prev: node('a', 'Alpha') },
     ]);
-    expect(describeChanges(del, defaultNodeLabel, lookup)).toBe('Gelöscht: Alpha, 1 Verbindung');
+    expect(describeChanges(del, defaultNodeLabel, lookup)).toBe('Deleted: Alpha, 1 connection');
   });
 
   it('ignoriert transiente und fremde Aenderungen', () => {

@@ -4,11 +4,14 @@
  */
 
 import { effect, signal } from '@preact/signals-core';
+import { translator } from '../../i18n.ts';
 import { h, setClass, svg } from '../../render/dom.ts';
 import type { FlowNode, FlowPlugin, Rect, Size } from '../../types.ts';
 import { centerViewport, maskPath, minimapToFlow, minimapViewBox, viewRect } from './layout.ts';
 
 export type MinimapPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+
+const TEXTS = { en: { 'minimap.label': 'Minimap' }, de: { 'minimap.label': 'Übersichtskarte' } };
 
 export interface MinimapOptions {
   /** Ecke im Editor. Default `'bottom-right'`. */
@@ -25,7 +28,7 @@ export interface MinimapOptions {
   padding?: number;
   /** Klick/Drag verschiebt den Viewport. Default `true`. */
   pannable?: boolean;
-  /** `aria-label`. Default `'Übersichtskarte'`. */
+  /** `aria-label`. Default `'Minimap'` (de: `'Übersichtskarte'`). */
   label?: string;
 }
 
@@ -58,7 +61,11 @@ export function minimap(options: MinimapOptions = {}): FlowPlugin {
         width: box.width,
         height: box.height,
         role: 'img',
-        'aria-label': o.label ?? 'Übersichtskarte',
+        'aria-label':
+          o.label ??
+          translator(TEXTS, { locale: ctx.locale, messages: ctx.options.messages })(
+            'minimap.label',
+          ),
       });
       root.append(nodesG, mask, view);
       const wrap = h(

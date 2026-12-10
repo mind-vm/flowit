@@ -5,22 +5,27 @@
  * Daten-Typ, sonst entscheidet `accepts` des Ziel-Typs (implizite Konvertierung).
  */
 
+import type { Translate } from '../i18n.ts';
 import type { CompatResult } from '../types.ts';
+import { bpT } from './messages.ts';
 import { ANY, EXEC, type PinRegistry, pinLabel } from './pinTypes.ts';
 
-export function checkPins(reg: PinRegistry, source: string, target: string): CompatResult {
+export function checkPins(
+  reg: PinRegistry,
+  source: string,
+  target: string,
+  t: Translate = bpT,
+): CompatResult {
   const l = (id: string) => pinLabel(reg, id);
   for (const id of [source, target]) {
-    if (!reg.has(id) && id !== ANY) return { ok: false, reason: `Unbekannter Pin-Typ „${id}“` };
+    if (!reg.has(id) && id !== ANY) return { ok: false, reason: t('bp.unknown', { id }) };
   }
   if (source === EXEC || target === EXEC) {
-    return source === target
-      ? { ok: true }
-      : { ok: false, reason: 'Ausführung und Daten lassen sich nicht verbinden' };
+    return source === target ? { ok: true } : { ok: false, reason: t('bp.execData') };
   }
   if (source === target || source === ANY || target === ANY) return { ok: true };
   if (reg.get(target)?.accepts?.includes(source)) return { ok: true };
-  return { ok: false, reason: `${l(source)} lässt sich nicht in ${l(target)} umwandeln` };
+  return { ok: false, reason: t('bp.noConvert', { a: l(source), b: l(target) }) };
 }
 
 /** `true`, wenn die Verbindung eine implizite Konvertierung braucht (Typen verschieden, weder `any` noch Exec). */

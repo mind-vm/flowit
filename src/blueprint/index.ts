@@ -8,6 +8,7 @@
 
 import { effect, untracked } from '@preact/signals-core';
 import { flowToScreen } from '../geometry/coords.ts';
+import { type Translate, translator } from '../i18n.ts';
 import { h, setClass } from '../render/dom.ts';
 import type {
   BlueprintNodeData,
@@ -20,6 +21,7 @@ import type {
   Store,
 } from '../types.ts';
 import { checkPins, type GraphEdge, needsConversion, wouldCycle } from './compat.ts';
+import { BP, bpT } from './messages.ts';
 import { blueprintNodeType } from './node.ts';
 import {
   createPinRegistry,
@@ -47,7 +49,8 @@ function pinType(
 }
 
 export function blueprint(options: BlueprintOptions): FlowPlugin {
-  const reg: PinRegistry = createPinRegistry(options.pinTypes);
+  let tr: Translate = bpT;
+  let reg: PinRegistry = createPinRegistry(options.pinTypes, tr('bp.exec'));
   const cycles = { data: false, exec: true, ...options.allowCycles };
 
   const validate = (c: Connection, ctx: FlowContext): ConnectionCheck | true => {
@@ -55,7 +58,7 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
     const s = pinType(store, c.source, c.sourceHandle);
     const t = pinType(store, c.target, c.targetHandle);
     if (s === undefined || t === undefined) return true; // kein Blueprint-Pin: nicht zustaendig
-    const r = checkPins(reg, s, t);
+    const r = checkPins(reg, s, t, tr);
     if (!r.ok) return { ok: false, ...(r.reason ? { reason: r.reason } : {}) };
     const exec = s === EXEC;
     if (!(exec ? cycles.exec : cycles.data)) {
@@ -64,8 +67,7 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
         target: e.target,
         exec: pinType(store, e.source, e.sourceHandle) === EXEC,
       }));
-      if (wouldCycle(edges, c.source, c.target, exec))
-        return { ok: false, reason: 'Würde einen Zyklus in den Daten erzeugen' };
+      if (wouldCycle(edges, c.source, c.target, exec)) return { ok: false, reason: tr('bp.cycle') };
     }
     return true;
   };
@@ -74,6 +76,8 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
     name: 'blueprint',
     install(flow, ctx) {
       const { store, layers } = ctx;
+      tr = translator(BP, { locale: ctx.locale, messages: ctx.options.messages });
+      reg = createPinRegistry(options.pinTypes, tr('bp.exec'));
       flow.registerNodeType('blueprint', blueprintNodeType);
       // Ersetzen am belegten Eingang bzw. Exec-Ausgang gehoert zum Blueprint-Verhalten.
       const opts = ctx.options as { replaceOnMax?: boolean };
@@ -172,7 +176,7 @@ export function blueprint(options: BlueprintOptions): FlowPlugin {
             const tt = pinType(store, d.target.nodeId, d.target.handleId);
             if (tt !== undefined && needsConversion(fromType, tt)) {
               const [a, b] = d.from.kind === 'source' ? [fromType, tt] : [tt, fromType];
-              text = `${pinLabel(reg, a)} → ${pinLabel(reg, b)} (Konvertierung)`;
+              text = tr('bp.convert', { a: pinLabel(reg, a), b: pinLabel(reg, b) });
             }
           }
           hint.hidden = text === '';

@@ -6,10 +6,16 @@
  * Stapel. Ein Schritt = ein ChangeSet (Drag, Resize, Connect mit replaceOnMax, Loeschen mit Kaskade, Paste).
  */
 
+import { translator } from '../../i18n.ts';
 import type { FlowChange, FlowContext, FlowPlugin } from '../../types.ts';
 import { createHistoryStack } from './stack.ts';
 
 export { createHistoryStack, mergeChanges } from './stack.ts';
+
+const TEXTS = {
+  en: { 'history.undo': 'Undone', 'history.redo': 'Redone' },
+  de: { 'history.undo': 'Rückgängig', 'history.redo': 'Wiederholt' },
+};
 
 export interface HistoryOptions {
   /** Maximale Zahl Undo-Schritte. Default `100`. */
@@ -45,6 +51,7 @@ export function history(options: HistoryOptions = {}): HistoryPlugin {
   const listeners = new Set<(s: HistoryState) => void>();
   if (options.onChange) listeners.add(options.onChange);
   let ctx: FlowContext | null = null;
+  let t = translator(TEXTS);
   let last = '';
 
   const notify = (force = false) => {
@@ -67,8 +74,8 @@ export function history(options: HistoryOptions = {}): HistoryPlugin {
     name: 'history',
     canUndo: () => stack.canUndo(),
     canRedo: () => stack.canRedo(),
-    undo: () => !!ctx && !ctx.store.readonly.peek() && step(stack.undo(), 'Rückgängig'),
-    redo: () => !!ctx && !ctx.store.readonly.peek() && step(stack.redo(), 'Wiederholt'),
+    undo: () => !!ctx && !ctx.store.readonly.peek() && step(stack.undo(), t('history.undo')),
+    redo: () => !!ctx && !ctx.store.readonly.peek() && step(stack.redo(), t('history.redo')),
     clear() {
       stack.clear();
       notify();
@@ -79,6 +86,7 @@ export function history(options: HistoryOptions = {}): HistoryPlugin {
     },
     install(flow, c) {
       ctx = c;
+      t = translator(TEXTS, { locale: c.locale, messages: c.options.messages });
       let loading = false;
       const off = flow.on('changes', (set) => {
         if (loading || set.transient || set.origin === 'history' || set.origin === 'remote') return;

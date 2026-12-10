@@ -9,6 +9,7 @@
  */
 
 import { effect, untracked } from '@preact/signals-core';
+import { coreT, type Translate } from '../i18n.ts';
 import { getNode, readNode } from '../store/store.ts';
 import type { ChangeSet, FlowContext, FlowNode } from '../types.ts';
 
@@ -18,8 +19,6 @@ export function defaultNodeLabel(node: FlowNode): string {
   return typeof l === 'string' || typeof l === 'number' ? String(l) : node.id;
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /**
  * Baut die Ansage zu einem ChangeSet; leer, wenn es nichts anzusagen gibt.
  * `lookup` liefert einen Node (auch fuer Edge-Enden) fuer die Beschriftung.
@@ -28,6 +27,7 @@ export function describeChanges(
   set: ChangeSet,
   label: (n: FlowNode) => string,
   lookup: (id: string) => FlowNode | undefined,
+  t: Translate = coreT,
 ): string {
   if (set.transient || set.origin !== 'user') return '';
   const name = (id: string) => {
@@ -46,19 +46,20 @@ export function describeChanges(
       moved.push(c.id);
       lastPos = `${Math.round(c.patch.position.x)}, ${Math.round(c.patch.position.y)}`;
     } else if (c.type === 'edge.add')
-      joined.push(`${name(c.edge.source)} mit ${name(c.edge.target)}`);
+      joined.push(t('live.pair', { a: name(c.edge.source), b: name(c.edge.target) }));
   }
   const out: string[] = [];
   if (gone.length + edgesGone > 0) {
     const parts: string[] = [];
     if (gone.length === 1 && gone[0]) parts.push(label(gone[0]));
-    else if (gone.length > 1) parts.push(`${gone.length} Nodes`);
-    if (edgesGone > 0) parts.push(plural(edgesGone, 'Verbindung', 'Verbindungen'));
-    out.push(`Gelöscht: ${parts.join(', ')}`);
+    else if (gone.length > 1) parts.push(t('live.nodes', { n: gone.length }));
+    if (edgesGone > 0) parts.push(t('live.edges', { n: edgesGone }));
+    out.push(t('live.deleted', { items: parts.join(', ') }));
   }
-  if (joined.length > 0) out.push(`Verbunden: ${joined.join('; ')}`);
-  if (moved.length === 1 && moved[0]) out.push(`${name(moved[0])} verschoben nach ${lastPos}`);
-  else if (moved.length > 1) out.push(`${moved.length} Nodes verschoben`);
+  if (joined.length > 0) out.push(t('live.joined', { items: joined.join('; ') }));
+  if (moved.length === 1 && moved[0])
+    out.push(t('live.moved', { name: name(moved[0]), pos: lastPos }));
+  else if (moved.length > 1) out.push(t('live.movedMany', { n: moved.length }));
   return out.join('. ');
 }
 
@@ -80,7 +81,7 @@ export function mountA11y(ctx: FlowContext): () => void {
         const selected = state.selected.value;
         untracked(() => {
           const text = label(readNode(state));
-          el.setAttribute('aria-label', selected ? `${text}, ausgewählt` : text);
+          el.setAttribute('aria-label', selected ? ctx.t('selected', { label: text }) : text);
         });
       }),
     );
@@ -100,7 +101,7 @@ export function mountA11y(ctx: FlowContext): () => void {
   for (const el of layers.nodes.children) attach(el);
 
   const off = flow.on('changes', (set) => {
-    const text = describeChanges(set, label, (id) => getNode(store, id));
+    const text = describeChanges(set, label, (id) => getNode(store, id), ctx.t);
     if (text) ctx.announce(text);
   });
 

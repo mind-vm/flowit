@@ -3,7 +3,13 @@
 Flowit braucht keinen Build in der Host-App: zwei Dateien (`flowit.css`, `flowit.iife.js`) und das Custom
 Element `<flowit-editor>`. [tabler-templ](https://github.com/mind-vm/tabler-templ) rendert die Tabler-Seite,
 Flowit den Editor darin. Die Bausteine unten folgen den Mustern von tabler-templ (`assets`, `cdn`, `static`,
-CSP-Nonce); ein fertiges Paket `flowit` für tabler-templ ist als eigener PR dort vorgesehen.
+CSP-Nonce).
+
+> **Fertiges Paket.** Für tabler-templ entsteht parallel ein Paket `flowit` (`github.com/mind-vm/tabler-templ/flowit`):
+> es bettet `flowit.css` und `flowit.iife.js` ein, liefert sie über `static` aus (mit SRI und Nonce), rendert
+> `<flowit-editor>` aus Go-Typen (`flowit.Editor`, Props für `plugins`, `height`, Blueprint) und liest das
+> Formularfeld mit `flowit.ParseForm` zurück. Sobald es veröffentlicht ist, ist das der empfohlene Weg; dieses
+> Dokument beschreibt die manuelle Einbindung, die ohne das Paket (und mit anderen Go-Frameworks) weiter gilt.
 
 ## 1. Assets ausliefern
 
@@ -33,20 +39,22 @@ templ Page(title string) {
 			@assets.Head()
 			@assets.Theme()
 			<link rel="stylesheet" href={ files.URL("flowit.css") }/>
+			<script defer src={ files.URL("flowit.iife.js") }></script>
 		</head>
 		<body>
 			<div class="page">
 				{ children... }
 			</div>
 			@assets.Scripts()
-			<script src={ files.URL("flowit.iife.js") }></script>
 		</body>
 	</html>
 }
 ```
 
-`flowit.css` kommt nach dem Tabler-CSS, `flowit.iife.js` nach dem Tabler-Script; die Reihenfolge der Skripte
-untereinander ist egal. `assets.Theme()` (Tabler-Themeskript) setzt `data-bs-theme` vor dem ersten Paint, sodass
+`flowit.css` kommt nach dem Tabler-CSS. `flowit.iife.js` darf mit `defer` im `<head>` stehen (empfohlen, lädt
+parallel) oder am Ende des `<body>`; seit P20 baut `<flowit-editor>` sich auch dann korrekt auf, wenn das Script ohne
+`defer` im Head steht, weil der Aufbau bis zum Ende des Parsens wartet. Die Reihenfolge zu den Tabler-Skripten ist
+egal. `assets.Theme()` (Tabler-Themeskript) setzt `data-bs-theme` vor dem ersten Paint, sodass
 Hell/Dunkel im Editor mit der Seite wechselt.
 
 **CDN.** Solange Flowit nicht auf npm liegt, gibt es `dist/` als GitHub-Release-Asset; mit Veröffentlichung
@@ -61,11 +69,15 @@ Das Startdokument kommt als eingebettetes JSON aus der Go-Struktur; `templ.JSONS
 
 ```templ
 templ FlowEditor(name string, doc FlowDoc) {
-	<flowit-editor name={ name } fit-view snap-grid="20" aria-label="Ablauf" style="--flowit-wc-height: 480px">
+	<flowit-editor name={ name } fit-view snap-grid="20" aria-label="Ablauf" height="480px" plugins="controls minimap history clipboard context-menu">
 		@templ.JSONScript(name+"-data", doc)
 	</flowit-editor>
 }
 ```
+
+`height` und `plugins` sind Attribute, kein `style=`: die Höhe wird per CSSOM gesetzt und läuft deshalb auch unter
+einer strengen CSP ohne `'unsafe-inline'` (siehe [API](api.md#web-component-flowit-editor)). Die Sprache der
+Oberfläche folgt `<html lang>` (Default Englisch, `de` für Deutsch).
 
 Im `<form>` liegt der aktuelle Stand als FlowJSON im versteckten Feld `name` und geht beim Absenden mit; der
 Handler dekodiert es in dieselbe Struktur:
@@ -92,6 +104,8 @@ Mit dem tabler-templ-`form`-Paket oder htmx funktioniert das unverändert, weil 
 auftritt. Eine Seite, die htmx nach einem Austausch neu aufbaut, braucht nichts weiter: das Custom Element baut sich
 beim Einhängen auf und beim Entfernen ab. Ereignisse kommen als `flowit:changes` usw. und blasen im DOM nach oben,
 also lässt sich per `hx-trigger="flowit:changes from:closest flowit-editor"` oder eigenem Listener reagieren.
+Für htmx gibt es zusätzlich das native `change`-Event, das nur nach endgültigen Änderungen (nicht während eines
+Drags) feuert: `hx-trigger="change"` genügt, ohne Filter-Ausdruck (der bräuchte `eval` und scheitert an der CSP).
 
 Für den Blueprint-Modus: Attribut `blueprint` und die Pin-Typen als zweites JSON mit `data-pin-types`
 ([Blueprint](blueprint.md)).
@@ -101,7 +115,9 @@ Für den Blueprint-Modus: Attribut `blueprint` und die Pin-Typen als zweites JSO
 tabler-templ setzt auf jedes `<script>`, das es rendert, ein Nonce (`templ.WithNonce`) und erlaubt Styles mit
 `'unsafe-inline'`. Für Flowit ändert sich daran nichts: Wer `flowit.iife.js` selbst ausliefert, braucht nur
 `script-src 'self'`; wird das Script wie die anderen mit Nonce geschrieben, gilt dessen Policy. Das
-JSON-Script wird nicht ausgeführt. Flowit nutzt weder `eval` noch injizierte Styles ([Sicherheit](security.md)).
+JSON-Script wird nicht ausgeführt. Flowit nutzt weder `eval` noch injizierte Styles ([Sicherheit](security.md));
+es läuft auch mit `style-src 'self' 'nonce-…'` ohne `'unsafe-inline'`, wenn die Höhe über `height` statt über
+`style=` gesetzt wird (E2E-Test in `tests/e2e/web-component.spec.ts`).
 
 ## 4. Nodes mit eigenem Aussehen
 

@@ -58,7 +58,11 @@ const ident = (name) => `plugin_${name.replace(/[^a-zA-Z0-9_$]/g, '_')}`;
 
 const plugins = discoverPlugins();
 
+/** Lizenzhinweis am Anfang von JS und CSS (bleibt in eingebetteten Kopien erhalten). */
+const banner = `/*! flowit v${pkg.version} | MIT */`;
+
 const common = {
+  banner: { js: banner },
   absWorkingDir: root,
   bundle: true,
   target: 'es2022',
@@ -127,7 +131,7 @@ async function buildCss() {
     minify: true,
     target: 'es2022',
   });
-  await writeFile(join(dist, 'flowit.css'), out.code);
+  await writeFile(join(dist, 'flowit.css'), `${banner}\n${out.code}`);
 }
 
 /** d.ts per tsc plus Einstiegsdatei `types/flowit.d.ts`. */

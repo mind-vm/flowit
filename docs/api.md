@@ -27,6 +27,8 @@ const flow = createFlow(container, options);
 | `generateId` | ID-Generator, Default `crypto.randomUUID()` |
 | `plugins` | Plugins, die beim Erzeugen installiert werden |
 | `ariaLabel`, `nodeAriaLabel(node)` | Beschriftungen für Screenreader |
+| `locale` | Sprache der UI- und Screenreader-Texte: `'en'` oder `'de'`. Default: `lang` des nächsten Vorfahren des Containers, sonst Englisch (`de-AT` usw. zählt als Deutsch) |
+| `messages` | Eigene Texte je Schlüssel (siehe [Texte und Sprache](#texte-und-sprache)) |
 | `panOnScroll` | Mausrad pannt statt zu zoomen (Strg/Cmd+Rad zoomt) |
 | `connectionRadius` | Fangradius beim Verbinden in px, Default 20 |
 | `replaceOnMax` | Ziehen auf ein belegtes Handle mit `maxConnections: 1` ersetzt die alte Edge |
@@ -138,15 +140,70 @@ Enter/Leertaste wählt den fokussierten Node (mit Shift: umschalten), Esc hebt d
 Verbindung ab. Mit den Plugins kommen Strg+C/X/V/D (`clipboard`) und Strg+Z, Strg+Shift+Z, Strg+Y (`history`)
 dazu. Eigene Tasten: `ctx.keymap.register('Mod+k', handler)` in einem Plugin ([Plugins](plugins.md)).
 
+## Texte und Sprache
+
+Alle Texte der Oberfläche (Controls, Kontextmenü, MiniMap, Ansagen für Screenreader, Gründe bei abgelehnten
+Verbindungen, Blueprint-Hinweise) gibt es auf Englisch (Default) und Deutsch. Gewählt wird nach `locale`, sonst nach
+`lang` des nächsten Vorfahren des Containers (`<html lang="de">`), sonst Englisch; andere Sprachen fallen auf
+Englisch zurück. Einzelne Texte lassen sich per `messages` ersetzen:
+
+```js
+createFlow(el, { locale: 'de', messages: { 'controls.zoomIn': 'Näher ran' } });
+```
+
+Schlüssel: `editor`, `selected`, `conn.*`, `live.*` (Core), `controls.*`, `menu.*` (Kontextmenü), `minimap.label`,
+`toolbar.label`, `history.*`, `clipboard.*`, `bp.*` (Blueprint). Platzhalter `{n}`, `{items}` usw.; `eins|viele`
+wählt die Mehrzahl nach `{n}`. Die Plugin-Optionen `labels` (controls) und `label` (minimap, nodeToolbar) gehen
+vor `messages`. Die Texte der Plugins liegen im jeweiligen Plugin-Bundle, der Core trägt nur seine eigenen
+(FL-29, FL-30).
+
 ## Web Component `<flowit-editor>`
 
-Light DOM, damit Tabler-Styles greifen. Attribute: `min-zoom`, `max-zoom`, `snap-grid` (`"20"`, `"20 10"`,
-`"off"`), `background` (`dots`/`lines`/`cross`), `readonly`, `fit-view`, `blueprint`, `name`, `aria-label`.
-Das Startdokument steht als `<script type="application/json">` im Element, die Pin-Typen für `blueprint` in
-einem zweiten Script mit `data-pin-types`. Der aktuelle Stand steckt als FlowJSON in einem versteckten
-`<input name>`, sodass der Editor in einem `<form>` mitgesendet wird. Properties: `value` (FlowJSON oder
-String, lesen und setzen), `flow` (die Instanz), `nodeTypes`, `readonly`. Höhe über `--flowit-wc-height`
-(Default 400px). Siehe `examples/web-component/` und [templ.md](templ.md).
+Light DOM, damit Tabler-Styles greifen. Attribute:
+
+| Attribut | Bedeutung |
+|---|---|
+| `min-zoom`, `max-zoom`, `snap-grid` | wie die Optionen; `snap-grid` als `"20"`, `"20 10"` oder `"off"` |
+| `background` | `dots` / `lines` / `cross` |
+| `readonly`, `fit-view` | Flags |
+| `blueprint` | Blueprint-Modus; Pin-Typen in einem Script mit `data-pin-types` |
+| `replace-on-max` | Ziehen auf ein belegtes Handle mit `maxConnections: 1` ersetzt die alte Edge (Option `replaceOnMax`; mit `blueprint` ohnehin an, `replace-on-max="false"` schaltet ab) |
+| `plugins` | Plugins als Liste: `controls minimap box-select helper-lines history clipboard context-menu node-resizer`. Unbekannte Tokens und nicht geladene Plugins melden `flowit:error` |
+| `height` | CSS-Länge (`480px`, `60vh`, `calc(100vh - 8rem)`); setzt `--flowit-wc-height` per CSSOM, also ohne `style=` und damit auch unter strikter CSP. Default 400px. Ungültige Werte melden `flowit:error` |
+| `name` | Feldname des versteckten `<input>` mit dem aktuellen FlowJSON |
+| `aria-label` | Beschriftung des Editors |
+
+Die Sprache folgt `lang` des Elements oder des nächsten Vorfahren (Default Englisch, siehe oben). Das
+Startdokument steht als `<script type="application/json">` im Element, die Pin-Typen als Script mit
+`data-pin-types`, Plugin-Optionen (nach Token) als Script mit `data-plugin-options`:
+
+```html
+<flowit-editor name="flow" plugins="controls minimap history clipboard context-menu" height="480px">
+  <script type="application/json">{ "version": 1, "nodes": [], "edges": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } }</script>
+  <script type="application/json" data-plugin-options>{ "minimap": { "position": "top-right" } }</script>
+</flowit-editor>
+```
+
+`context-menu` ohne eigene Einträge zeigt Standard-Einträge: Löschen, Alles auswählen, Einpassen und (mit
+`clipboard` im selben Attribut) Kopieren, Ausschneiden, Einfügen, Duplizieren. Eigene Einträge per Option `items`
+gibt es nur über JavaScript; ebenso `node-toolbar` und eigene Node-Typen.
+
+Der Aufbau erfolgt erst, wenn das Dokument geparst ist (`DOMContentLoaded`). Das Script darf daher im `<head>`
+auch ohne `defer` stehen; das JSON-Kind ist dann schon da. Ohne ESM-Bundle (IIFE) kommen die Plugins aus
+`Flowit.plugins`; im ESM übergibt man sie mit `defineFlowitEditor({ plugins: { controls, minimap } })`
+(Tokens in kebab-case oder camelCase).
+
+Der aktuelle Stand steckt als FlowJSON im versteckten `<input name>`, sodass der Editor in einem `<form>`
+mitgesendet wird. Properties: `value` (FlowJSON oder String, lesen und setzen), `flow` (die Instanz), `nodeTypes`,
+`messages` (eigene Texte, baut neu auf), `readonly`.
+
+**Events.** Jedes Flow-Event kommt als `flowit:<name>`. Zusätzlich feuert das Element ein natives
+`change` (`CustomEvent`, `detail` = `ChangeSet`, `bubbles: true`) nach jeder **nicht-transienten** Änderung, also
+nicht während eines Drags oder Resizes, sondern erst danach. Das hidden-Feld ist dann schon aktuell. Damit
+funktioniert htmx ohne eval-Filter: `<form hx-post="/save" hx-trigger="change"><flowit-editor name="flow">…</flowit-editor></form>`.
+Fehler (ungültiges JSON, unbekanntes Plugin, falsche `height`) kommen als `flowit:error`.
+
+Siehe `examples/web-component/` und [templ.md](templ.md).
 
 ## Geometrie-Helfer
 

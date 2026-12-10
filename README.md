@@ -68,6 +68,10 @@ Als Web Component, reines HTML:
 </form>
 ```
 
+Mit `plugins="controls minimap history clipboard context-menu"` und `height="480px"` lässt sich der Editor ohne
+JavaScript ausstatten; die Sprache der Oberfläche folgt `<html lang>` (Default Englisch, `de` für Deutsch), siehe
+[docs/api.md](docs/api.md).
+
 ## Paketname und Ausgaben
 
 `package.json` nennt das Paket vorläufig `@mind-vm/flowit` und ist `private`; ob und wann veröffentlicht wird,

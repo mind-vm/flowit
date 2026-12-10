@@ -22,7 +22,7 @@ export function buildLayers(container: HTMLElement, options: FlowOptions): FlowL
       class: 'flowit',
       tabindex: 0,
       role: 'application',
-      'aria-label': options.ariaLabel ?? 'Flow-Editor',
+      'aria-label': options.ariaLabel,
     },
     bg,
     viewport,

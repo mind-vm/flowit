@@ -9,7 +9,7 @@ const dist = join(resolve(dirname(fileURLToPath(import.meta.url)), '..'), 'dist'
 const kB = 1024;
 
 const budgets = [
-  { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 20 * kB },
+  { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 24 * kB },
   { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 35 * kB },
   { label: 'CSS', file: 'flowit.css', max: 6 * kB },
 ];

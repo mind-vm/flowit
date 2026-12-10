@@ -7,6 +7,7 @@
  * Einfuegen laeuft als ein ChangeSet (`origin: 'user'`).
  */
 
+import { translator } from '../../i18n.ts';
 import { createId } from '../../ids.ts';
 import type { FlowChange, FlowContext, FlowPlugin, XY } from '../../types.ts';
 import {
@@ -19,6 +20,17 @@ import {
 
 export type { FlowFragment } from './fragment.ts';
 export { createFragment, instantiateFragment, parseFragment } from './fragment.ts';
+
+const TEXTS = {
+  en: {
+    'clipboard.pasted': '{n} item pasted|{n} items pasted',
+    'clipboard.copied': '{n} item copied|{n} items copied',
+  },
+  de: {
+    'clipboard.pasted': '{n} Element eingefügt|{n} Elemente eingefügt',
+    'clipboard.copied': '{n} Element kopiert|{n} Elemente kopiert',
+  },
+};
 
 export interface ClipboardOptions {
   /** Versatz in Flow-Pixeln je Einfuegen/Duplizieren, wenn keine Pointer-Position gilt. Default `24`. */
@@ -54,7 +66,7 @@ export function clipboard(options: ClipboardOptions = {}): ClipboardPlugin {
   let lastPasteAt: string | null = null;
 
   const newId = () => (options.generateId ?? ctx?.options.generateId ?? createId)();
-  const count = (n: number) => `${n} Element${n === 1 ? '' : 'e'}`;
+  let t = translator(TEXTS);
 
   const selectedFragment = (): FlowFragment | null => {
     if (!ctx) return null;
@@ -79,7 +91,7 @@ export function clipboard(options: ClipboardOptions = {}): ClipboardPlugin {
       nodes: nodeIds,
       edges: edges.filter((e) => flow.getEdge(e.id)).map((e) => e.id),
     });
-    ctx.announce(`${count(nodeIds.length)} eingefügt`);
+    ctx.announce(t('clipboard.pasted', { n: nodeIds.length }));
   };
 
   const readSystem = async (): Promise<string | null> => {
@@ -107,7 +119,7 @@ export function clipboard(options: ClipboardOptions = {}): ClipboardPlugin {
       } catch {
         writeOk = false;
       }
-      ctx?.announce(`${count(f.nodes.length)} kopiert`);
+      ctx?.announce(t('clipboard.copied', { n: f.nodes.length }));
       return true;
     },
 
@@ -160,6 +172,7 @@ export function clipboard(options: ClipboardOptions = {}): ClipboardPlugin {
 
     install(_flow, c) {
       ctx = c;
+      t = translator(TEXTS, { locale: c.locale, messages: c.options.messages });
       const root = c.layers.root;
       const track = (e: PointerEvent) => {
         if (e.pointerType === 'touch') return;

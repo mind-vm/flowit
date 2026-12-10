@@ -5,7 +5,8 @@
  *   <link rel="stylesheet" href="flowit.css"><script src="flowit.iife.js"></script>
  *   <form><flowit-editor name="flow"><script type="application/json">{...}</script></flowit-editor></form>
  * Der aktuelle Stand steht als FlowJSON in einem versteckten `<input name>`; jedes Flow-Event kommt
- * als `CustomEvent('flowit:<name>', { detail, bubbles: true })`.
+ * als `CustomEvent('flowit:<name>', { detail, bubbles: true })`. Dazu feuert ein natives `change`
+ * (bubbles) nach jeder nicht-transienten Aenderung, z. B. fuer `hx-trigger="change"`.
  */
 
 import { createFlow } from '../flow.ts';
@@ -21,6 +22,22 @@ import type {
 } from '../types.ts';
 
 type BlueprintFactory = (options: BlueprintOptions) => FlowPlugin;
+type PluginFactory = (options?: any) => FlowPlugin;
+
+/** Tokens des Attributs `plugins` (kebab-case); der Export heisst camelCase (`box-select` -> `boxSelect`). */
+const PLUGIN_TOKENS = [
+  'controls',
+  'minimap',
+  'box-select',
+  'helper-lines',
+  'history',
+  'clipboard',
+  'context-menu',
+  'node-resizer',
+] as const;
+const camel = (s: string) => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
+/** CSS-Laengen fuer `height`, wenn `CSS.supports` fehlt. */
+const LENGTH = /^\d*\.?\d+(px|r?em|%|[sld]?v[hw]|vmin|vmax|ch|cm|mm|in|pt)$|^0$|^calc\(.+\)$/;
 
 /** Alle Events aus plan 1.6; als Record, damit neue Events in `FlowEventMap` hier auffallen. */
 const EVENTS: Record<keyof FlowEventMap, true> = {
@@ -53,6 +70,9 @@ const OBSERVED = [
   'blueprint',
   'name',
   'aria-label',
+  'plugins',
+  'height',
+  'replace-on-max',
 ];
 
 const EMPTY: FlowJSON = { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } };
@@ -84,6 +104,11 @@ const flag = (el: Element, name: string): boolean => {
 export class FlowitEditorElement extends HTMLElement {
   /** Factory fuer `blueprint(options)`; Default: `Flowit.plugins.blueprint.blueprint` (IIFE). */
   static blueprintFactory?: BlueprintFactory;
+  /**
+   * Fabriken fuer das Attribut `plugins`, nach Token (`controls`, `box-select`, ...). Default:
+   * `Flowit.plugins.<token>.<token>` (IIFE); im ESM per `defineFlowitEditor({ plugins })` setzen.
+   */
+  static pluginFactories?: Record<string, PluginFactory>;
 
   static get observedAttributes(): string[] {
     return OBSERVED;
@@ -97,6 +122,8 @@ export class FlowitEditorElement extends HTMLElement {
   #offs: (() => void)[] = [];
   #rebuild = false;
   #mounted = false;
+  #onParsed: (() => void) | null = null;
+  #messages: Record<string, string> | null = null;
 
   /** Die Flow-Instanz; `null`, solange das Element nicht im DOM haengt. */
   get flow(): Flow | null {
@@ -124,6 +151,15 @@ export class FlowitEditorElement extends HTMLElement {
     if (this.#flow) for (const [k, v] of Object.entries(t)) this.#flow.registerNodeType(k, v);
   }
 
+  /** Eigene Texte je Schluessel (siehe `FlowOptions.messages`); wirkt beim naechsten Aufbau. */
+  get messages(): Record<string, string> | null {
+    return this.#messages;
+  }
+  set messages(m: Record<string, string> | null) {
+    this.#messages = m ? { ...m } : null;
+    if (this.#flow) this.#scheduleRebuild();
+  }
+
   get readonly(): boolean {
     return flag(this, 'readonly');
   }
@@ -133,21 +169,39 @@ export class FlowitEditorElement extends HTMLElement {
 
   connectedCallback(): void {
     // Properties, die vor dem Upgrade des Elements gesetzt wurden.
-    for (const k of ['value', 'nodeTypes'] as const) {
+    for (const k of ['value', 'nodeTypes', 'messages'] as const) {
       if (Object.hasOwn(this, k)) {
         const v = (this as never)[k];
         delete (this as never)[k];
         (this as never)[k] = v;
       }
     }
+    this.#applyHeight();
+    // Waehrend des Parsens (Script im Head ohne `defer`) fehlen die JSON-Kinder noch: erst danach aufbauen.
+    if (document.readyState === 'loading') {
+      if (this.#onParsed) return;
+      const run = () => {
+        this.#onParsed = null;
+        if (this.isConnected) this.#mount();
+      };
+      this.#onParsed = () => document.removeEventListener('DOMContentLoaded', run);
+      document.addEventListener('DOMContentLoaded', run, { once: true });
+      return;
+    }
     this.#mount();
   }
 
   disconnectedCallback(): void {
+    this.#onParsed?.();
+    this.#onParsed = null;
     this.#unmount();
   }
 
   attributeChangedCallback(name: string, old: string | null, val: string | null): void {
+    if (name === 'height') {
+      this.#applyHeight();
+      return;
+    }
     if (old === val || !this.#flow) return;
     if (name === 'readonly') this.#flow.setReadonly(flag(this, 'readonly'));
     else if (name === 'name') this.#syncInput();
@@ -176,11 +230,84 @@ export class FlowitEditorElement extends HTMLElement {
     );
   }
 
-  #script(pinTypes: boolean): HTMLScriptElement | null {
+  /** Kind-Script: Dokument (ohne Kennzeichnung), `data-pin-types` oder `data-plugin-options`. */
+  #script(kind: 'doc' | 'pin-types' | 'plugin-options'): HTMLScriptElement | null {
     for (const s of this.querySelectorAll<HTMLScriptElement>('script[type="application/json"]')) {
-      if (s.hasAttribute('data-pin-types') === pinTypes) return s;
+      const k = s.hasAttribute('data-pin-types')
+        ? 'pin-types'
+        : s.hasAttribute('data-plugin-options')
+          ? 'plugin-options'
+          : 'doc';
+      if (k === kind) return s;
     }
     return null;
+  }
+
+  /** `height` -> `--flowit-wc-height` per CSSOM (kein `style=`-Attribut, daher CSP-sicher). */
+  #applyHeight(): void {
+    const v = this.getAttribute('height')?.trim();
+    if (!v) {
+      this.style.removeProperty('--flowit-wc-height');
+      return;
+    }
+    const ok =
+      typeof CSS !== 'undefined' && CSS.supports ? CSS.supports('height', v) : LENGTH.test(v);
+    if (ok) this.style.setProperty('--flowit-wc-height', v);
+    else {
+      this.style.removeProperty('--flowit-wc-height');
+      this.#fail(`Attribut "height" ist keine gueltige CSS-Laenge: "${v}"`);
+    }
+  }
+
+  /** Plugins aus dem Attribut `plugins`; unbekannte Tokens und fehlende Fabriken melden `flowit:error`. */
+  #plugins(): FlowPlugin[] {
+    const tokens = [
+      ...new Set((this.getAttribute('plugins') ?? '').split(/[\s,]+/).filter(Boolean)),
+    ];
+    if (tokens.length === 0) return [];
+    const global = (
+      globalThis as { Flowit?: { plugins?: Record<string, Record<string, unknown>> } }
+    ).Flowit?.plugins;
+    let options: Record<string, unknown> = {};
+    try {
+      const s = this.#script('plugin-options');
+      if (s) options = JSON.parse(s.textContent || '{}') as Record<string, unknown>;
+    } catch (error) {
+      this.#fail('JSON in script[data-plugin-options] ist ungueltig', error);
+    }
+    const out = new Map<string, FlowPlugin>();
+    const make = (token: string): FlowPlugin | undefined => {
+      const key = camel(token);
+      const factory =
+        FlowitEditorElement.pluginFactories?.[token] ??
+        FlowitEditorElement.pluginFactories?.[key] ??
+        (global?.[key]?.[key] as PluginFactory | undefined);
+      if (!factory) {
+        this.#fail(`Plugin "${token}" ist nicht geladen`);
+        return undefined;
+      }
+      const o = { ...((options[token] ?? options[key]) as object | undefined) };
+      // Das Kontextmenue ohne eigene Eintraege nutzt das Clipboard-Plugin fuer Kopieren/Einfuegen.
+      if (token === 'context-menu' && out.has('clipboard'))
+        Object.assign(o, { clipboard: out.get('clipboard') });
+      try {
+        return factory(o);
+      } catch (error) {
+        this.#fail(`Plugin "${token}" liess sich nicht anlegen`, error);
+        return undefined;
+      }
+    };
+    const known = (t: string) => (PLUGIN_TOKENS as readonly string[]).includes(t);
+    for (const t of tokens)
+      if (!known(t)) this.#fail(`Unbekanntes Plugin "${t}" im Attribut "plugins"`);
+    // Clipboard zuerst, damit das Kontextmenue es kennt; die Reihenfolge der Tokens bleibt sonst erhalten.
+    for (const t of tokens
+      .filter((t) => known(t))
+      .sort((a, b) => +(b === 'clipboard') - +(a === 'clipboard'))) {
+      const p = make(t);
+      if (p) out.set(t, p);
+    }
+    return tokens.flatMap((t) => out.get(t) ?? []);
   }
 
   #options(): FlowOptions {
@@ -199,6 +326,9 @@ export class FlowitEditorElement extends HTMLElement {
     opts.readonly = flag(this, 'readonly');
     const label = this.getAttribute('aria-label');
     if (label) opts.ariaLabel = label;
+    if (this.hasAttribute('replace-on-max')) opts.replaceOnMax = flag(this, 'replace-on-max');
+    if (this.#messages) opts.messages = this.#messages;
+    const plugins = this.#plugins();
 
     if (flag(this, 'blueprint')) {
       const factory =
@@ -207,21 +337,22 @@ export class FlowitEditorElement extends HTMLElement {
           .Flowit?.plugins?.blueprint?.blueprint;
       let pinTypes: PinType[] = [];
       try {
-        const pt = this.#script(true);
+        const pt = this.#script('pin-types');
         if (pt) pinTypes = JSON.parse(pt.textContent || '[]') as PinType[];
       } catch (error) {
         this.#fail('JSON in script[data-pin-types] ist ungueltig', error);
       }
-      if (factory) opts.plugins = [factory({ pinTypes })];
+      if (factory) plugins.push(factory({ pinTypes }));
       else this.#fail('Attribut "blueprint" gesetzt, aber das Blueprint-Plugin ist nicht geladen');
     }
+    if (plugins.length > 0) opts.plugins = plugins;
     return opts;
   }
 
   #mount(): void {
     if (this.#flow) return;
     if (!this.#doc) {
-      const s = this.#script(false);
+      const s = this.#script('doc');
       this.#doc = s ? this.#parse(s.textContent || '', 'script[type="application/json"]') : null;
     }
     const doc = this.#doc ?? EMPTY;
@@ -244,7 +375,14 @@ export class FlowitEditorElement extends HTMLElement {
         }),
       );
     }
-    this.#offs.push(flow.on('changes', () => this.#syncInput()));
+    this.#offs.push(
+      flow.on('changes', (set) => {
+        this.#syncInput();
+        // Natives `change` nur fuer endgueltige Aenderungen (nicht waehrend eines Drags): fuer `hx-trigger="change"`.
+        if (!set.transient)
+          this.dispatchEvent(new CustomEvent('change', { detail: set, bubbles: true }));
+      }),
+    );
     this.#syncInput();
     // `init` feuerte schon innerhalb von createFlow, vor den Listenern.
     this.dispatchEvent(new CustomEvent('flowit:init', { detail: flow, bubbles: true }));
@@ -293,10 +431,20 @@ export class FlowitEditorElement extends HTMLElement {
 
 /** Registriert `<flowit-editor>` (idempotent). Die IIFE ruft das beim Laden selbst auf. */
 export function defineFlowitEditor(
-  options: { tag?: string; blueprint?: BlueprintFactory } = {},
+  options: {
+    tag?: string;
+    blueprint?: BlueprintFactory;
+    /** Fabriken fuer das Attribut `plugins`, nach Token (`controls`, `box-select`, ...). */
+    plugins?: Record<string, PluginFactory>;
+  } = {},
 ): typeof FlowitEditorElement {
   const tag = options.tag ?? 'flowit-editor';
   if (options.blueprint) FlowitEditorElement.blueprintFactory = options.blueprint;
+  if (options.plugins)
+    FlowitEditorElement.pluginFactories = {
+      ...FlowitEditorElement.pluginFactories,
+      ...options.plugins,
+    };
   if (typeof customElements !== 'undefined' && !customElements.get(tag)) {
     customElements.define(tag, FlowitEditorElement);
   }

@@ -344,6 +344,10 @@ export interface FlowOptions {
   plugins?: FlowPlugin[];
   /** `aria-label` des Containers. */
   ariaLabel?: string;
+  /** Sprache der UI-Texte (`'en'`, `'de'`). Default: `lang` des naechsten Vorfahrens, sonst Englisch (FL-30). */
+  locale?: string;
+  /** Eigene Texte je Schluessel (z. B. `'controls.zoomIn'`); ueberschreiben die Sprachtabellen (FL-30). */
+  messages?: Record<string, string>;
   /** `aria-label` je Node (P9). Default: Titel bzw. `data.label`, sonst ID. */
   nodeAriaLabel?: (node: FlowNode) => string;
   /** Mausrad pannt statt zu zoomen (Ctrl/Cmd+Rad zoomt weiterhin; P5). Default: `false`. */
@@ -695,6 +699,10 @@ export interface FlowContext {
   measureNode(id: string): void;
   /** Text fuer die ARIA-Live-Region. */
   announce(text: string): void;
+  /** Aufgeloeste Sprache der UI-Texte (FL-30). */
+  readonly locale: 'en' | 'de';
+  /** Text des Cores nach Schluessel (nur `CORE` aus `i18n.ts`); Plugins bauen sich `translator()` mit eigenen Tabellen. */
+  t(key: string, params?: Record<string, string | number>): string;
 }
 
 /**

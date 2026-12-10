@@ -1,0 +1,359 @@
+import { effect } from '@preact/signals-core';
+import { describe, expect, it, vi } from 'vitest';
+import type { ChangeSet, FlowChange, FlowEdge, FlowNode } from '../types.ts';
+import { applyChanges, invertChanges } from './changes.ts';
+import { fromJSON, parseFlowJSON, toJSON } from './serialize.ts';
+import {
+  batch,
+  connectedEdgeIds,
+  createStore,
+  getEdge,
+  getEdges,
+  getNode,
+  getNodes,
+  setSelection,
+} from './store.ts';
+
+const node = (id: string, x = 0, extra: Partial<FlowNode> = {}): FlowNode => ({
+  id,
+  type: 'default',
+  position: { x, y: 0 },
+  data: { label: id },
+  ...extra,
+});
+const edge = (id: string, source: string, target: string): FlowEdge => ({
+  id,
+  source,
+  sourceHandle: 'out',
+  target,
+  targetHandle: 'in',
+});
+
+function setup() {
+  const store = createStore();
+  applyChanges(store, [
+    { type: 'node.add', node: node('a') },
+    { type: 'node.add', node: node('b', 100) },
+    { type: 'node.add', node: node('c', 200) },
+    { type: 'edge.add', edge: edge('e1', 'a', 'b') },
+    { type: 'edge.add', edge: edge('e2', 'b', 'c') },
+  ]);
+  return store;
+}
+
+describe('applyChanges: Nodes und Edges', () => {
+  it('fuegt Nodes und Edges hinzu und pflegt den Index', () => {
+    const store = setup();
+    expect(store.nodeIds.value).toEqual(['a', 'b', 'c']);
+    expect(store.edgeIds.value).toEqual(['e1', 'e2']);
+    expect(connectedEdgeIds(store, 'b').sort()).toEqual(['e1', 'e2']);
+  });
+
+  it('ueberspringt doppelte IDs, unbekannte Updates und Edges auf fehlende Nodes', () => {
+    const store = setup();
+    const set = applyChanges(store, [
+      { type: 'node.add', node: node('a') },
+      { type: 'edge.add', edge: edge('e9', 'a', 'zzz') },
+      { type: 'node.update', id: 'zzz', patch: { zIndex: 1 }, prev: {} },
+      { type: 'edge.remove', id: 'zzz', prev: edge('zzz', 'a', 'b') },
+    ]);
+    expect(set).toBeNull();
+    expect(store.nodeIds.value).toHaveLength(3);
+  });
+
+  it('node.update setzt Felder und ermittelt prev aus dem Zustand', () => {
+    const store = setup();
+    const set = applyChanges(store, [
+      {
+        type: 'node.update',
+        id: 'a',
+        patch: { position: { x: 5, y: 6 }, zIndex: 3, draggable: false },
+        prev: {},
+      },
+    ]);
+    expect(store.nodes.get('a')?.position.value).toEqual({ x: 5, y: 6 });
+    expect(store.nodes.get('a')?.zIndex.value).toBe(3);
+    expect(store.nodes.get('a')?.flags.value.draggable).toBe(false);
+    expect(set?.changes[0]).toMatchObject({
+      type: 'node.update',
+      prev: { position: { x: 0, y: 0 }, zIndex: 0, draggable: true },
+    });
+  });
+
+  it('width/height setzen die Groesse, undefined setzt zurueck', () => {
+    const store = setup();
+    applyChanges(store, [
+      { type: 'node.update', id: 'a', patch: { width: 10, height: 20 }, prev: {} },
+    ]);
+    expect(store.nodes.get('a')?.size.value).toEqual({ width: 10, height: 20 });
+    applyChanges(store, [
+      { type: 'node.update', id: 'a', patch: { width: undefined, height: undefined }, prev: {} },
+    ]);
+    expect(store.nodes.get('a')?.size.value).toBeNull();
+  });
+
+  it('node.update ersetzt data vollstaendig', () => {
+    const store = setup();
+    applyChanges(store, [{ type: 'node.update', id: 'a', patch: { data: { x: 1 } }, prev: {} }]);
+    expect(getNode(store, 'a')?.data).toEqual({ x: 1 });
+  });
+
+  it('edge.update aendert Props, undefined entfernt sie', () => {
+    const store = setup();
+    const set = applyChanges(store, [
+      { type: 'edge.update', id: 'e1', patch: { label: 'hi', animated: true }, prev: {} },
+    ]);
+    expect(getEdge(store, 'e1')).toMatchObject({ label: 'hi', animated: true });
+    expect(set?.changes[0]).toMatchObject({ prev: { label: undefined, animated: undefined } });
+    applyChanges(store, [{ type: 'edge.update', id: 'e1', patch: { label: undefined }, prev: {} }]);
+    expect(getEdge(store, 'e1')?.label).toBeUndefined();
+    expect(getEdge(store, 'e1')?.animated).toBe(true);
+  });
+
+  it('edge.remove entfernt Edge und Index', () => {
+    const store = setup();
+    applyChanges(store, [{ type: 'edge.remove', id: 'e1', prev: edge('e1', 'a', 'b') }]);
+    expect(store.edgeIds.value).toEqual(['e2']);
+    expect(store.edgesByNode.has('a')).toBe(false);
+  });
+
+  it('node.remove kaskadiert auf angrenzende Edges im selben ChangeSet, prev stimmt', () => {
+    const store = setup();
+    const set = applyChanges(store, [{ type: 'node.remove', id: 'b', prev: node('b') }]);
+    expect(set?.changes.map((c) => c.type)).toEqual(['edge.remove', 'edge.remove', 'node.remove']);
+    expect(store.nodeIds.value).toEqual(['a', 'c']);
+    expect(store.edgeIds.value).toEqual([]);
+    const rm = set?.changes.find((c) => c.type === 'node.remove');
+    expect(rm).toMatchObject({ prev: { id: 'b', position: { x: 100, y: 0 } } });
+  });
+
+  it('Kaskade: bereits mitgelieferte edge.remove werden nicht doppelt erzeugt', () => {
+    const store = setup();
+    const set = applyChanges(store, [
+      { type: 'edge.remove', id: 'e1', prev: edge('e1', 'a', 'b') },
+      { type: 'node.remove', id: 'b', prev: node('b') },
+    ]);
+    expect(set?.changes.filter((c) => c.type === 'edge.remove')).toHaveLength(2);
+  });
+
+  it('Self-Loop wird sauber entfernt', () => {
+    const store = setup();
+    applyChanges(store, [{ type: 'edge.add', edge: edge('loop', 'a', 'a') }]);
+    applyChanges(store, [{ type: 'node.remove', id: 'a', prev: node('a') }]);
+    expect(store.edges.has('loop')).toBe(false);
+    expect([...store.edgesByNode.keys()].sort()).toEqual(['b', 'c']);
+  });
+});
+
+describe('Changes: Optionen', () => {
+  it('reicht origin/transient durch und emittiert das angewendete Set', () => {
+    const store = setup();
+    const emit = vi.fn<(s: ChangeSet) => void>();
+    applyChanges(
+      store,
+      [{ type: 'node.update', id: 'a', patch: { position: { x: 1, y: 1 } }, prev: {} }],
+      { origin: 'user', transient: true, emit },
+    );
+    expect(emit).toHaveBeenCalledOnce();
+    expect(emit.mock.calls[0]?.[0]).toMatchObject({ origin: 'user', transient: true });
+  });
+
+  it('Default ist origin api, nicht transient', () => {
+    const store = setup();
+    const set = applyChanges(store, [{ type: 'node.add', node: node('x') }]);
+    expect(set).toMatchObject({ origin: 'api', transient: false });
+  });
+
+  it('filterChanges kann veto einlegen und sieht die Kaskade', () => {
+    const store = setup();
+    const seen: string[] = [];
+    const set = applyChanges(store, [{ type: 'node.remove', id: 'b', prev: node('b') }], {
+      filterChanges: (cs) => {
+        seen.push(...cs.map((c) => c.type));
+        return [];
+      },
+    });
+    expect(set).toBeNull();
+    expect(seen).toEqual(['edge.remove', 'edge.remove', 'node.remove']);
+    expect(store.nodeIds.value).toHaveLength(3);
+  });
+
+  it('kein emit, wenn nichts angewendet wurde', () => {
+    const store = setup();
+    const emit = vi.fn();
+    applyChanges(store, [], { emit });
+    expect(emit).not.toHaveBeenCalled();
+  });
+});
+
+describe('invertChange', () => {
+  // Reihenfolge ist nicht Teil des Vertrags: ein wiederhergestellter Node landet am Ende.
+  const snapshot = (s: ReturnType<typeof createStore>) => {
+    const j = toJSON(s);
+    const byId = (a: { id: string }, b: { id: string }) => a.id.localeCompare(b.id);
+    return JSON.stringify({ ...j, nodes: j.nodes.sort(byId), edges: j.edges.sort(byId) });
+  };
+
+  it('stellt den Zustand nach jedem Change-Typ wieder her', () => {
+    const cases: FlowChange[][] = [
+      [{ type: 'node.add', node: node('n', 7) }],
+      [{ type: 'node.remove', id: 'b', prev: node('b') }],
+      [
+        {
+          type: 'node.update',
+          id: 'a',
+          patch: { position: { x: 9, y: 9 }, data: 5, width: 3, height: 4, draggable: false },
+          prev: {},
+        },
+      ],
+      [{ type: 'edge.add', edge: edge('e3', 'a', 'c') }],
+      [{ type: 'edge.remove', id: 'e1', prev: edge('e1', 'a', 'b') }],
+      [{ type: 'edge.update', id: 'e1', patch: { label: 'x', markerEnd: 'arrow' }, prev: {} }],
+    ];
+    for (const changes of cases) {
+      const store = setup();
+      const before = snapshot(store);
+      const set = applyChanges(store, changes);
+      expect(set).not.toBeNull();
+      expect(snapshot(store)).not.toBe(before);
+      applyChanges(store, invertChanges(set?.changes ?? []));
+      expect(snapshot(store)).toBe(before);
+    }
+  });
+});
+
+describe('Selektion und batch', () => {
+  it('Selektions-Computeds folgen setSelection', () => {
+    const store = setup();
+    expect(setSelection(store, { nodes: ['b'], edges: ['e1'] })).toBe(true);
+    expect(store.selectedNodeIds.value).toEqual(['b']);
+    expect(store.selectedEdgeIds.value).toEqual(['e1']);
+    expect(setSelection(store, { nodes: ['b'], edges: ['e1'] })).toBe(false);
+    setSelection(store, {});
+    expect(store.selectedNodeIds.value).toEqual([]);
+  });
+
+  it('Selektion wird nicht serialisiert', () => {
+    const store = setup();
+    setSelection(store, { nodes: ['a'] });
+    expect(toJSON(store).nodes.every((n) => n.selected === undefined)).toBe(true);
+  });
+
+  it('batch loest Effects einmal aus', () => {
+    const store = setup();
+    const run = vi.fn();
+    const dispose = effect(() => {
+      store.nodeIds.value;
+      store.edgeIds.value;
+      store.nodes.get('a')?.position.value;
+      run();
+    });
+    run.mockClear();
+    applyChanges(store, [
+      { type: 'node.add', node: node('x') },
+      { type: 'node.add', node: node('y') },
+      { type: 'edge.add', edge: edge('e8', 'x', 'y') },
+      { type: 'node.update', id: 'a', patch: { position: { x: 1, y: 1 } }, prev: {} },
+    ]);
+    expect(run).toHaveBeenCalledTimes(1);
+    run.mockClear();
+    batch(() => {
+      setSelection(store, { nodes: ['a'] });
+      store.viewport.value = { x: 1, y: 1, zoom: 2 };
+    });
+    dispose();
+  });
+});
+
+describe('Serialisierung', () => {
+  it('toJSON(fromJSON(x)) = x (normalisiert)', () => {
+    const store = createStore();
+    const x = {
+      version: 1 as const,
+      nodes: [
+        node('a', 0, { zIndex: 2, draggable: false }),
+        node('b', 50, { width: 10, height: 20 }),
+      ],
+      edges: [{ ...edge('e', 'a', 'b'), label: 'L', animated: true }],
+      viewport: { x: 3, y: 4, zoom: 1.5 },
+    };
+    const res = fromJSON(store, x);
+    expect(res.dropped).toEqual([]);
+    expect(toJSON(store)).toEqual(x);
+    const store2 = createStore();
+    fromJSON(store2, toJSON(store));
+    expect(toJSON(store2)).toEqual(x);
+  });
+
+  it('normalisiert: selected und unbekannte Felder verschwinden, Defaults entfallen', () => {
+    const store = createStore();
+    fromJSON(store, {
+      version: 1,
+      nodes: [{ ...node('a'), selected: true, draggable: true, zIndex: 0, extra: 1 }],
+      edges: [],
+    });
+    expect(toJSON(store).nodes[0]).toEqual(node('a'));
+    expect(toJSON(store).viewport).toEqual({ x: 0, y: 0, zoom: 1 });
+  });
+
+  it('verwirft ungueltige Edges und Nodes und meldet sie', () => {
+    const store = createStore();
+    const res = fromJSON(
+      store,
+      {
+        version: 1,
+        nodes: [node('a'), node('b'), node('a'), { id: 'bad' }],
+        edges: [
+          edge('ok', 'a', 'b'),
+          edge('missing', 'a', 'nope'),
+          edge('ok', 'b', 'a'),
+          { id: 'broken' },
+        ],
+        viewport: { x: 0, y: 0, zoom: 1 },
+      },
+      { handleExists: (_n, h) => h !== 'ghost' },
+    );
+    expect(res.json.edges.map((e) => e.id)).toEqual(['ok']);
+    expect(res.dropped.map((d) => `${d.kind}:${d.id}`)).toEqual([
+      'node:a',
+      'node:bad',
+      'edge:missing',
+      'edge:ok',
+      'edge:broken',
+    ]);
+    expect(store.edgeIds.value).toEqual(['ok']);
+  });
+
+  it('verwirft Edges auf fehlende Handles', () => {
+    const res = parseFlowJSON(
+      { version: 1, nodes: [node('a'), node('b')], edges: [edge('e', 'a', 'b')] },
+      { handleExists: (_n, h) => h === 'in' },
+    );
+    expect(res.dropped).toEqual([{ kind: 'edge', id: 'e', reason: 'Handle existiert nicht' }]);
+  });
+
+  it('falsche Version oder Struktur wirft', () => {
+    const store = createStore();
+    expect(() => fromJSON(store, { version: 2, nodes: [], edges: [] })).toThrow(/Version/);
+    expect(() => fromJSON(store, { nodes: [], edges: [] })).toThrow(/Version/);
+    expect(() => fromJSON(store, null)).toThrow();
+    expect(() => fromJSON(store, { version: 1, nodes: 'x', edges: [] })).toThrow();
+  });
+
+  it('fromJSON ersetzt vorhandenen Inhalt in einem ChangeSet', () => {
+    const store = setup();
+    const emit = vi.fn<(s: ChangeSet) => void>();
+    fromJSON(store, { version: 1, nodes: [node('z')], edges: [] }, { emit });
+    expect(emit).toHaveBeenCalledOnce();
+    expect(store.nodeIds.value).toEqual(['z']);
+    expect(getNodes(store)).toHaveLength(1);
+    expect(getEdges(store)).toHaveLength(0);
+  });
+
+  it('fromJSON mit gleichen IDs ersetzt statt zu duplizieren', () => {
+    const store = setup();
+    fromJSON(store, toJSON(store));
+    expect(store.nodeIds.value).toEqual(['a', 'b', 'c']);
+    expect(store.edgeIds.value).toEqual(['e1', 'e2']);
+  });
+});

@@ -42,12 +42,10 @@ const dragBy = async (page: Page, from: Pos, dx: number, dy: number) => {
   await page.mouse.up();
 };
 const zoom = (page: Page) =>
-  page.evaluate(() => {
-    const m = /scale\(([-\d.]+)\)/.exec(
-      (document.querySelector('.flowit-viewport') as HTMLElement).style.transform,
-    );
-    return Number(m?.[1]);
-  });
+  page.evaluate(
+    () =>
+      (window as unknown as { flow: { getViewport(): { zoom: number } } }).flow.getViewport().zoom,
+  );
 
 test('Drag bewegt Node (gerastert) und Edge mit, genau ein finales ChangeSet', async ({
   page,

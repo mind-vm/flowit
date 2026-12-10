@@ -37,12 +37,10 @@ const dragBy = async (page: Page, x: number, y: number, dx: number, dy: number) 
   await page.mouse.up();
 };
 const zoomOf = (page: Page) =>
-  page.evaluate(() => {
-    const m = /scale\(([-\d.]+)\)/.exec(
-      (document.querySelector('.flowit-viewport') as HTMLElement).style.transform,
-    );
-    return Number(m?.[1]);
-  });
+  page.evaluate(
+    () =>
+      (window as unknown as { flow: { getViewport(): { zoom: number } } }).flow.getViewport().zoom,
+  );
 const toolbar = (page: Page) => page.locator('.flowit-node-toolbar');
 const handle = (page: Page, dir: string) => page.locator(`.flowit-resize-handle.is-${dir}`);
 const center = async (loc: ReturnType<typeof node>) => {

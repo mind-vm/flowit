@@ -55,6 +55,3 @@
 .flowit-resize-handle.is-s { top: 100%; left: 50%; cursor: ns-resize; }
 .flowit-resize-handle.is-e { top: 50%; left: 100%; cursor: ew-resize; }
 .flowit-resize-handle.is-w { top: 50%; left: 0; cursor: ew-resize; }
-.flowit.is-panning .flowit-resize-handle {
-  cursor: inherit;
-}

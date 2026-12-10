@@ -27,10 +27,11 @@ const edgeEndError = (page: Page, edgeId: string, src: [string, string], dst: [s
     ([id, s, t]) => {
       const root = document.querySelector('.flowit') as HTMLElement;
       const rr = root.getBoundingClientRect();
-      const m = /translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/.exec(
-        (document.querySelector('.flowit-viewport') as HTMLElement).style.transform,
-      );
-      const [vx, vy, z] = [Number(m?.[1]), Number(m?.[2]), Number(m?.[3])];
+      // Der Viewport-Transform liegt in einer WAAPI-Animation, nicht im style-Attribut.
+      const vp = (
+        window as unknown as { flow: { getViewport(): { x: number; y: number; zoom: number } } }
+      ).flow.getViewport();
+      const [vx, vy, z] = [vp.x, vp.y, vp.zoom];
       const center = (node: string, handle: string) => {
         const r = document
           .querySelector(`.flowit-node[data-id="${node}"] .flowit-handle[data-handle="${handle}"]`)

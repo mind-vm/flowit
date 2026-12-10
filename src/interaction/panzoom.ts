@@ -86,10 +86,11 @@ export const panzoom: Interaction = (ctx) => {
 
   const beginPan = () => {
     const prevMode = store.interaction.peek();
-    root.classList.add('is-panning');
+    // Am Overlay statt am Root: class-Aenderungen an .flowit invalidieren mit Tabler den ganzen Teilbaum.
+    layers.overlay.classList.add('is-panning');
     store.interaction.value = 'pan';
     return () => {
-      root.classList.remove('is-panning');
+      layers.overlay.classList.remove('is-panning');
       if (store.interaction.peek() === 'pan') store.interaction.value = prevMode;
     };
   };
@@ -184,7 +185,7 @@ export const panzoom: Interaction = (ctx) => {
     stopAnimation();
     clearTimeout(wheelEnd);
     root.removeEventListener('wheel', onWheel);
-    root.classList.remove('is-panning');
+    layers.overlay.classList.remove('is-panning');
     offGesture();
     offPinch();
     api.setViewport = origSetViewport;

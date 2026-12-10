@@ -451,6 +451,7 @@ Status (Stand 10.12.2026):
 | P15 | gemergt | #16 |
 | P16 | in Arbeit (dieser PR) | #18 |
 | P17 | gemergt (History, Undo/Redo) | #17 |
+| P18 | in Arbeit (Performance, Pan/Zoom) | – |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in
@@ -692,6 +693,15 @@ Stand: umgesetzt in PR #9
   Unit-Tests am Plugin, E2E `tests/e2e/history.spec.ts`.
 - **Dateien:** `src/plugins/history/**`, `examples/history/**`, Spec.
 - **Stand:** umgesetzt in PR #17.
+
+### P18 – Performance
+- **Inhalt:** Pan/Zoom bei 2.000 Nodes ohne Style-Neuberechnung des ganzen Baums (Tabler-Selektoren
+  `[style*=…]`): Viewport-Transform per WAAPI (`render/background.ts`), `is-panning`, `is-connecting`,
+  `is-bp-*` und `--flowit-bp-line` am Overlay statt am Root. Perf-Specs mit und ohne Tabler, Wheel-Zoom, Hover, Drag.
+- **Akzeptanz:** Pan und Wheel-Zoom 2.000/2.000 ohne Long Task über 50 ms (`perf.spec.ts`).
+- **Dateien:** `src/render/background.ts`, `src/interaction/panzoom.ts`, `connect.ts`, `src/blueprint/index.ts`,
+  CSS (`base`, `connect`, `blueprint`, `node-resizer`), `tests/e2e/*`, `docs/performance.md`.
+- Befund, Zahlen und Faustregel: [performance.md](performance.md).
 
 ### Ausblick (Stufe 3/4, nicht geplant)
 - Undo/Redo auf Basis der Changes (`invertChange`, `origin: 'history'`)

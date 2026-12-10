@@ -22,6 +22,10 @@ Optionen im Detail: Typen `ControlsOptions` usw. in `dist/types/` und die Kommen
 
 ## Eigenes Plugin schreiben
 
+> Performance-Regel: Während Gesten nie `class`/`style` an `.flowit` oder `.flowit-viewport` ändern (mit Tabler
+> invalidiert das den ganzen Teilbaum, 100+ ms bei 2.000 Nodes). Zustände auf Overlay, Node oder Edge legen,
+> siehe [performance.md](performance.md).
+
 Ein Plugin ist ein Objekt `{ name, install(flow, ctx) }`. `install` darf eine Aufräumfunktion zurückgeben; sie läuft
 bei `destroy()` und beim Deinstallieren.
 

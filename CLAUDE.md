@@ -21,6 +21,7 @@ Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 - Kein `innerHTML`/`outerHTML`/`insertAdjacentHTML` im Code unter `src/`; DOM über `src/render/dom.ts`. Kein `eval`, kein injiziertes `<style>` (CSP).
 - Einzige Runtime-Abhängigkeit ist `@preact/signals-core`. Neue Runtime-Abhängigkeiten nur nach Rückfrage.
 - Styles nur über `--flowit-*`-Tokens (Defaults auf `--tblr-*` mit Fallback) in der eigenen CSS-Partial; Klassen `flowit-*`, Zustände `is-*`, Opt-out `.nodrag/.nopan/.nowheel`.
+- Während Gesten nie `class`/`style` an `.flowit` oder `.flowit-viewport` ändern (Tabler-Selektoren invalidieren den ganzen Teilbaum); Zustände auf Overlay, Node oder Edge, siehe `docs/performance.md`.
 - Dokumentänderungen laufen immer als Change-Objekte durch den Store (plan 1.5), nie direkt am DOM.
 - Tests: Unit neben dem Modul (`*.test.ts`), E2E je PR in `tests/e2e/<feature>.spec.ts` gegen eine Demo unter `examples/`. Demos in Light und Dark prüfen.
 - Vor dem PR: `npm run check` und `npm run e2e` grün. Commit-Messages enden mit der Co-Authored-By-Zeile.

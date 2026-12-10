@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Verbinden</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Von Handle zu Handle ziehen (auch rückwärts vom Eingang). „Ziel A“ nimmt nur eine Verbindung
+          an und ersetzt die alte (<code>replaceOnMax</code>); „Gesperrt“ ist nicht verbindbar;
+          „Logger“ darf nicht mit „Quelle“ verbunden werden (<code>isValidConnection</code>).
+          Esc bricht ab. Verbindungen: <code id="count">0</code>
+        </p>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, h } = window.Flowit;
+      const single = {
+        handles: [
+          { id: 'in', kind: 'target', side: 'left', maxConnections: 1 },
+          { id: 'out', kind: 'source', side: 'right' },
+        ],
+        render(node, el) {
+          el.append(h('div', { class: 'flowit-node-title' }, node.data.label));
+        },
+      };
+      const flow = createFlow(document.getElementById('canvas'), {
+        nodeTypes: { single },
+        replaceOnMax: true,
+        connectionRadius: 20,
+        fitView: true,
+        isValidConnection: (c) => !(c.source === 'src' && c.target === 'log'),
+        nodes: [
+          { id: 'src', type: 'default', position: { x: 40, y: 60 }, data: { label: 'Quelle' } },
+          { id: 'src2', type: 'default', position: { x: 40, y: 200 }, data: { label: 'Quelle 2' } },
+          { id: 'a', type: 'single', position: { x: 320, y: 40 }, data: { label: 'Ziel A' } },
+          { id: 'b', type: 'default', position: { x: 320, y: 180 }, data: { label: 'Ziel B' } },
+          { id: 'log', type: 'default', position: { x: 600, y: 60 }, data: { label: 'Logger' } },
+          { id: 'lock', type: 'default', position: { x: 600, y: 200 }, data: { label: 'Gesperrt' }, connectable: false },
+        ],
+        edges: [],
+      });
+      const count = () => (document.getElementById('count').textContent = String(flow.getEdges().length));
+      flow.on('changes', count);
+      window.flow = flow;
+    </script>
+  </body>
+</html>

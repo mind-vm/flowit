@@ -152,7 +152,12 @@ export function mountNodeLayer(ctx: FlowContext, registry: Registry): NodeLayer 
     show(ids) {
       const fresh: string[] = [];
       for (const id of ids) {
-        const en = entries.get(id);
+        let en = entries.get(id);
+        // Gleiche ID, neuer NodeState (Remove+Add im selben Batch, z. B. `fromJSON`): altes Element ersetzen.
+        if (en && en.state !== store.nodes.get(id)) {
+          remove(id, en);
+          en = undefined;
+        }
         if (en) {
           if (en.hidden) {
             en.hidden = false;
@@ -196,7 +201,10 @@ export function mountNodeLayer(ctx: FlowContext, registry: Registry): NodeLayer 
     const ids = store.nodeIds.value;
     untracked(() => {
       const keep = new Set(ids);
-      for (const [id, en] of [...entries]) if (!keep.has(id)) remove(id, en);
+      for (const [id, en] of [...entries]) {
+        // Gleiche ID, aber neuer NodeState: Element ersetzen (das Culling legt es neu an).
+        if (!keep.has(id) || en.state !== store.nodes.get(id)) remove(id, en);
+      }
     });
   });
   // Inkrementell: nur die Nodes der geaenderten Edges.
@@ -213,9 +221,14 @@ export function mountNodeLayer(ctx: FlowContext, registry: Registry): NodeLayer 
         touched.add(ends[1]);
       }
       for (const eid of ids) {
-        if (edgeEnds.has(eid)) continue;
         const e = store.edges.get(eid);
         if (!e) continue;
+        const old = edgeEnds.get(eid);
+        if (old && old[0] === e.source && old[1] === e.target) continue;
+        if (old) {
+          touched.add(old[0]);
+          touched.add(old[1]);
+        }
         edgeEnds.set(eid, [e.source, e.target]);
         touched.add(e.source);
         touched.add(e.target);

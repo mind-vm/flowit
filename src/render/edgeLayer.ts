@@ -12,6 +12,7 @@ import type { EdgePort } from './culling.ts';
 import { h, setClass, svg } from './dom.ts';
 
 interface Entry {
+  state: EdgeState;
   g: SVGGElement;
   label: HTMLElement;
   stops: (() => void)[];
@@ -146,7 +147,7 @@ export function mountEdgeLayer(ctx: FlowContext): EdgeLayer {
     );
     layers.edges.append(g);
     layers.edgeLabels.append(label);
-    return { g, label, stops };
+    return { state, g, label, stops };
   };
 
   const drop = (id: string): void => {
@@ -163,7 +164,9 @@ export function mountEdgeLayer(ctx: FlowContext): EdgeLayer {
     const ids = store.edgeIds.value;
     untracked(() => {
       const keep = new Set(ids);
-      for (const id of [...entries.keys()]) if (!keep.has(id)) drop(id);
+      for (const [id, en] of [...entries]) {
+        if (!keep.has(id) || en.state !== store.edges.get(id)) drop(id);
+      }
     });
   });
 
@@ -172,7 +175,10 @@ export function mountEdgeLayer(ctx: FlowContext): EdgeLayer {
       add(ids) {
         for (const id of ids) {
           const state = store.edges.get(id);
-          if (state && !entries.has(id)) entries.set(id, create(state));
+          if (!state) continue;
+          // Gleiche ID, neuer EdgeState (Remove+Add im selben Batch, z. B. `fromJSON`): ersetzen.
+          if (entries.get(id)?.state !== state) drop(id);
+          if (!entries.has(id)) entries.set(id, create(state));
         }
       },
       remove(ids) {

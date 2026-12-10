@@ -6,7 +6,7 @@
  * oder ersetzen Member von `ctx.viewportApi`.
  */
 
-import { computed, signal } from '@preact/signals-core';
+import { computed, effect, signal, untracked } from '@preact/signals-core';
 import type { Emitter } from './events.ts';
 import { fitViewport } from './geometry/bounds.ts';
 import { clampZoom, zoomAt } from './geometry/coords.ts';
@@ -178,15 +178,40 @@ function defaultViewportApi(ctx: () => FlowContext): ViewportApi {
       const dy = pan(vp.y + r.y * vp.zoom, r.height * vp.zoom, s.height);
       if (dx !== 0 || dy !== 0)
         api.setViewport({ x: vp.x + dx, y: vp.y + dy, zoom: vp.zoom }, opts);
-      if (opts.focus) {
-        const el = c.layers.nodes.querySelector<HTMLElement>(
-          `.flowit-node[data-id="${CSS.escape(id)}"]`,
-        );
-        el?.focus({ preventScroll: true });
-      }
+      if (opts.focus) focusNode(c, id);
     },
   };
   return api;
+}
+
+/**
+ * Fokussiert einen Node. Ist er (Culling, P24) noch nicht gemountet, wird er gepinnt, bis der Node-Layer ihn zeigt;
+ * danach haelt der Fokus-Pin des Cullings ihn.
+ */
+function focusNode(c: FlowContext, id: string): void {
+  const tryFocus = (): boolean => {
+    const el = c.layers.nodes.querySelector<HTMLElement>(
+      `.flowit-node[data-id="${CSS.escape(id)}"]`,
+    );
+    if (!el || el.hidden) return false;
+    el.focus({ preventScroll: true });
+    return true;
+  };
+  if (tryFocus() || !c.store.nodes.has(id)) return;
+  const unpin = c.culling.pin(id);
+  let stop = (): void => {};
+  const done = (): void => {
+    clearTimeout(timer);
+    stop();
+    unpin();
+  };
+  const timer = setTimeout(done, 2000);
+  stop = effect(() => {
+    if (!c.culling.mounted.value.has(id)) return;
+    untracked(() => {
+      if (tryFocus()) queueMicrotask(done);
+    });
+  });
 }
 
 export interface ContextHandle {

@@ -176,6 +176,7 @@ export function mountCulling(ctx: FlowContext): Culling {
   let dirty = false;
   let emitted = false;
   let focusId: string | null = null;
+  let focusEdgeId: string | null = null;
   let destroyed = false;
 
   const nodesIdx = api.nodes;
@@ -316,7 +317,9 @@ export function mountCulling(ctx: FlowContext): Culling {
       index: edgesIdx,
       view,
       overscan: cfg.overscan,
-      pins: new Set(store.selectedEdgeIds.peek()),
+      pins: focusEdgeId
+        ? new Set([...store.selectedEdgeIds.peek(), focusEdgeId])
+        : new Set(store.selectedEdgeIds.peek()),
       prev: shownEdges,
     });
     const eHide = dragging ? [] : ev.hide;
@@ -401,8 +404,30 @@ export function mountCulling(ctx: FlowContext): Culling {
       schedule();
     }
   };
+  // Fokus in einer Edge (Gruppe oder Label, z. B. Eingabe im Label): die Edge bleibt gemountet.
+  const edgeOf = (t: EventTarget | null): string | null =>
+    (t as Element | null)
+      ?.closest?.<Element>('.flowit-edge, .flowit-edge-label')
+      ?.getAttribute('data-id') ?? null;
+  const onEdgeFocusIn = (e: FocusEvent): void => {
+    const id = edgeOf(e.target);
+    if (id !== focusEdgeId) {
+      focusEdgeId = id;
+      schedule();
+    }
+  };
+  const onEdgeFocusOut = (e: FocusEvent): void => {
+    if (edgeOf(e.relatedTarget) === null && focusEdgeId !== null) {
+      focusEdgeId = null;
+      schedule();
+    }
+  };
   layers.nodes.addEventListener('focusin', onFocusIn);
   layers.nodes.addEventListener('focusout', onFocusOut);
+  for (const l of [layers.edges, layers.edgeLabels] as HTMLElement[]) {
+    l.addEventListener('focusin', onEdgeFocusIn);
+    l.addEventListener('focusout', onEdgeFocusOut);
+  }
   const ro = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => schedule());
   ro?.observe(layers.root);
 
@@ -424,6 +449,10 @@ export function mountCulling(ctx: FlowContext): Culling {
       for (const s of stops) s();
       layers.nodes.removeEventListener('focusin', onFocusIn);
       layers.nodes.removeEventListener('focusout', onFocusOut);
+      for (const l of [layers.edges, layers.edgeLabels] as HTMLElement[]) {
+        l.removeEventListener('focusin', onEdgeFocusIn);
+        l.removeEventListener('focusout', onEdgeFocusOut);
+      }
       ro?.disconnect();
     },
   };

@@ -346,3 +346,78 @@ test('Doku-Screenshot comment mobile', async ({ page }) => {
   await page.waitForTimeout(200);
   await docShot(page, 'docs/screenshots/p29/comment-mobile-light.png');
 });
+
+test('Kommentar-Rahmen verschiebt Inhalt bei aktivem Culling, Teil der Nodes außerhalb des Viewports', async ({
+  page,
+}) => {
+  await page.goto('/examples/blueprint-comfort/');
+  await page.waitForFunction(() => document.querySelectorAll('.flowit-node').length === 5);
+  await page.evaluate(() => {
+    const F = (window as any).Flowit;
+    const host = document.createElement('div');
+    host.id = 'sb';
+    host.style.cssText =
+      'position:fixed;left:0;top:0;width:1000px;height:700px;z-index:9999;background:#fff';
+    document.body.append(host);
+    const list: unknown[] = [
+      {
+        id: 'f',
+        type: 'comment',
+        position: { x: 100, y: 100 },
+        width: 800,
+        height: 400,
+        zIndex: -1,
+        data: { title: 'Rahmen' },
+      },
+    ];
+    for (let i = 0; i < 200; i++) {
+      list.push({
+        id: `m${i}`,
+        type: 'default',
+        position: { x: 120 + (i % 30) * 25, y: 160 + Math.floor(i / 30) * 25 },
+        width: 8,
+        height: 6,
+        data: { label: '' },
+      });
+    }
+    (window as any).sb = F.createFlow(host, {
+      nodes: list,
+      viewport: { x: -100, y: -100, zoom: 2 },
+      culling: true,
+      plugins: [F.plugins.comment.comment(), F.plugins.history.history()],
+    });
+  });
+  await page.waitForSelector('#sb .flowit-node[data-id="f"]');
+  await page.waitForTimeout(500);
+  const domCount = await page.locator('#sb .flowit-node:not([hidden])').count();
+  expect(domCount).toBeLessThan(201);
+  expect(domCount).toBeGreaterThan(20);
+  const before = await sb<Record<string, XY>>(
+    page,
+    'Object.fromEntries(flow.getNodes().map((n) => [n.id, n.position]))',
+  );
+  const head = await box(page.locator('#sb .flowit-node[data-id="f"] .flowit-comment-head'));
+  await page.mouse.move(head.x + 30, head.y + head.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(head.x + 70, head.y + 30, { steps: 5 });
+  await page.mouse.move(head.x + 130, head.y + 70, { steps: 5 });
+  await page.mouse.up();
+  const after = await sb<Record<string, XY>>(
+    page,
+    'Object.fromEntries(flow.getNodes().map((n) => [n.id, n.position]))',
+  );
+  const dx = 100 / 2;
+  const dy = (70 - head.height / 2) / 2;
+  for (const [id, p] of Object.entries(before)) {
+    const a = after[id] as XY;
+    expect(a.x - p.x).toBeCloseTo(dx, 0);
+    expect(a.y - p.y).toBeCloseTo(dy, 0);
+  }
+  expect(Object.keys(after).length).toBe(201);
+  await page.keyboard.press('Control+z');
+  const undone = await sb<Record<string, XY>>(
+    page,
+    'Object.fromEntries(flow.getNodes().map((n) => [n.id, n.position]))',
+  );
+  expect(undone).toEqual(before);
+});

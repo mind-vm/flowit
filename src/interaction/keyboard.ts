@@ -3,7 +3,7 @@
  * Die Auslieferung (Fokus im Container, nicht in Eingabefeldern, Tastenformat) macht `ctx.keymap`.
  */
 
-import { mountA11y } from '../a11y/live.ts';
+import { announcePosition, mountA11y } from '../a11y/live.ts';
 import type { FlowChange, FlowContext, Interaction } from '../types.ts';
 
 /** Loescht die selektierten Elemente (ausser `deletable: false`); Edges angrenzender Nodes laufen in der Kaskade mit. */
@@ -63,6 +63,36 @@ export function moveSelection(ctx: FlowContext, dx: number, dy: number, e: Keybo
   }
   if (changes.length === 0) return false;
   flow.applyChanges(changes, 'user');
+  // Mit Culling: der verschobene Node bleibt im Sichtbereich (Pan am Rand).
+  if (focused && ctx.culling.active.peek()) flow.ensureVisible(focused);
+  return true;
+}
+
+/**
+ * Tab/Shift+Tab auf einem Node bei aktivem Culling (P24): naechster/voriger Node in Dokumentreihenfolge (`nodeIds`),
+ * auch wenn er nicht im DOM ist. Am Anfang/Ende laeuft die Tab-Reihenfolge des Browsers aus dem Editor heraus.
+ */
+export function tabNode(ctx: FlowContext, e: KeyboardEvent): boolean {
+  if (!ctx.culling.active.peek()) return false;
+  const el = nodeOf(e.target);
+  if (!el || e.target !== el) return false;
+  const ids = ctx.store.nodeIds.peek();
+  const at = ids.indexOf(el.dataset.id ?? '');
+  if (at < 0) return false;
+  const next = ids[at + (e.shiftKey ? -1 : 1)];
+  if (next === undefined) {
+    // Rand: die uebrigen gemounteten Nodes (DOM-Reihenfolge != nodeIds) kurz aus der Tab-Reihenfolge nehmen.
+    const skipped = [
+      ...ctx.layers.nodes.querySelectorAll<HTMLElement>('.flowit-node[tabindex="0"]'),
+    ];
+    for (const n of skipped) n.tabIndex = -1;
+    setTimeout(() => {
+      for (const n of skipped) n.tabIndex = 0;
+    }, 0);
+    return false;
+  }
+  ctx.flow.ensureVisible(next, { focus: true });
+  announcePosition(ctx, next);
   return true;
 }
 
@@ -100,6 +130,8 @@ export const keyboard: Interaction = (ctx) => {
   };
   for (const k of ['Enter', ' ', 'Shift+Enter', 'Shift+ '])
     offs.push(ctx.keymap.register(k, choose));
+  offs.push(ctx.keymap.register('Tab', (e) => tabNode(ctx, e)));
+  offs.push(ctx.keymap.register('Shift+Tab', (e) => tabNode(ctx, e)));
   offs.push(mountA11y(ctx));
   offs.push(
     ctx.keymap.register('Escape', () => {

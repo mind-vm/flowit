@@ -56,6 +56,7 @@ export const CORE: Tables = {
     'live.pair': '{a} to {b}',
     'live.moved': '{name} moved to {pos}',
     'live.movedMany': '{n} nodes moved',
+    'live.position': 'Node {n} of {total}: {label}',
   },
   de: {
     editor: 'Flow-Editor',
@@ -75,6 +76,7 @@ export const CORE: Tables = {
     'live.pair': '{a} mit {b}',
     'live.moved': '{name} verschoben nach {pos}',
     'live.movedMany': '{n} Nodes verschoben',
+    'live.position': 'Node {n} von {total}: {label}',
   },
 };
 

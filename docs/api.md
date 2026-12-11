@@ -227,7 +227,8 @@ Light DOM, damit Tabler-Styles greifen. Attribute:
 | `blueprint` | Blueprint-Modus; Pin-Typen in einem Script mit `data-pin-types` |
 | `replace-on-max` | Ziehen auf ein belegtes Handle mit `maxConnections: 1` ersetzt die alte Edge (Option `replaceOnMax`; mit `blueprint` ohnehin an, `replace-on-max="false"` schaltet ab) |
 | `reconnect-to-empty` | `cancel` (Default), `delete` oder `palette`: Umhängen ins Leere (Option `reconnectToEmpty`) |
-| `plugins` | Plugins als Liste: `controls minimap box-select helper-lines history clipboard context-menu node-resizer`. Unbekannte Tokens und nicht geladene Plugins melden `flowit:error` |
+| `plugins` | Plugins als Liste: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout routing export`. Unbekannte Tokens und nicht geladene Plugins melden `flowit:error` |
+| `default-edge-type` | Edge-Typ für Edges ohne `type` (Option `defaultEdgeType`), z. B. `orthogonal` mit dem Token `routing` oder `smoothstep` |
 | `height` | CSS-Länge (`480px`, `60vh`, `calc(100vh - 8rem)`); setzt `--flowit-wc-height` per CSSOM, also ohne `style=` und damit auch unter strikter CSP. Default 400px. Ungültige Werte melden `flowit:error` |
 | `name` | Feldname des versteckten `<input>` mit dem aktuellen FlowJSON |
 | `aria-label` | Beschriftung des Editors |
@@ -256,7 +257,9 @@ im ESM ruft man `defineFlowitEditor()` selbst auf. Ohne ESM-Bundle (IIFE) kommen
 
 Der aktuelle Stand steckt als FlowJSON im versteckten `<input name>`, sodass der Editor in einem `<form>`
 mitgesendet wird. Properties: `value` (FlowJSON oder String, lesen und setzen), `flow` (die Instanz), `nodeTypes`,
-`messages` (eigene Texte, baut neu auf), `readonly`.
+`messages` (eigene Texte, baut neu auf), `readonly`. Mit dem Token `status` stehen dessen Methoden am Element
+([status.md](status.md)), mit `export` `toSVG(opts)`, `toSVGString(opts)`, `toPNG(opts)` und `download(name, opts)`
+([export.md](export.md)).
 
 **Events.** Jedes Flow-Event kommt als `flowit:<name>`. Zusätzlich feuert das Element ein natives
 `change` (`CustomEvent`, `detail` = `ChangeSet`, `bubbles: true`) nach jeder **nicht-transienten** Änderung, also

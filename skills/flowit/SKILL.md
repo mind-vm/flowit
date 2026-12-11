@@ -17,8 +17,8 @@ Copy-paste recipes: [reference/recipes.md](reference/recipes.md) (runnable page:
 ## Choose the integration (first match wins)
 
 1. Go + templ + tabler-templ app: package `github.com/mind-vm/tabler-templ/flowit` (`flowit.Library()` in the head, `flowit.Editor(flowit.Props{...})`, `flowit.ParseForm(r, "flow")`). Needs JS only for custom node types.
-2. Server-rendered page (any backend), form field or htmx, no custom nodes: web component `<flowit-editor name="flow" plugins="..."> <script type="application/json">…</script> </flowit-editor>`. Recipe (a).
-3. Custom node types, custom plugins, palette, run status from a stream, image export, programmatic graph: `createFlow(el, options)` from the IIFE (`window.Flowit`) or ESM. Image export: recipe (i). Subflows: recipe (j). Recipes (b) to (j).
+2. Server-rendered page (any backend), form field or htmx, no custom nodes: web component `<flowit-editor name="flow" plugins="..."> <script type="application/json">…</script> </flowit-editor>`. Recipe (a). Right-angled edges: token `routing` + `default-edge-type="orthogonal"`; image export: token `export` + `el.download('flow.png')`.
+3. Custom node types, custom plugins, palette, run status from a stream, image export with custom node drawing, programmatic graph: `createFlow(el, options)` from the IIFE (`window.Flowit`) or ESM. Image export: recipe (i). Subflows: recipe (j). Recipes (b) to (j).
 4. Only generate or check a document (no UI): `graph()` builder, `validate()`, schema. Recipe (c).
 
 ## Load it (pick one)

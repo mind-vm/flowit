@@ -14,7 +14,7 @@
 
 import { defaultNodeLabel } from '../a11y/live.ts';
 import { setClass } from '../render/dom.ts';
-import { endsOf } from '../store/store.ts';
+import { endsOf, readNode } from '../store/store.ts';
 import type {
   Connection,
   FlowContext,
@@ -61,22 +61,56 @@ export const handleAt = (store: Store, r: HandleRef): (XY & { side: Side }) | nu
   return { x: p.x + hb.x + hb.width / 2, y: p.y + hb.y + hb.height / 2, side: hb.side };
 };
 
-/** Gegen-Handles zu `from` (ohne den eigenen Node), nach Abstand zu `near`; ungemessene Nodes fehlen. */
+/**
+ * Handle-Mitten eines Nodes relativ zu seiner Position: gemessen, sonst aus den Deklarationen des Typs (`handles`)
+ * geschaetzt, mittig auf der Seite der Node-Groesse aus `culling.nodeRect` (wie das CSS). So kennt die Tastatur
+ * auch Nodes, die das Culling nie gemountet hat; nach dem Mounten gilt die Messung.
+ */
+export function handlePoints(
+  ctx: FlowContext,
+  id: string,
+): { id: string; kind: HandleRef['kind']; side: Side; x: number; y: number }[] {
+  const n = ctx.store.nodes.get(id);
+  const m = n?.handles.peek() ?? [];
+  if (m.length) return m.map((b) => ({ ...b, x: b.x + b.width / 2, y: b.y + b.height / 2 }));
+  const r = n && ctx.culling.nodeRect(id);
+  const hs = n && (ctx.nodeType(n.type) ?? ctx.nodeType('default'))?.handles;
+  if (!r || !hs) return [];
+  const half = (s: Side, a: Side, b: Side, len: number) => (s === a ? 0 : s === b ? len : len / 2);
+  return (typeof hs === 'function' ? hs(readNode(n)) : hs).map((d) => ({
+    id: d.id,
+    kind: d.kind,
+    side: d.side,
+    x: half(d.side, 'left', 'right', r.width),
+    y: half(d.side, 'top', 'bottom', r.height),
+  }));
+}
+
+/** Gegen-Handles zu `from` (ohne den eigenen Node), nach Abstand zu `near`; ungemessene Nodes geschaetzt. */
 export function reconnectCandidates(ctx: FlowContext, from: HandleRef, near: XY): HandleRef[] {
   const kind: HandleRef['kind'] = from.kind === 'source' ? 'target' : 'source';
   const out: [number, HandleRef][] = [];
   for (const [nodeId, n] of ctx.store.nodes) {
     if (nodeId === from.nodeId) continue;
     const p = n.position.peek();
-    for (const hb of n.handles.peek())
+    for (const hb of handlePoints(ctx, nodeId))
       if (hb.kind === kind)
         out.push([
-          (p.x + hb.x + hb.width / 2 - near.x) ** 2 + (p.y + hb.y + hb.height / 2 - near.y) ** 2,
+          (p.x + hb.x - near.x) ** 2 + (p.y + hb.y - near.y) ** 2,
           { nodeId, handleId: hb.id, kind },
         ]);
   }
   return out.sort((a, b) => a[0] - b[0]).map((x) => x[1]);
 }
+
+/** Mitte eines Handles in Flow-Koordinaten, gemessen oder geschaetzt (`handlePoints`); `null` = unbekannt. */
+const pointOf = (ctx: FlowContext, r: HandleRef): XY | null => {
+  const n = ctx.store.nodes.get(r.nodeId);
+  const q = n && handlePoints(ctx, r.nodeId).find((b) => b.id === r.handleId && b.kind === r.kind);
+  if (!n || !q) return null;
+  const p = n.position.peek();
+  return { x: p.x + q.x, y: p.y + q.y };
+};
 
 /** Endpunkte als Vergleichsschluessel. */
 const key = (c: Connection) => [c.source, c.sourceHandle, c.target, c.targetHandle].join('\0');
@@ -216,7 +250,7 @@ export const reconnect: Interaction = (ctx) => {
       endsOf(flow.getEdge(id) as FlowEdge),
       end === 'target' ? 'source' : 'target',
     );
-    const at = (r: HandleRef): XY => handleAt(store, r) ?? { x: 0, y: 0 };
+    const at = (r: HandleRef): XY => pointOf(ctx, r) ?? { x: 0, y: 0 };
     const list = reconnectCandidates(ctx, s.from, at(cur));
     // Nach Abstand zum bisherigen Ende sortiert: Index 0 ist das bisherige Ende selbst.
     let i = 0;
@@ -259,6 +293,13 @@ export const reconnect: Interaction = (ctx) => {
     ] as const)
       offs.push(ctx.keymap.register(k, () => go(dir)));
     offs.push(ctx.keymap.register('Enter', () => stop(true)));
+    // Ein vorher nie gemounteter Kandidat (geschaetzt) wird durch `ensureVisible` gemountet: Markierung nachziehen.
+    offs.push(
+      ctx.culling.onMount((nid) => {
+        const r = store.connection.peek()?.target;
+        if (r && r.nodeId === nid) s.set(r, at(r));
+      }),
+    );
     layers.root.addEventListener('pointerdown', cancel);
     active = { cancel };
     // Start auf dem bisherigen Ende (Enter ohne Auswahl aendert nichts); Escape: Handler unten.

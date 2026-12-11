@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Web Component mit routing und export</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          <code>&lt;flowit-editor plugins="controls routing export" default-edge-type="orthogonal"&gt;</code>:
+          rechtwinklige Edges, die Nodes ausweichen, und Export als SVG/PNG über Methoden am Element.
+          Zurück zur <a href="./">Web Component</a>.
+        </p>
+        <flowit-editor fit-view aria-label="Ablauf mit Routing" plugins="controls routing export" default-edge-type="orthogonal" height="420px">
+          <script type="application/json">
+            {
+              "version": 1,
+              "nodes": [
+                { "id": "a", "type": "default", "position": { "x": 0, "y": 100 }, "data": { "label": "Start" } },
+                { "id": "x", "type": "default", "position": { "x": 220, "y": 80 }, "data": { "label": "Hindernis" } },
+                { "id": "b", "type": "default", "position": { "x": 460, "y": 100 }, "data": { "label": "Ende" } },
+                { "id": "c", "type": "default", "position": { "x": 220, "y": 260 }, "data": { "label": "Neben" } }
+              ],
+              "edges": [
+                { "id": "e1", "source": "a", "sourceHandle": "out", "target": "b", "targetHandle": "in" },
+                { "id": "e2", "source": "a", "sourceHandle": "out", "target": "c", "targetHandle": "in" }
+              ],
+              "viewport": { "x": 0, "y": 0, "zoom": 1 }
+            }
+          </script>
+          <script type="application/json" data-plugin-options>{ "routing": { "radius": 0 }, "export": { "theme": "light" } }</script>
+        </flowit-editor>
+        <div class="mt-3 d-flex gap-2">
+          <button type="button" class="btn" id="svg">Als SVG speichern</button>
+          <button type="button" class="btn" id="png">Als PNG speichern</button>
+        </div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const ed = document.querySelector('flowit-editor');
+      document.getElementById('svg').addEventListener('click', () => ed.download('flow.svg'));
+      document.getElementById('png').addEventListener('click', () => ed.download('flow.png', { scale: 2 }));
+    </script>
+  </body>
+</html>

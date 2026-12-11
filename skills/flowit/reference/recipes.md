@@ -247,7 +247,8 @@ const flow = createFlow(document.getElementById('r-f'), {
 
 Plugin `routing` (IIFE `Flowit.plugins.routing`, ESM `routing`). Install it before or together with the content; a later
 `flow.use(routing())` also works and redraws existing edges. Dragging a node reroutes its own edges at once; other edges
-that the moved node now blocks reroute after release. Details: `docs/routing.md`.
+that the moved node now blocks reroute after release. Details: `docs/routing.md`. Web component without JS:
+`<flowit-editor plugins="routing" default-edge-type="orthogonal">` (options in `data-plugin-options`, e.g. `{"routing":{"radius":0}}`).
 
 ```js
 // (g) Right-angled edges that avoid nodes: plugin routing registers the edge type 'orthogonal'.
@@ -299,7 +300,8 @@ flow.on('reconnectend', ({ edge, result }) => {
 ## (i) Download the flow as PNG (export plugin)
 
 A real vector SVG of the flow, rasterized to PNG: works with culling (all nodes, not only the visible ones), in the current
-or a fixed theme, and the canvas stays untainted. `flow.download('flow.svg')` saves the SVG instead.
+or a fixed theme, and the canvas stays untainted. `flow.download('flow.svg')` saves the SVG instead. Web component:
+token `export` in `plugins="..."`, then the same methods on the element (`el.download('flow.png')`, `el.toSVG()`).
 
 ```js
 // (i) Export: download the flow as PNG (or SVG), choose area, theme and scale.

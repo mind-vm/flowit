@@ -13,7 +13,7 @@ import type {
   HandleDef,
   NodeType,
 } from '../types.ts';
-import { beginReconnect, fixedEnd, reconnectCandidates } from './reconnect.ts';
+import { beginReconnect, fixedEnd, handlePoints, reconnectCandidates } from './reconnect.ts';
 
 const defs: HandleDef[] = [
   { id: 'in', kind: 'target', side: 'left', maxConnections: 1 },
@@ -238,6 +238,23 @@ describe('reconnectCandidates', () => {
     expect(list[1]).toEqual(ref('b', 'in2'));
     expect(list.some((r) => r.nodeId === 'a')).toBe(false);
     expect(list.every((r) => r.kind === 'target')).toBe(true);
+    expect(list).toHaveLength(6);
+    flow.destroy();
+  });
+
+  it('nie gemessene Nodes: Handles aus den Deklarationen geschaetzt, Reihenfolge nach Abstand', () => {
+    const { flow, ctx } = setup();
+    // c (x 600) nie gemessen: Groesse aus `width`/`height`, Handles mittig auf ihrer Seite.
+    flow.updateNode('c', { width: 100, height: 40 });
+    const c = ctx.store.nodes.get('c');
+    if (c) c.handles.value = [];
+    expect(handlePoints(ctx, 'c').map((h) => `${h.id}:${h.x},${h.y}`)).toEqual([
+      'in:0,20',
+      'in2:0,20',
+      'out:100,20',
+    ]);
+    const list = reconnectCandidates(ctx, ref('a', 'out', 'source'), { x: 590, y: 20 });
+    expect(list.slice(0, 2)).toEqual([ref('c', 'in'), ref('c', 'in2')]);
     expect(list).toHaveLength(6);
     flow.destroy();
   });

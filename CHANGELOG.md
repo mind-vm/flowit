@@ -15,6 +15,14 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   Undo je Ebene, Zyklen werden abgelehnt. API `enter`, `leave`, `goTo`, `path`, `refresh`; Events `subflowenter` und
   `subflowleave` werden ausgelöst. Demo `examples/subflows/`, Doku `docs/subflows.md`, Rezept (j).
 - Plugin `history`: `snapshot()` und `restore(s)` sichern und setzen den Undo-/Redo-Stand (Typ `HistorySnapshot`).
+- Web Component: Plugin-Tokens `routing` und `export` im Attribut `plugins` (mit der Core-Datei nachgeladen), neues
+  Attribut `default-edge-type` (Option `defaultEdgeType`, z. B. `orthogonal`). Mit `export` stehen `toSVG()`,
+  `toSVGString()`, `toPNG()` und `download(name)` am Element. Demo `examples/web-component/routing.html`.
+
+### Behoben
+- Reconnect per Tastatur (`R`/`Shift+R`, Pfeile/Tab): Nodes, die das Culling nie gemountet hat, fehlten als Kandidaten.
+  Ihre Handles werden jetzt aus den Deklarationen des Node-Typs (`handles`, Seite) und der Node-Größe geschätzt; der
+  angesteuerte Node wird über `ensureVisible` gemountet, die Markierung folgt nach dem Mounten.
 
 ## 0.3.0 – 2026-12-11
 

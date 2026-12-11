@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Edge umhängen (Reconnect)</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Edge umhängen</h1>
+          <div class="d-flex gap-2 align-items-center">
+            <label class="form-label m-0" for="empty">Loslassen im Leeren</label>
+            <select class="form-select form-select-sm w-auto" id="empty">
+              <option value="cancel">cancel (Edge bleibt)</option>
+              <option value="delete">delete (Edge löschen)</option>
+            </select>
+            <button class="btn btn-sm" id="undo" type="button">Rückgängig</button>
+            <div data-flowit-theme-switch></div>
+          </div>
+        </div>
+        <p class="text-secondary">
+          Verbindung anklicken: an beiden Enden erscheinen Griffe. Einen Griff auf ein anderes Handle ziehen hängt
+          das Ende um (ID, Daten und Auswahl bleiben, ein Undo-Schritt). Tastatur: Verbindung auswählen,
+          <kbd>R</kbd> greift das Ziel-Ende, <kbd>Shift</kbd>+<kbd>R</kbd> das Quell-Ende, Pfeiltasten oder Tab
+          wählen, <kbd>Enter</kbd> bestätigt, <kbd>Esc</kbd> bricht ab. „Ziel A“ nimmt nur eine Verbindung
+          (<code>replaceOnMax</code>), „Gesperrt“ ist nicht verbindbar, „Quelle“ darf nicht zum „Logger“, die
+          Verbindung „fest“ ist nicht umhängbar. „Fern“ liegt außerhalb des Bilds (Culling an).
+          Letztes Ergebnis: <code id="result">–</code>
+        </p>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, h, plugins } = window.Flowit;
+      const params = new URLSearchParams(location.search);
+      const empty = params.get('empty') ?? 'cancel';
+      const select = document.getElementById('empty');
+      select.value = empty;
+      select.addEventListener('change', () => {
+        params.set('empty', select.value);
+        location.search = params.toString();
+      });
+
+      const single = {
+        handles: [
+          { id: 'in', kind: 'target', side: 'left', maxConnections: 1 },
+          { id: 'out', kind: 'source', side: 'right' },
+        ],
+        render(node, el) {
+          el.append(h('div', { class: 'flowit-node-title' }, node.data.label));
+        },
+      };
+      const n = (id, label, x, y, extra = {}) => ({ id, position: { x, y }, data: { label }, ...extra });
+      const hist = plugins.history.history();
+      const flow = createFlow(document.getElementById('canvas'), {
+        nodeTypes: { single },
+        plugins: [hist],
+        replaceOnMax: true,
+        culling: true,
+        reconnectToEmpty: empty,
+        isValidConnection: (c) => !(c.source === 'src' && c.target === 'log'),
+        viewport: { x: 60, y: 40, zoom: 1 },
+        nodes: [
+          n('src', 'Quelle', 0, 40),
+          n('src2', 'Quelle 2', 0, 220),
+          n('a', 'Ziel A', 320, 20, { type: 'single' }),
+          n('b', 'Ziel B', 320, 160),
+          n('lock', 'Gesperrt', 320, 300, { connectable: false }),
+          n('log', 'Logger', 620, 60),
+          n('far', 'Fern', 1700, 160),
+        ],
+        edges: [
+          { id: 'e1', source: 'src', sourceHandle: 'out', target: 'a', targetHandle: 'in', data: { note: 'bleibt' } },
+          { id: 'e2', source: 'src2', sourceHandle: 'out', target: 'b', targetHandle: 'in' },
+          { id: 'fix', source: 'src2', sourceHandle: 'out', target: 'log', targetHandle: 'in', label: 'fest', reconnectable: false },
+        ],
+      });
+      document.getElementById('undo').addEventListener('click', () => hist.undo());
+      window.ev = [];
+      for (const name of ['reconnectstart', 'reconnect', 'reconnectend', 'connectreject', 'changes'])
+        flow.on(name, (p) => window.ev.push({ name, p: name === 'changes' ? p : JSON.parse(JSON.stringify(p)) }));
+      flow.on('reconnectend', ({ edge, end, result }) => {
+        document.getElementById('result').textContent = `${result} (${edge.id}, ${end})`;
+      });
+      window.flow = flow;
+      window.hist = hist;
+    </script>
+  </body>
+</html>

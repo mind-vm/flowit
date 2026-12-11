@@ -5,16 +5,22 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## Unveröffentlicht
 
-Etappe 3 (P38: Verträge), siehe `docs/plan-etappe3.md`.
+Etappe 3 (P38: Verträge, P39: Reconnect), siehe `docs/plan-etappe3.md`.
 
 ### Neu
+- Edge umhängen per Bedienung (P39, FL-62): die ausgewählte Edge hat an beiden Enden Griffe; Ziehen auf ein anderes
+  Handle hängt das Ende um (Fangradius und Regeln wie beim Verbinden, ein ChangeSet `edge.update`, mit `replaceOnMax`
+  samt `edge.remove` der ersetzten Edge). Ungültig: `connectreject`, die Edge bleibt. Esc bricht ab. Tastatur: `R`
+  (Ziel-Ende) bzw. `Shift+R` (Quell-Ende), Pfeiltasten/Tab wählen, Enter bestätigt, Ansage über die Live-Region.
+  Events `reconnectstart`, `reconnect`, `reconnectend` werden ausgelöst. Neue Optionen `edgesReconnectable` (Default
+  `true`) und `reconnectToEmpty` (`'cancel'` Default, `'delete'`, `'palette'`: Blueprint-Suchmenü, der neue Node bekommt
+  das gezogene Ende); Web-Component-Attribut `reconnect-to-empty`. Demo `examples/reconnect/`, Rezept (g) im Skill.
 - Edges umhängen per `flow.updateEdge(id, { source, sourceHandle, target, targetHandle })` (FL-61): ID, `data`, Label,
   Auswahl und Status bleiben, Undo ist ein Schritt. Der Store prüft neue Endpunkte wie beim Verbinden und verwirft
   ungültige mit einer Konsolenwarnung. Pfad, Index und `is-connected`-Markierung der Handles folgen.
-- `FlowEdge.reconnectable` (im FlowJSON und Schema; wirkt mit der Reconnect-Bedienung in P39).
+- `FlowEdge.reconnectable` (im FlowJSON und Schema): `false` sperrt das Umhängen per Bedienung.
 - `EdgeType.path(p, ctx?)`: optionaler Routing-Kontext mit `obstacles(rect)` und `nodeRect(id)`; `ctx.routing` für Plugins.
-- Typen für Folge-PRs: Events `reconnectstart`, `reconnect`, `reconnectend`, `subflowenter`, `subflowleave` (noch nicht
-  ausgelöst), `NodeType.exportSVG` mit `SvgExportApi`, Laufprotokoll `RunMessage` mit `isRunMessage` (`src/engine/protocol.ts`),
+- Typen für Folge-PRs: Events `subflowenter`, `subflowleave` (noch nicht ausgelöst), `NodeType.exportSVG` mit `SvgExportApi`, Laufprotokoll `RunMessage` mit `isRunMessage` (`src/engine/protocol.ts`),
   Format der Engine-Konformitätsfälle (`tests/engine-cases/README.md`).
 
 ### Geändert

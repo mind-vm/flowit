@@ -242,3 +242,34 @@ const flow = createFlow(document.getElementById('r-f'), {
   ],
 });
 ```
+
+## (g) Edge umhängen (reconnect)
+
+Click an edge: grips appear at both ends. Drag a grip onto another handle to move that end; the edge keeps its ID,
+`data` and status, and undo is one step. Keyboard: select the edge, `R` grabs the target end (`Shift+R` the source end),
+arrow keys pick a handle, Enter confirms, Escape cancels. `reconnectable: false` locks an edge; `edgesReconnectable: false`
+turns the grips off. In Blueprint mode `reconnectToEmpty: 'palette'` opens the search menu on drop in empty space.
+The page has a `<code id="g-log">` for the last result.
+
+```js
+// (g) Edge umhängen (reconnect): users drag the grips of a selected edge; the edge keeps its ID.
+const { createFlow, plugins } = Flowit;
+const flow = createFlow(document.getElementById('r-g'), {
+  plugins: [plugins.history.history()], fitView: true,
+  reconnectToEmpty: 'cancel', // dropped in empty space: 'cancel' keeps the edge, 'delete' removes it
+  nodes: [
+    { id: 'src', type: 'default', position: { x: 0, y: 60 }, data: { label: 'Source' } },
+    { id: 'a', type: 'default', position: { x: 280, y: 0 }, data: { label: 'Step A' } },
+    { id: 'b', type: 'default', position: { x: 560, y: 60 }, data: { label: 'Step B' } },
+  ],
+  edges: [
+    { id: 'e1', source: 'src', sourceHandle: 'out', target: 'a', targetHandle: 'in', data: { weight: 2 } },
+    { id: 'fixed', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in', reconnectable: false },
+  ],
+});
+// One `edge.update` per move (ID, data and undo step stay); persist via `changes` as usual.
+flow.on('reconnectend', ({ edge, result }) => {
+  document.getElementById('g-log').textContent = `${edge.id}: ${result} -> ${edge.target}`;
+});
+// The same move from code: flow.updateEdge('e1', { target: 'b', targetHandle: 'in' });
+```

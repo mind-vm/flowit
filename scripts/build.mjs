@@ -39,6 +39,7 @@ export const CORE_CSS = [
   'handle',
   'edge',
   'connect',
+  'reconnect',
   'a11y',
   'blueprint',
   'blueprint-menu',

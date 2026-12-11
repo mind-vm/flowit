@@ -295,3 +295,26 @@ flow.on('reconnectend', ({ edge, result }) => {
 });
 // The same move from code: flow.updateEdge('e1', { target: 'b', targetHandle: 'in' });
 ```
+
+## (i) Download the flow as PNG (export plugin)
+
+A real vector SVG of the flow, rasterized to PNG: works with culling (all nodes, not only the visible ones), in the current
+or a fixed theme, and the canvas stays untainted. `flow.download('flow.svg')` saves the SVG instead.
+
+```js
+// (i) Export: download the flow as PNG (or SVG), choose area, theme and scale.
+const { createFlow, plugins } = Flowit;
+const flow = createFlow(document.getElementById('r-i'), {
+  plugins: [plugins.export.exporter({ padding: 24 })], fitView: true,
+  nodes: [
+    { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Request' } },
+    { id: 'b', type: 'default', position: { x: 260, y: 60 }, data: { label: 'Approve' } },
+  ],
+  edges: [{ id: 'ab', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in', markerEnd: 'arrow-closed' }],
+});
+document.getElementById('i-png').addEventListener('click', () =>
+  flow.download('flow.png', { scale: 2, theme: 'light' }), // area: 'selection' exports only the selected nodes
+);
+// As a Blob (upload, preview): const blob = await flow.toPNG({ pixelRatio: window.devicePixelRatio });
+// As markup for a report: const svgText = flow.toSVGString({ background: false });
+```

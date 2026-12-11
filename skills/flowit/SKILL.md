@@ -18,7 +18,7 @@ Copy-paste recipes: [reference/recipes.md](reference/recipes.md) (runnable page:
 
 1. Go + templ + tabler-templ app: package `github.com/mind-vm/tabler-templ/flowit` (`flowit.Library()` in the head, `flowit.Editor(flowit.Props{...})`, `flowit.ParseForm(r, "flow")`). Needs JS only for custom node types.
 2. Server-rendered page (any backend), form field or htmx, no custom nodes: web component `<flowit-editor name="flow" plugins="..."> <script type="application/json">…</script> </flowit-editor>`. Recipe (a).
-3. Custom node types, custom plugins, palette, run status from a stream, programmatic graph: `createFlow(el, options)` from the IIFE (`window.Flowit`) or ESM. Recipes (b) to (h).
+3. Custom node types, custom plugins, palette, run status from a stream, image export, programmatic graph: `createFlow(el, options)` from the IIFE (`window.Flowit`) or ESM. Image export: recipe (i). Recipes (b) to (i).
 4. Only generate or check a document (no UI): `graph()` builder, `validate()`, schema. Recipe (c).
 
 ## Load it (pick one)
@@ -34,6 +34,7 @@ Copy-paste recipes: [reference/recipes.md](reference/recipes.md) (runnable page:
 - Generating a graph from data: use `graph()` (nodes without `position` are laid out). Do not hand-compute coordinates.
 - Persisting: web component -> read the form field / listen to `change`. `createFlow` -> `flow.on('changes', ...)` and skip `transient` sets.
 - Run state (queued/running/done/error) -> plugin `status`, never `node.data`. It is runtime state, not saved.
+- Image of the flow (download, report, preview) -> plugin `export`: `exporter()`, then `flow.toPNG()` / `flow.toSVG()` / `flow.download('flow.png')`. Never screenshot the DOM (`foreignObject`, html2canvas). Custom node types draw themselves with `exportSVG(node, api)`. Recipe (i).
 - Moving an edge end (reconnect) -> `flow.updateEdge(id, { target, targetHandle })` (or `source`/`sourceHandle`), never remove + add: the edge keeps ID, `data` and status, undo is one step, invalid ends are rejected. Users do the same with the grips of a selected edge (built in; keyboard `R`/`Shift+R`); lock an edge with `reconnectable: false`, all edges with `edgesReconnectable: false`; drop in empty space per `reconnectToEmpty` (`'cancel'` default, `'delete'`, `'palette'` in Blueprint). Recipe (h).
 - Blueprint (exec + typed data pins) -> plugin `blueprint({ pinTypes, palette })`; node type `blueprint`; edge handle IDs are pin IDs.
 - Right-angled edges that go around nodes -> plugin `routing()` and `defaultEdgeType: 'orthogonal'` (or `type: 'orthogonal'` per edge), recipe (g). Do not write your own obstacle-avoiding edge type; paths are runtime state, never store them in FlowJSON.
@@ -59,6 +60,6 @@ Copy-paste recipes: [reference/recipes.md](reference/recipes.md) (runnable page:
 
 - Nothing visible: container height, `fitView` on a hidden container, wrong script order, console error `flowit:error` (web component).
 - Edge missing after `fromJSON`: bad handle ID or missing node; run `validate`, the console warns.
-- `flow.layout` / `flow.setNodeStatus` undefined: plugin `layout` / `status` not installed.
+- `flow.layout` / `flow.setNodeStatus` / `flow.toPNG` undefined: plugin `layout` / `status` / `export` not installed.
 - Edges with `type: 'orthogonal'` drawn as curves: plugin `routing` not installed (unknown types fall back to `bezier`).
 - Node missing in `querySelector`: culled; use `flow.getNodes()` / `flow.ensureVisible(id)`.

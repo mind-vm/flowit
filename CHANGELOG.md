@@ -5,7 +5,7 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## Unveröffentlicht
 
-Etappe 3 (P38: Verträge, P39: Reconnect, P41: Routing), siehe `docs/plan-etappe3.md`.
+Etappe 3 (P38: Verträge, P39: Reconnect, P40: Export, P41: Routing), siehe `docs/plan-etappe3.md`.
 
 ### Neu
 - Edge umhängen per Bedienung (P39, FL-62): die ausgewählte Edge hat an beiden Enden Griffe; Ziehen auf ein anderes
@@ -22,6 +22,12 @@ Etappe 3 (P38: Verträge, P39: Reconnect, P41: Routing), siehe `docs/plan-etappe
   `refresh()`. Demo `examples/routing/`, Doku `docs/routing.md`, Rezept (g).
 - `flow.registerEdgeType(name, type)` (P41, Vertragsergänzung): Plugins registrieren Edge-Types; vorhandene Edges dieses
   Typs (auch über `defaultEdgeType`) zeichnen sofort neu.
+- Plugin `export` (P40, FL-63/64): `exporter()` ergänzt `flow.toSVG()`, `toSVGString()`, `toPNG()` und `download(name)`.
+  Echtes Vektor-SVG ohne `foreignObject` (Edges mit ihren Pfaden, Marker, Labels; Nodes mit Rahmen und Titel; Blueprint
+  mit Kopf und Pins; Kommentar-Rahmen, Reroute, Handles), Farben aus den `--flowit-*`-Tokens. Optionen `area`
+  (`all`/`viewport`/`selection`), `padding`, `scale`, `background`, `theme` (`current`/`light`/`dark`), `includeStatus`,
+  für PNG `pixelRatio` und `maxPixels`. Gecullte Nodes kommen mit. Node-Typen zeichnen sich über `exportSVG(node, api)`
+  selbst. Demo `examples/export/`, Doku `docs/export.md`, Rezept (i).
 - Edges umhängen per `flow.updateEdge(id, { source, sourceHandle, target, targetHandle })` (FL-61): ID, `data`, Label,
   Auswahl und Status bleiben, Undo ist ein Schritt. Der Store prüft neue Endpunkte wie beim Verbinden und verwirft
   ungültige mit einer Konsolenwarnung. Pfad, Index und `is-connected`-Markierung der Handles folgen.

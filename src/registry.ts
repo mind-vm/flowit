@@ -41,6 +41,10 @@ export interface Registry {
   registerNodeType(name: string, t: NodeType<any>): void;
   /** Unbekannte Typen fallen auf den Default-Node zurueck (mit Warnung). */
   nodeType(name: string): NodeType<any>;
+  /** Registrierter Node-Typ oder `undefined` (ohne Fallback, ohne Warnung); Grundlage von `ctx.nodeType`. */
+  getNodeType(name: string): NodeType<any> | undefined;
+  /** Registrierter Edge-Typ oder `undefined` (ohne Fallback, nicht reaktiv); Grundlage von `ctx.edgeType`. */
+  getEdgeType(name: string): EdgeType | undefined;
   /** Registriert einen Edge-Typ (ersetzt einen vorhandenen); Pfade, die `edgeType` gelesen haben, rechnen neu. */
   registerEdgeType(name: string, t: EdgeType): void;
   /** Edge-Typ nach Name; `undefined` = `defaultEdgeType`; unbekannt = bezier. Reaktiv auf `registerEdgeType`. */
@@ -72,7 +76,9 @@ export function createRegistry(options: FlowOptions = {}): Registry {
     return defaultNodeType;
   };
 
-  return {
+  const registry: Registry = {
+    getNodeType: (name) => nodeTypes.get(name),
+    getEdgeType: (name) => edgeTypes.get(name),
     registerNodeType(name, t) {
       nodeTypes.set(name, t);
       warned.delete(name);
@@ -96,4 +102,5 @@ export function createRegistry(options: FlowOptions = {}): Registry {
       return () => listeners.delete(cb);
     },
   };
+  return registry;
 }

@@ -20,6 +20,7 @@ import { clampZoom, zoomAt } from './geometry/coords.ts';
 import { createSpatialIndex } from './geometry/spatial.ts';
 import { CORE, localeOf, translator } from './i18n.ts';
 import { checkConnection } from './interaction/connect.ts';
+import type { Registry } from './registry.ts';
 import { setEdgeEndsCheck } from './store/changes.ts';
 import { nodeRectOf, resolveEstimate } from './store/spatial.ts';
 import { setRoutingContext } from './store/store.ts';
@@ -47,6 +48,8 @@ export interface ContextDeps {
   emitter: Emitter<FlowEventMap>;
   pointer: PointerApi;
   measureNode: (id: string) => void;
+  /** Registry der Node- und Edge-Typen (`ctx.nodeType`, `ctx.edgeType`); fehlt sie, liefern beide `undefined`. */
+  registry?: Registry;
 }
 
 const FORM = 'input, textarea, select, [contenteditable]';
@@ -253,6 +256,7 @@ export function createContext(deps: ContextDeps): ContextHandle {
   let ready = false;
   const locale = localeOf(layers.root, deps.options.locale);
   const t = translator(CORE, { locale, messages: deps.options.messages });
+  const registry = deps.registry;
 
   const ctx: FlowContext = {
     store: deps.store,
@@ -299,6 +303,8 @@ export function createContext(deps: ContextDeps): ContextHandle {
     pointer: deps.pointer,
     viewportApi: defaultViewportApi(() => ctx),
     routing: createRouting(() => ctx),
+    nodeType: (name) => registry?.getNodeType(name),
+    edgeType: (name) => registry?.getEdgeType(name),
     measureNode: deps.measureNode,
     locale,
     t,

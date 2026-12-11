@@ -109,7 +109,8 @@ Viewport: `setViewport(v, { duration })`, `zoomIn()`, `zoomOut()`, `zoomTo(z)`, 
 `flowToScreen(p)` (container-relative coordinates; use for drag and drop from outside).
 Serialize: `toJSON()`, `fromJSON(json)` (rejects other versions; drops edges to missing nodes/handles with a console warning).
 Lifecycle: `use(plugin)` (returns uninstall), `registerNodeType(name, type)`, `registerEdgeType(name, type)` (replaces an existing type; existing edges of that type, also via `defaultEdgeType`, redraw at once), `on(name, cb)` (returns unsubscribe), `off`, `destroy()`.
-Added by plugins: `flow.layout(opts)` (plugin layout), `flow.setNodeStatus(...)` etc. (plugin status). They do not exist without the plugin.
+Added by plugins: `flow.layout(opts)` (plugin layout), `flow.setNodeStatus(...)` etc. (plugin status), `flow.toSVG()`, `flow.toPNG()`,
+`flow.download(name)` (plugin export). They do not exist without the plugin.
 
 Every document change is a Change object with the previous value (`prev`):
 `{type:'node.add', node} | {type:'node.remove', id, prev} | {type:'node.update', id, patch, prev} | {type:'edge.add', edge} | {type:'edge.remove', id, prev} | {type:'edge.update', id, patch, prev}`.
@@ -147,7 +148,8 @@ createFlow(el, {
 });
 ```
 
-- `NodeType`: `render(node, el, ctx)`, `update?`, `destroy?`, `handles` (array or `(node) => HandleDef[]`), `className`.
+- `NodeType`: `render(node, el, ctx)`, `update?`, `destroy?`, `handles` (array or `(node) => HandleDef[]`), `className`,
+  `exportSVG?(node, api)` (draws the node in the SVG/PNG export, section 8.3).
   Without `update`, the element is emptied and `render` runs again.
 - `HandleDef`: `{ id, kind: 'source'|'target', side: 'top'|'right'|'bottom'|'left', dataType?, label?, maxConnections? }`.
   The core places handles on `side`. `ctx.handle(id)` returns the handle element if you want to position it yourself.
@@ -272,7 +274,7 @@ trigger filters in brackets (they need eval); attach a plain `addEventListener` 
 Install: `createFlow(el, { plugins: [p1, p2] })` or `flow.use(p)` (returns uninstall). IIFE: `Flowit.plugins.<camelName>.<factory>()`;
 ESM: named exports. Web component: tokens in `plugins="..."` (kebab-case, options in `<script type="application/json" data-plugin-options>{"minimap":{"position":"top-right"}}</script>`).
 Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout`, plus attribute `blueprint`.
-Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `context-menu`, `palette` of blueprint.
+Not available as token (JS only): `node-toolbar`, `comment`, `export`, custom `items` of `context-menu`, `palette` of blueprint.
 
 - `controls({ position: 'bottom-left', showZoom, showFitView, showLock, orientation: 'vertical'|'horizontal', showLayout, fitViewOptions, labels })`:
   zoom +/-, fit view, lock (toggles `readonly`); `showLayout: true` adds an "Arrange" button (needs `layout`).
@@ -303,6 +305,8 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
   At `lod` level `far`, without a route, or with more than `maxObstacles` nodes in the search area it draws `smoothstep`. Paths are
   runtime state, never in FlowJSON. JS only (no web component token). Details: docs/routing.md.
 - `format`: no editor behavior; carries `validate`, `graph`, `layoutGraph` (also on `Flowit.*`).
+- `export`: `exporter({ area, padding, scale, background, theme, includeStatus, pixelRatio, maxPixels })`: adds `flow.toSVG()`,
+  `flow.toSVGString()`, `flow.toPNG()`, `flow.download(name)` (section 8.3). The factory is `exporter` (`export` is a reserved word).
 
 ### 8.1 Blueprint
 
@@ -358,7 +362,30 @@ flow.showValidation(Flowit.validate(json), json);
   `edgesFollowNodes` via data-plugin-options `{ "status": { "edgesFollowNodes": true } }`.
 - Known limit: `setStatuses` on 1,000 simultaneously visible nodes without culling costs a one-off 500-700 ms paint (script itself 10-30 ms).
 
-### 8.3 Writing a plugin
+### 8.3 Export (SVG, PNG)
+
+```js
+const flow = createFlow(el, { plugins: [Flowit.plugins.export.exporter()] });
+const svg = flow.toSVG({ area: 'all', padding: 20, theme: 'light' });   // SVGSVGElement, real vector, no foreignObject
+const blob = await flow.toPNG({ scale: 2, pixelRatio: window.devicePixelRatio, background: false });
+await flow.download('flow.png');                                          // name ending in .svg saves SVG
+```
+- Options: `area: 'all'|'viewport'|'selection'` (selection: selected nodes and edges between them; none selected = all),
+  `padding` (flow px, default 20, not for viewport), `scale` (default 1), `background` (CSS color or `false` = transparent;
+  default `--flowit-bg`), `theme: 'current'|'light'|'dark'` (resolves tokens in that theme without touching the editor),
+  `includeStatus` (plugin status: border, dot, edge status), PNG only: `pixelRatio` (default 1), `maxPixels` (default 64e6;
+  max 16384 px per side, else `RangeError`).
+- Content: edges with their editor paths, markers, dashes, labels; nodes as rectangle with border, radius and one-line title
+  (`data.label`, else `data.title`, ellipsis); handles; blueprint header, pin labels, pins in pin color/shape; comment frames;
+  reroute dots. Elements carry `data-node`/`data-edge`. Colors are hex attributes from the computed `--flowit-*` tokens.
+  Culled (unmounted) nodes are exported too (store data, estimated handles).
+- Custom drawing: `NodeType.exportSVG(node, api)` returns an SVG element in node-local coordinates. `api.el(tag, attrs, ...children)`,
+  `api.text(x, y, content, attrs?)`, `api.token('--flowit-node-bg')` (computed value in the export theme), `api.rect`. The plugin
+  finds every registered type through `ctx.nodeType` (`nodeTypes` option or `flow.registerNodeType`, before or after install); handles are still drawn by the export.
+- PNG rasterizes the SVG via `Image` + canvas: no tainting (`getImageData` works). Page-only web fonts fall back to the next font.
+- JS only (no web component token). API also on the plugin object.
+
+### 8.4 Writing a plugin
 
 ```js
 function counter() {
@@ -382,7 +409,8 @@ A plugin is `{ name, install(flow, ctx) }`; `install` may return a cleanup funct
 `dragModifiers` (alter the target position while dragging), `connectionValidators` (`boolean | { ok, reason, code }`),
 `edgeDecorators`, `handleDecorators`, `keymap.register(key, handler)` (`'Mod+c'`, `'Shift+ArrowLeft'`, `'Escape'`; return `true` = handled; only with
 focus in the editor and not in inputs), `viewportApi`, `layers` (`root`, `bg`, `viewport`, `edges`, `nodes`, `edgeLabels`, `overlay`, `ui`, `live`),
-`emit`, `announce(text)`, `measureNode(id)`, `locale`, `t(key)`, `dragExpanders`, `culling`.
+`emit`, `announce(text)`, `measureNode(id)`, `locale`, `t(key)`, `dragExpanders`, `culling`, `nodeType(name)` (registered node type or
+`undefined`, also types registered later; no fallback, no warning), `edgeType(name)` (same for edge types, built-in, `edgeTypes` or `registerEdgeType`).
 `ctx.culling`: `nodeRect(id)`, indexes `nodes`/`edges` with `query(rect)`, `mounted`, `active`, `pin(id)` (keep mounted), `onMount(cb)`/`onUnmount(cb)`
 (decorate elements that mount later), `suppress` (lod only).
 Rules: ask geometry from `ctx.culling`, never from the DOM (culled nodes have no element). Change the document only with changes
@@ -492,7 +520,7 @@ doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; 
 6. State kept in the DOM of a node: lost when culling unmounts it. Keep it in `node.data` (`ctx.setData`).
 7. `updateNode(id, { data })` replaces the whole `data`; use `updateNodeData(id, patch)` for a merge.
 8. Saving on every `changes` event: drags fire transient sets per frame. Check `!transient` (and `origin === 'user'` if wanted), or use the web component `change` event.
-9. Calling `flow.layout`/`flow.setNodeStatus` without the plugin: they do not exist. Install `layout()` / `status()` first (or tokens `layout` / `status`).
+9. Calling `flow.layout`/`flow.setNodeStatus`/`flow.toPNG` without the plugin: they do not exist. Install `layout()` / `status()` / `exporter()` first (or tokens `layout` / `status`).
 10. Plugin script before the core, or core and plugin files from different builds: install fails. Core first, same build.
 11. Plugin/web component loaded after the page needs it, without `defer` ordering: use `defer` for all Flowit scripts, in order.
 12. Querying node elements with `querySelector` in big flows: culled nodes are not in the DOM. Use `flow.getNodes()` or `flow.ensureVisible(id)`.
@@ -507,3 +535,4 @@ doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; 
 21. Setting `defaultEdgeType: 'orthogonal'` without installing `routing()`: the type is unknown and edges fall back to `bezier`. Also: edges routed around a node do not move away while that node is being dragged; they reroute after release (by design, FL-67).
 22. Missing a11y label: set `aria-label` on `<flowit-editor>` or `ariaLabel` in `createFlow`.
 23. Forgetting dark mode: do not hard-code colors; use Tabler classes and `--flowit-*` tokens.
+24. Screenshotting the editor DOM (html2canvas, `foreignObject`) for an image: use plugin `export` (`flow.toPNG()`), it includes culled nodes and keeps the canvas untainted.

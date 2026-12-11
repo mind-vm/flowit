@@ -986,6 +986,18 @@ export interface FlowContext {
   dragExpanders: DragExpander[];
   /** Text des Cores nach Schluessel (nur `CORE` aus `i18n.ts`); Plugins bauen sich `translator()` mit eigenen Tabellen. */
   t(key: string, params?: Record<string, string | number>): string;
+  /**
+   * Registrierter Node-Typ nach Name (aus `options.nodeTypes` oder `flow.registerNodeType`, auch spaeter registrierte),
+   * sonst `undefined` (kein Fallback auf `default`, keine Warnung). Etappe 3 (P40): Plugin `export` liest daraus
+   * `exportSVG`, `handles` und `className`.
+   */
+  nodeType(name: string): NodeType<any> | undefined;
+  /**
+   * Registrierter Edge-Typ nach Name (eingebaute, `options.edgeTypes`, `flow.registerEdgeType`, auch spaeter
+   * registrierte), sonst `undefined` (kein Fallback, nicht reaktiv). Plugin `export` rechnet damit Pfade von Edges,
+   * deren Endpunkte nie gemessen wurden (Culling).
+   */
+  edgeType(name: string): EdgeType | undefined;
 }
 
 /** Erweitert die Drag-Menge: bekommt die IDs (Selektion bzw. gegriffener Node), liefert die zu ziehenden IDs. */

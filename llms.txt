@@ -6,7 +6,7 @@
 
 - [Full reference for agents](https://raw.githubusercontent.com/mind-vm/flowit/main/llms-full.txt): loading, createFlow, node types, FlowJSON, events, plugins, web component, theming, performance, common mistakes
 - [Skill: flowit](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/SKILL.md): when to use Flowit, which integration to pick, checklist before handing in
-- [Recipes](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/reference/recipes.md): runnable examples (form + htmx, blueprint, builder + layout, run status, custom node, custom plugin, orthogonal edges)
+- [Recipes](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/reference/recipes.md): runnable examples (form + htmx, blueprint, builder + layout, run status, custom node, custom plugin, orthogonal edges, reconnect, download as PNG)
 - [README](https://raw.githubusercontent.com/mind-vm/flowit/main/README.md): overview, quick start, demos
 
 ## Docs
@@ -17,6 +17,7 @@
 - [Layout](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/layout.md): auto-layout, directions, node hints
 - [Status](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/status.md): show run state on nodes and edges
 - [Routing](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/routing.md): right-angled edges that avoid nodes (plugin routing, edge type orthogonal)
+- [Export](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/export.md): the flow as vector SVG or PNG, custom node drawing with exportSVG
 - [Loading](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/loading.md): one file, core + plugins, dynamic loading, CSP, nonce, SRI
 - [Blueprint](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/blueprint.md): pin types, rules, palette, reroute
 - [Plugins](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/plugins.md): all plugins and how to write one

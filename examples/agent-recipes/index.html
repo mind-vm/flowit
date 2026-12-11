@@ -67,6 +67,11 @@
         <h2 class="h4">(h) Edge umhängen (reconnect)</h2>
         <p class="text-secondary">Last result: <code id="h-log">–</code></p>
         <div class="flowit-demo-canvas mb-4" id="r-h"></div>
+
+        <h2 class="h4">(i) Download the flow as PNG</h2>
+        <div class="btn-list mb-2"><button id="i-png" type="button" class="btn btn-primary">Download PNG</button></div>
+        <p class="text-secondary">Last export: <code id="i-log">–</code></p>
+        <div class="flowit-demo-canvas mb-4" id="r-i"></div>
       </div>
     </div>
     <script src="/dist/flowit.iife.js"></script>
@@ -282,6 +287,30 @@
         });
         // The same move from code: flow.updateEdge('e1', { target: 'b', targetHandle: 'in' });
         window.recipes.h = flow;
+      }
+
+      // (i) Export: download the flow as PNG (or SVG), choose area, theme and scale.
+      {
+        const { createFlow, plugins } = Flowit;
+        const flow = createFlow(document.getElementById('r-i'), {
+          plugins: [plugins.export.exporter({ padding: 24 })], fitView: true,
+          nodes: [
+            { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Request' } },
+            { id: 'b', type: 'default', position: { x: 260, y: 60 }, data: { label: 'Approve' } },
+          ],
+          edges: [{ id: 'ab', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in', markerEnd: 'arrow-closed' }],
+        });
+        document.getElementById('i-png').addEventListener('click', () =>
+          flow.download('flow.png', { scale: 2, theme: 'light' }), // area: 'selection' exports only the selected nodes
+        );
+        // As a Blob (upload, preview): const blob = await flow.toPNG({ pixelRatio: window.devicePixelRatio });
+        // As markup for a report: const svgText = flow.toSVGString({ background: false });
+        // Demo only: show what was exported (toPNG gives the Blob and its size).
+        document.getElementById('i-png').addEventListener('click', async () => {
+          const blob = await flow.toPNG({ scale: 2, theme: 'light' });
+          document.getElementById('i-log').textContent = `flow.png, ${blob.size} bytes`;
+        });
+        window.recipes.i = flow;
       }
     </script>
   </body>

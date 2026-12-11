@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Export SVG and PNG</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .ex-canvas { height: 340px; }
+      .ex-preview {
+        min-height: 120px;
+        padding: 0.5rem;
+        border: 1px dashed var(--tblr-border-color, #dce1e7);
+        border-radius: var(--tblr-border-radius, 4px);
+        overflow: auto;
+      }
+      .ex-preview img { display: block; max-width: 100%; height: auto; }
+      .ex-options { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+      .ex-options .form-select { width: auto; }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Export: the flow as SVG or PNG</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Plugin <code>export</code>: <code>flow.toSVG()</code> builds a real vector SVG (no <code>foreignObject</code>):
+          edges keep their paths, nodes are rectangles with title, blueprint nodes keep their header and pins. Colors come
+          from the <code>--flowit-*</code> tokens of the chosen theme. <code>flow.toPNG()</code> rasterizes that SVG.
+        </p>
+
+        <div class="ex-options mb-2">
+          <label class="form-label m-0" for="source">Editor</label>
+          <select id="source" class="form-select form-select-sm">
+            <option value="wf">Workflow</option>
+            <option value="bp">Blueprint</option>
+          </select>
+          <label class="form-label m-0" for="area">Area</label>
+          <select id="area" class="form-select form-select-sm">
+            <option value="all">all</option>
+            <option value="viewport">viewport</option>
+            <option value="selection">selection</option>
+          </select>
+          <label class="form-label m-0" for="theme">Theme</label>
+          <select id="theme" class="form-select form-select-sm">
+            <option value="current">current</option>
+            <option value="light">light</option>
+            <option value="dark">dark</option>
+          </select>
+          <label class="form-check m-0"><input id="status" class="form-check-input" type="checkbox" checked /> <span class="form-check-label">Status</span></label>
+          <label class="form-check m-0"><input id="transparent" class="form-check-input" type="checkbox" /> <span class="form-check-label">Transparent</span></label>
+          <div class="btn-list ms-2">
+            <button id="svg" class="btn btn-primary" type="button">SVG</button>
+            <button id="png" class="btn btn-primary" type="button">PNG</button>
+            <button id="download" class="btn" type="button">Download PNG</button>
+          </div>
+          <span id="info" class="text-secondary ms-2" aria-live="polite"></span>
+        </div>
+
+        <div class="flowit-demo-canvas ex-canvas mb-3" id="wf"></div>
+        <h2 class="h4">Blueprint</h2>
+        <div class="flowit-demo-canvas ex-canvas mb-3" id="bp"></div>
+        <h2 class="h4">Preview</h2>
+        <div class="ex-preview mb-4" id="preview"><img id="out" alt="Export preview" hidden /></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const { exporter } = plugins.export;
+
+      // --- Workflow: default nodes, labels, arrows, a comment frame and run status ---
+      const node = (id, label, x, y) => ({ id, type: 'default', position: { x, y }, data: { label } });
+      const link = (a, b, extra = {}) => ({ id: `${a}-${b}`, source: a, sourceHandle: 'out', target: b, targetHandle: 'in', ...extra });
+      const wf = createFlow(document.getElementById('wf'), {
+        nodes: [
+          { id: 'frame', type: 'comment', position: { x: -30, y: -70 }, width: 470, height: 250, zIndex: -1, data: { title: 'Ingest', color: 'azure' } },
+          node('fetch', 'Fetch data', 0, 40),
+          node('parse', 'Parse', 240, 0),
+          node('check', 'Validate', 240, 110),
+          node('load', 'Load into warehouse', 520, 60),
+        ],
+        edges: [
+          link('fetch', 'parse', { markerEnd: 'arrow-closed' }),
+          link('fetch', 'check', { markerEnd: 'arrow', type: 'smoothstep' }),
+          link('parse', 'load', { label: 'rows', markerEnd: 'arrow-closed' }),
+          link('check', 'load', { animated: true }),
+        ],
+        plugins: [plugins.comment.comment(), plugins.status.status(), exporter()],
+        fitView: true,
+      });
+      wf.setNodeStatus('fetch', 'done');
+      wf.setNodeStatus('parse', 'running');
+      wf.setNodeStatus('check', 'error', { message: 'Schema mismatch' });
+
+      // --- Blueprint: exec and data pins, a reroute node ---
+      const { blueprint, definePinType } = plugins.blueprint;
+      const inp = (id, dataType, label = '') => ({ id, kind: 'target', side: 'left', dataType, label });
+      const out = (id, dataType, label = '') => ({ id, kind: 'source', side: 'right', dataType, label });
+      const bp = createFlow(document.getElementById('bp'), {
+        plugins: [
+          blueprint({
+            pinTypes: [
+              definePinType({ id: 'exec' }),
+              definePinType({ id: 'number', label: 'Number' }),
+              definePinType({ id: 'boolean', label: 'Boolean', shape: 'diamond' }),
+              definePinType({ id: 'string', label: 'Text', shape: 'square' }),
+            ],
+          }),
+          exporter(),
+        ],
+        fitView: true,
+        nodes: [
+          { id: 'start', type: 'blueprint', position: { x: 0, y: 0 }, data: { title: 'On start', color: 'blue', pins: [out('then', 'exec'), out('n', 'number', 'Count')] } },
+          { id: 'cmp', type: 'blueprint', position: { x: 280, y: 120 }, data: { title: 'Greater', color: 'green', pins: [inp('a', 'number', 'A'), inp('b', 'number', 'B'), out('r', 'boolean', 'Result')] } },
+          { id: 'branch', type: 'blueprint', position: { x: 560, y: 0 }, data: { title: 'Branch', color: 'orange', pins: [inp('exec', 'exec'), inp('cond', 'boolean', 'Condition'), out('yes', 'exec', 'True'), out('no', 'exec', 'False')] } },
+          { id: 'print', type: 'blueprint', position: { x: 840, y: 0 }, data: { title: 'Print', color: 'purple', pins: [inp('exec', 'exec'), inp('text', 'string', 'Text')] } },
+          // Reroute (sonst per Doppelklick auf eine Blueprint-Edge)
+          { id: 'rr', type: 'bp-reroute', position: { x: 330, y: 22 }, data: { title: '', pins: [inp('in', 'exec'), out('out', 'exec')] } },
+        ],
+        edges: [
+          { id: 'e1', source: 'start', sourceHandle: 'then', target: 'rr', targetHandle: 'in' },
+          { id: 'e5', source: 'rr', sourceHandle: 'out', target: 'branch', targetHandle: 'exec' },
+          { id: 'e2', source: 'start', sourceHandle: 'n', target: 'cmp', targetHandle: 'a' },
+          { id: 'e3', source: 'cmp', sourceHandle: 'r', target: 'branch', targetHandle: 'cond' },
+          { id: 'e4', source: 'branch', sourceHandle: 'yes', target: 'print', targetHandle: 'exec' },
+        ],
+      });
+
+      window.flow = wf;
+      window.bp = bp;
+
+      // --- Export ---
+      const $ = (id) => document.getElementById(id);
+      const opts = () => ({
+        area: $('area').value,
+        theme: $('theme').value,
+        includeStatus: $('status').checked,
+        background: $('transparent').checked ? false : undefined,
+      });
+      const current = () => ($('source').value === 'bp' ? bp : wf);
+      let url = '';
+      const show = (blob, text) => {
+        if (url) URL.revokeObjectURL(url);
+        url = URL.createObjectURL(blob);
+        const img = $('out');
+        img.src = url;
+        img.hidden = false;
+        $('info').textContent = text;
+        window.lastExport = blob;
+      };
+      $('svg').addEventListener('click', () => {
+        const svg = current().toSVG(opts());
+        const text = new XMLSerializer().serializeToString(svg);
+        show(new Blob([text], { type: 'image/svg+xml' }), `SVG ${svg.getAttribute('width')} x ${svg.getAttribute('height')}, ${Math.round(text.length / 1024)} KB`);
+      });
+      $('png').addEventListener('click', async () => {
+        const blob = await current().toPNG({ ...opts(), pixelRatio: window.devicePixelRatio || 1 });
+        const bmp = await createImageBitmap(blob);
+        show(blob, `PNG ${bmp.width} x ${bmp.height} px, ${Math.round(blob.size / 1024)} KB`);
+      });
+      $('download').addEventListener('click', () => current().download('flow.png', opts()));
+    </script>
+  </body>
+</html>

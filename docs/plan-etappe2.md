@@ -175,7 +175,14 @@ Status (Stand 10.12.2026):
 | P27 | gemergt (Blueprint-Palette) | #26 |
 | P28 | gemergt (Reroute) | #25 |
 | P29 | gemergt (Plugin `comment`) | #27 |
-| P30 | in Arbeit (dieser PR: Doku, Demos, Version 0.2.0) | #32 |
+| P30 | gemergt (Doku, Demos, Version 0.2.0) | #32 |
+| P31 | gemergt (FlowJSON-Schema, validate, Builder) | #33 |
+| P32 | gemergt (`llms.txt`, Skill, Release-Vorbereitung 0.2.0) | #39 |
+| P33 | gemergt (Plugin `layout`) | #36 |
+| P34 | gemergt (fromJSON mit gleichen IDs, Nodes ohne type) | #34 |
+| P35 | gemergt (Events vervollständigen) | #35 |
+| P36 | gemergt (Plugin `status`) | #37 |
+| P37 | gemergt (Core und Plugins als einzelne Dateien) | #38 |
 
 Dateigrenzen (keine Überschneidung zwischen parallelen PRs):
 

@@ -75,7 +75,7 @@ describe('llms.txt', () => {
 
   it('verlinkt jede Datei in docs/ ausser Plaenen und Fachkonzept', () => {
     const docs = readdirSync(join(root, 'docs')).filter(
-      (f) => f.endsWith('.md') && !/^(plan|plan-etappe2|fachkonzept)\.md$/.test(f),
+      (f) => f.endsWith('.md') && !/^(plan|plan-etappe\d+|fachkonzept)\.md$/.test(f),
     );
     const missing = docs.filter((f) => !links.includes(`${prefix}docs/${f}`));
     expect(missing).toEqual([]);

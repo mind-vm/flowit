@@ -110,14 +110,22 @@ Reihenfolge: Verträge zuerst, dann parallel. Reconnect ist Benutzerpriorität u
 | P42 | Plugin `subflows` mit Breadcrumbs | P38 | P43 |
 | P43 | Laufprotokoll, Plugin `runner`, Referenz-Engine JS | P38 | P42 |
 | P44 | Demo „Pipeline“: Subflows + Runner + Status + Export zusammen | P39..P43 | – |
-| P45 | Doku, `llms-full.txt`, Skill, Release 0.3.0 | alle | – |
+| P45 | Doku, `llms-full.txt`, Skill, Release 0.4.0 | alle | – |
 
 Status (Stand 11.12.2026):
 
 | PR | Status | PR-Nr. |
 |---|---|---|
-| P38 | in Arbeit (dieser PR) | – |
-| P39..P45 | geplant | – |
+| P38 | gemergt (Verträge Etappe 3) | #44 |
+| P39 | gemergt (Edge-Reconnect) | #45 |
+| P41 | gemergt (Plugin `routing`) | #46 |
+| P40 | gemergt (Plugin `export`) | #47 |
+| – | gemergt (routing: keine Long Tasks auf langsameren CPUs) | #48 |
+| – | Release 0.3.0 | #49 |
+| P42..P45 | geplant | – |
+
+**Release vorgezogen (Benutzer, 11.12.2026):** 0.3.0 erscheint mit P38..P41; Subflows (P42), Runner (P43), Pipeline-Demo
+(P44) und P45 folgen als 0.4.0.
 
 Die Go-Engine ist kein PR in diesem Repository (Kap. 6, Frage 1); sie startet nach P43 gegen `tests/engine-cases/`.
 

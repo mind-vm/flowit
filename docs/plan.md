@@ -475,8 +475,12 @@ Status (Stand 10.12.2026):
 | P33 | gemergt (Plugin `layout`, Richtungen, Node-Hinweise), Doku [layout.md](layout.md) | #36 |
 | P36 | gemergt (Plugin `status`, Node-Status, laufende Edges, Meldungen am Node), Doku [status.md](status.md) | #37 |
 | P32 | gemergt (`llms.txt`, `llms-full.txt`, Skill `skills/flowit/`, Rezepte, Release-Vorbereitung 0.2.0) | #39 |
-| P38 | in Arbeit (Verträge Etappe 3, Endpunkt-Updates im Store) | – |
-| P39..P45 | geplant (Etappe 3, Schnitt in [plan-etappe3.md](plan-etappe3.md)) | – |
+| P38 | gemergt (Verträge Etappe 3, Endpunkt-Updates im Store) | #44 |
+| P39 | gemergt (Edge-Reconnect) | #45 |
+| P41 | gemergt (Plugin `routing`) | #46 |
+| P40 | gemergt (Plugin `export`) | #47 |
+| – | Release 0.3.0 (Etappe 3 Teil 1) | #49 |
+| P42..P45 | geplant (Etappe 3 Teil 2, Release 0.4.0; Schnitt in [plan-etappe3.md](plan-etappe3.md)) | – |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

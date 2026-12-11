@@ -19,6 +19,10 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   Attribut `default-edge-type` (Option `defaultEdgeType`, z. B. `orthogonal`). Mit `export` stehen `toSVG()`,
   `toSVGString()`, `toPNG()` und `download(name)` am Element. Demo `examples/web-component/routing.html`.
 
+### Geändert
+- Größenbudget `flowit.iife.js` (alle Plugins in einer Datei) 75 → 80 kB gzip: mit `subflows` ca. 75,3 kB. Core-, CSS- und
+  Plugin-Grenzen unverändert.
+
 ### Behoben
 - Reconnect per Tastatur (`R`/`Shift+R`, Pfeile/Tab): Nodes, die das Culling nie gemountet hat, fehlten als Kandidaten.
   Ihre Handles werden jetzt aus den Deklarationen des Node-Typs (`handles`, Seite) und der Node-Größe geschätzt; der

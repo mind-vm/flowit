@@ -107,6 +107,49 @@ describe('subflows', () => {
     expect(sf.path()).toEqual(['root', 'A', 'B']);
   });
 
+  it('subflowerror am Flow; Zyklus beim Anlegen wird gemeldet, nicht beim Laden einer Ebene', async () => {
+    const { f, sf, errors } = setup();
+    const ev: string[] = [];
+    f.on('subflowerror', (e) => ev.push(`${e.code} ${e.flowId}`));
+    await sf.enter('A');
+    await sf.enter('B'); // B enthaelt einen Subflow-Node auf A: beim Laden kein Fehler
+    expect(ev).toEqual([]);
+    f.addNodes({ id: 'c', type: 'subflow', position: { x: 0, y: 0 }, data: { flowId: 'root' } });
+    expect(ev).toEqual(['cycle root']);
+    f.addNodes({ id: 'ok', type: 'subflow', position: { x: 0, y: 0 }, data: { flowId: 'C' } });
+    f.updateNodeData('ok', { flowId: 'B' });
+    expect(ev).toEqual(['cycle root', 'cycle B']);
+    expect(await sf.enter('X')).toBe(false);
+    expect(ev.at(-1)).toBe('resolve X');
+    expect(errors.map((e) => e.code)).toEqual(['cycle', 'cycle', 'resolve']);
+  });
+
+  it('rootJSON: Start-Dokument auch in einer Unterebene', async () => {
+    const { f, sf } = setup();
+    expect(sf.rootJSON().nodes.map((n) => n.id)).toEqual(['s', 'n']);
+    await sf.enter('A');
+    expect(f.toJSON().nodes.map((n) => n.id)).toEqual(['in', 'b', 'out']);
+    expect(sf.rootJSON().nodes.map((n) => n.id)).toEqual(['s', 'n']);
+  });
+
+  it('reset: speichert die Ebene, zurueck zur Wurzel mit neuem Dokument, subflowleave je Ebene', async () => {
+    const { f, sf, saved, events, hist } = setup();
+    f.updateNode('n', { position: { x: -300, y: 0 } });
+    await sf.enter('A');
+    await sf.enter('B');
+    sf.reset({
+      version: 1,
+      viewport: vp,
+      nodes: [{ id: 'z', type: 'default', position: { x: 0, y: 0 }, data: {} }],
+      edges: [],
+    });
+    expect(sf.path()).toEqual(['root']);
+    expect(f.getNodes().map((n) => n.id)).toEqual(['z']);
+    expect(events.slice(-2)).toEqual(['leave B root/A', 'leave A root']);
+    await vi.waitFor(() => expect(saved).toEqual(['root', 'A', 'B']));
+    expect(hist.canUndo()).toBe(true); // Undo-Stand der Wurzel ist zurueck
+  });
+
   it('Sprung ueber zwei Ebenen speichert Zwischenebene nur bei neuen Pins', async () => {
     const { f, sf, saved, events } = setup();
     await sf.enter('A');

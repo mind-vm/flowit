@@ -137,8 +137,46 @@ Der Runner braucht das Plugin `status` (sonst wirft `run()` einen Fehler mit Hin
 Nachrichten mit fremder `runId` und ungültige Nachrichten verwirft er. Schickt er einen Lauf ab, geht `flow.toJSON()` an
 die Engine; Änderungen danach wirken erst im nächsten Lauf.
 
-**Events** am Flow (nicht in `FlowEventMap`; Typen `RunnerEventMap`): `runmessage` (jede gültige `RunMessage`) und
-`runstatechange` (`{ state, prev }`). In TypeScript: `(flow.on as any)('runmessage', (m) => …)`.
+**Mit `subflows`:** Der Runner merkt sich den Status seines Laufs je Node und Edge. Angezeigt wird er nur auf der Ebene,
+auf der der Lauf gestartet wurde; wechselt man während (oder nach) dem Lauf in einen Unter-Flow, entfernt er seine Status
+dort (gleiche IDs bekommen keinen fremden Status) und stellt sie beim Zurückkehren wieder her, auch den Endstand eines
+inzwischen beendeten Laufs. Nachrichten, die unterwegs eintreffen, landen im gemerkten Stand. Der Wechsel bleibt erlaubt
+(`lockWhileRunning` sperrt nur das Bearbeiten).
+
+**Events** am Flow (in `FlowEventMap` seit P45a, typisiert): `runmessage` (jede gültige `RunMessage`) und
+`runstatechange` (`{ state, prev, runId }`; beim Wechsel auf `running` ist `runId` noch `undefined`, die ID kommt mit
+`run.start`). `RunnerEventMap` bleibt als veralteter Alias.
+
+```js
+flow.on('runstatechange', ({ state, runId }) => console.log(state, runId));
+flow.on('runmessage', (m) => { if (m.type === 'node.status') console.log(m.id, m.status); });
+```
+
+## Als Web Component
+
+Token `runner` im Attribut `plugins`; es bringt `status` mit und, beim Transport `local` (Default), die Referenz-Engine
+(Token `engine`, mit der Core-Datei nachgeladen). Optionen aus JSON per `data-plugin-options` unter `runner`
+(`transport`, `url`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`); Funktionen (eigener Transport, `control`,
+`url(req)`, `outputBadge(id, outputs)`) gibt es nur über JavaScript mit `createFlow`. Die Node-Typen der Engine setzt der
+Host per Property `engineNodeTypes` (Funktionen); sie wird bei jedem Lauf gelesen, kann also jederzeit gesetzt werden.
+
+```html
+<flowit-editor id="ed" plugins="controls runner">
+  <script type="application/json">{ "version": 1, "nodes": [/* data.op je Node */], "edges": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } }</script>
+  <script type="application/json" data-plugin-options>{ "runner": { "lockWhileRunning": true, "outputBadge": true } }</script>
+</flowit-editor>
+<script>
+  const ed = document.getElementById('ed');
+  ed.engineNodeTypes = { num: () => 21, double: ({ in: x }) => x * 2 };
+  ed.addEventListener('flowit:runstatechange', (e) => (state.textContent = e.detail.state));
+  ed.addEventListener('flowit:runmessage', (e) => console.log(e.detail));
+  runBtn.onclick = () => ed.run().then((r) => console.log(r.ok, r.outputs));
+</script>
+```
+
+Am Element: `run(inputs?)`, `step(inputs?)`, `stop()`, `runState`. Mit Server statt lokaler Engine:
+`{ "runner": { "transport": "sse", "url": "/runs/stream" } }` (dann wird `engine` nicht geladen). Demo:
+`examples/web-component/subflows-runner.html`.
 
 ## Transporte
 

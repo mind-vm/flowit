@@ -23,6 +23,7 @@
  */
 
 import type { ReadonlySignal, Signal } from '@preact/signals-core';
+import type { RunMessage } from './engine/protocol.ts';
 import type { FlowLayoutOptions, FlowLayoutResult } from './layout/layered.ts';
 
 // ---------------------------------------------------------------------------
@@ -369,6 +370,19 @@ export interface FlowEventMap {
   subflowenter: { flowId: string; path: string[] };
   /** Plugin `subflows` (FL-70, ab P42): ein Unter-Flow wurde verlassen; `path` = Pfad nach dem Verlassen. */
   subflowleave: { flowId: string; path: string[] };
+  /**
+   * Plugin `subflows` (P45a): ein Wechsel scheiterte (`save`/`resolve` warfen) oder ein Zyklus (`cycle`: die Flow-ID
+   * steht schon im Pfad, beim Oeffnen abgelehnt, beim Anlegen eines Subflow-Nodes gewarnt). Zusaetzlich zu `onError`.
+   */
+  subflowerror: { code: 'save' | 'resolve' | 'cycle'; flowId: string; error?: unknown };
+  /** Plugin `runner` (P43, in `FlowEventMap` ab P45a): jede gueltige Nachricht des Laufprotokolls (FL-71). */
+  runmessage: RunMessage;
+  /** Plugin `runner`: Laufzustand gewechselt; `runId` = aktueller bzw. letzter Lauf (vor `run.start` noch `undefined`). */
+  runstatechange: {
+    state: 'idle' | 'running' | 'paused';
+    prev: 'idle' | 'running' | 'paused';
+    runId: string | undefined;
+  };
   /** Einmal, nach dem ersten `rendered` (P35). */
   ready: { mounted: number; total: number };
   /**

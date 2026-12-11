@@ -9,9 +9,12 @@
  * (bubbles) nach jeder nicht-transienten Aenderung, z. B. fuer `hx-trigger="change"`.
  */
 
+import type { EngineInputs, EngineNodeType } from '../engine/engine.ts';
 import { createFlow } from '../flow.ts';
 import type { ExportApi } from '../plugins/export/index.ts';
+import type { LocalEngine, RunnerPlugin, RunnerState, RunResult } from '../plugins/runner/index.ts';
 import type { StatusApi } from '../plugins/status/index.ts';
+import type { SubflowsOptions, SubflowsPlugin } from '../plugins/subflows/index.ts';
 import type {
   BlueprintOptions,
   Flow,
@@ -24,6 +27,8 @@ import type {
 } from '../types.ts';
 
 type BlueprintFactory = (options: BlueprintOptions) => FlowPlugin;
+/** Property `subflowResolver` des Elements (Token `subflows`): wie die gleichnamigen Optionen des Plugins. */
+export type SubflowResolver = Pick<SubflowsOptions, 'resolve' | 'save' | 'title'>;
 type PluginFactory = (options?: any) => FlowPlugin;
 
 /** Tokens des Attributs `plugins` (kebab-case); der Export heisst camelCase (`box-select` -> `boxSelect`). */
@@ -41,9 +46,12 @@ const PLUGIN_TOKENS = [
   'layout',
   'routing',
   'export',
+  'subflows',
+  'runner',
+  'engine',
 ] as const;
-/** Fabriken, die nicht wie ihr Token heissen (`export` ist ein reserviertes Wort). */
-const FACTORY_NAMES: Record<string, string> = { export: 'exporter' };
+/** Fabriken, die nicht wie ihr Token heissen (`export` ist ein reserviertes Wort; `engine` ist kein FlowPlugin). */
+const FACTORY_NAMES: Record<string, string> = { export: 'exporter', engine: 'createEngine' };
 /** Fabrik fuer ein Plugin-Token: `pluginFactories`, sonst `Flowit.plugins.<camel>.<camel>` (IIFE). */
 const factoryOf = (token: string): PluginFactory | undefined => {
   const key = camel(token);
@@ -83,6 +91,9 @@ const EVENTS: Record<keyof FlowEventMap, true> = {
   reconnectend: true,
   subflowenter: true,
   subflowleave: true,
+  subflowerror: true,
+  runmessage: true,
+  runstatechange: true,
   nodeadd: true,
   noderemove: true,
   nodeupdate: true,
@@ -174,6 +185,11 @@ export class FlowitEditorElement extends HTMLElement {
   #loading = false;
   /** Nachladen ist fehlgeschlagen: danach ohne die fehlenden Plugins aufbauen, nicht erneut versuchen. */
   #loadFailed = false;
+  /** Instanzen der Plugins `subflows` und `runner` (Methoden am Element), solange aufgebaut. */
+  #subflows: SubflowsPlugin | null = null;
+  #runner: RunnerPlugin | null = null;
+  #resolver: SubflowResolver | null = null;
+  #engineTypes: Record<string, EngineNodeType> = {};
 
   /** Die Flow-Instanz; `null`, solange das Element nicht im DOM haengt. */
   get flow(): Flow | null {
@@ -224,15 +240,79 @@ export class FlowitEditorElement extends HTMLElement {
       : Promise.reject(new Error('[flowit] <flowit-editor>: Plugin "export" fehlt'));
   }
 
-  /** Aktuelles Dokument (FlowJSON). Setzen laedt es (JSON-String oder Objekt). */
+  /**
+   * Token `subflows`: liefert und speichert Unter-Flows (Funktionen, daher nur per JS). Wird erst beim Oeffnen gelesen,
+   * kann also jederzeit gesetzt werden. Ohne Resolver scheitert das Oeffnen (`flowit:subflowerror`, `code: 'resolve'`).
+   */
+  get subflowResolver(): SubflowResolver | null {
+    return this.#resolver;
+  }
+  set subflowResolver(r: SubflowResolver | null) {
+    this.#resolver = r ?? null;
+  }
+  /** Oeffnet einen Unter-Flow (Token `subflows`); `false` ohne Plugin, bei Fehler oder Zyklus. */
+  enterSubflow(flowId: string, title?: string): Promise<boolean> {
+    return this.#subflows?.enter(flowId, title) ?? Promise.resolve(false);
+  }
+  /** Geht `levels` Ebenen zurueck (Default 1). */
+  leaveSubflow(levels?: number): Promise<boolean> {
+    return this.#subflows?.leave(levels) ?? Promise.resolve(false);
+  }
+  /** Flow-IDs von der Wurzel bis zur aktuellen Ebene; leer ohne Plugin. */
+  subflowPath(): string[] {
+    return this.#subflows?.path() ?? [];
+  }
+
+  /**
+   * Node-Typen der Engine fuer den Transport `local` (Token `runner`/`engine`), z. B. `{ add: ({ a, b }) => a + b }`.
+   * Wird bei jedem Lauf gelesen.
+   */
+  get engineNodeTypes(): Record<string, EngineNodeType> {
+    return this.#engineTypes;
+  }
+  set engineNodeTypes(t: Record<string, EngineNodeType> | null) {
+    this.#engineTypes = { ...t };
+  }
+  /** Startet einen Lauf (Token `runner`); im Einzelschritt laeuft er frei weiter. */
+  run(inputs?: EngineInputs): Promise<RunResult> {
+    return this.#runner ? this.#runner.run(inputs) : this.#noRunner();
+  }
+  /** Einzelschritt: startet im Einzelschritt oder laesst den naechsten Node laufen. */
+  step(inputs?: EngineInputs): Promise<RunResult> {
+    return this.#runner ? this.#runner.step(inputs) : this.#noRunner();
+  }
+  /** Bricht den laufenden Lauf ab. */
+  stop(): void {
+    this.#runner?.stop();
+  }
+  /** `idle`, `running` oder `paused`; `idle` ohne Plugin. */
+  get runState(): RunnerState {
+    return this.#runner?.state ?? 'idle';
+  }
+  #noRunner(): Promise<RunResult> {
+    return Promise.reject(new Error('[flowit] <flowit-editor>: Plugin "runner" fehlt'));
+  }
+
+  /** Start-Dokument: in einem Unter-Flow der Stand der Wurzelebene (siehe `SubflowsPlugin.rootJSON`). */
+  #rootJSON(flow: Flow): FlowJSON {
+    const sf = this.#subflows;
+    return sf && sf.path().length > 1 ? sf.rootJSON() : flow.toJSON();
+  }
+
+  /**
+   * Aktuelles Dokument (FlowJSON; mit `subflows` immer das Start-Dokument). Setzen laedt es (JSON-String oder Objekt),
+   * in einem Unter-Flow nach `save` der Ebene auf der Wurzelebene.
+   */
   get value(): FlowJSON {
-    return this.#flow ? this.#flow.toJSON() : (this.#doc ?? structuredClone(EMPTY));
+    return this.#flow ? this.#rootJSON(this.#flow) : (this.#doc ?? structuredClone(EMPTY));
   }
   set value(v: FlowJSON | string | null) {
     const doc = typeof v === 'string' ? this.#parse(v, 'value') : v;
     if (!doc) return;
     if (this.#flow) {
-      this.#flow.fromJSON(doc);
+      // Symmetrisch zum Lesen: gilt immer dem Start-Dokument; in einem Unter-Flow vorher sichern und zur Wurzel.
+      if (this.subflowPath().length > 1) this.#subflows?.reset(doc);
+      else this.#flow.fromJSON(doc);
       this.#syncInput();
     } else this.#doc = doc;
   }
@@ -263,7 +343,13 @@ export class FlowitEditorElement extends HTMLElement {
 
   connectedCallback(): void {
     // Properties, die vor dem Upgrade des Elements gesetzt wurden.
-    for (const k of ['value', 'nodeTypes', 'messages'] as const) {
+    for (const k of [
+      'value',
+      'nodeTypes',
+      'messages',
+      'subflowResolver',
+      'engineNodeTypes',
+    ] as const) {
       if (Object.hasOwn(this, k)) {
         const v = (this as never)[k];
         delete (this as never)[k];
@@ -354,28 +440,49 @@ export class FlowitEditorElement extends HTMLElement {
     }
   }
 
-  /** Plugins aus dem Attribut `plugins`; unbekannte Tokens und fehlende Fabriken melden `flowit:error`. */
-  #plugins(): FlowPlugin[] {
-    const tokens = [
-      ...new Set((this.getAttribute('plugins') ?? '').split(/[\s,]+/).filter(Boolean)),
-    ];
-    if (tokens.length === 0) return [];
-    let options: Record<string, unknown> = {};
+  /** Optionen je Token aus `script[data-plugin-options]`; Parse-Fehler nur mit `report` melden. */
+  #pluginOptions(report = false): Record<string, unknown> {
     try {
       const s = this.#script('plugin-options');
-      if (s) options = JSON.parse(s.textContent || '{}') as Record<string, unknown>;
+      if (s) return JSON.parse(s.textContent || '{}') as Record<string, unknown>;
     } catch (error) {
-      this.#fail('JSON in script[data-plugin-options] ist ungueltig', error);
+      if (report) this.#fail('JSON in script[data-plugin-options] ist ungueltig', error);
     }
+    return {};
+  }
+
+  /**
+   * Tokens des Attributs `plugins` (ohne Doppelte). `runner` bringt `status` mit und, beim Transport `local` ohne
+   * eigene Engine, auch `engine`.
+   */
+  #tokens(options: Record<string, unknown>): string[] {
+    const tokens = new Set((this.getAttribute('plugins') ?? '').split(/[\s,]+/).filter(Boolean));
+    if (tokens.has('runner')) {
+      tokens.add('status');
+      const t = (options.runner as { transport?: string } | undefined)?.transport;
+      if (!t || t === 'local') tokens.add('engine');
+    }
+    return [...tokens];
+  }
+
+  /** Plugins aus dem Attribut `plugins`; unbekannte Tokens und fehlende Fabriken melden `flowit:error`. */
+  #plugins(): FlowPlugin[] {
+    const options = this.#pluginOptions(true);
+    const tokens = this.#tokens(options);
+    if (tokens.length === 0) return [];
     const out = new Map<string, FlowPlugin>();
+    const opt = (token: string) =>
+      ({ ...((options[token] ?? options[camel(token)]) as object | undefined) }) as Record<
+        string,
+        unknown
+      >;
     const make = (token: string): FlowPlugin | undefined => {
-      const key = camel(token);
       const factory = factoryOf(token);
       if (!factory) {
         this.#fail(`Plugin "${token}" ist nicht geladen`);
         return undefined;
       }
-      const o = { ...((options[token] ?? options[key]) as object | undefined) };
+      const o = opt(token);
       // Das Kontextmenue ohne eigene Eintraege nutzt das Clipboard-Plugin fuer Kopieren/Einfuegen.
       if (token === 'context-menu' && out.has('clipboard'))
         Object.assign(o, { clipboard: out.get('clipboard') });
@@ -383,6 +490,18 @@ export class FlowitEditorElement extends HTMLElement {
       const dir = this.getAttribute('layout-direction');
       if (token === 'layout' && dir && ['LR', 'RL', 'TB', 'BT'].includes(dir.toUpperCase()))
         Object.assign(o, { direction: dir.toUpperCase() });
+      if (token === 'subflows') Object.assign(o, this.#subflowOptions(o, out.get('history')));
+      // `local` ohne eigene Engine: Referenz-Engine mit `engineNodeTypes`, bei jedem Lauf neu gelesen.
+      if (token === 'runner' && (!o.transport || o.transport === 'local'))
+        o.engine = {
+          start: (flow, opts) => {
+            const create = factoryOf('engine') as
+              | ((o: { nodeTypes: Record<string, EngineNodeType> }) => LocalEngine)
+              | undefined;
+            if (!create) throw new Error('[flowit] <flowit-editor>: Plugin "engine" fehlt');
+            return create({ nodeTypes: this.#engineTypes }).start(flow, opts);
+          },
+        } satisfies LocalEngine;
       try {
         return factory(o);
       } catch (error) {
@@ -393,14 +512,44 @@ export class FlowitEditorElement extends HTMLElement {
     const known = (t: string) => (PLUGIN_TOKENS as readonly string[]).includes(t);
     for (const t of tokens)
       if (!known(t)) this.#fail(`Unbekanntes Plugin "${t}" im Attribut "plugins"`);
-    // Clipboard zuerst, damit das Kontextmenue es kennt; die Reihenfolge der Tokens bleibt sonst erhalten.
+    // Clipboard und History zuerst (Kontextmenue bzw. Subflows nutzen sie); sonst bleibt die Reihenfolge erhalten.
+    const first = (t: string) => +(t === 'clipboard' || t === 'history');
+    // `engine` ist kein FlowPlugin: nur die Datei wird geladen, `runner` nutzt sie.
     for (const t of tokens
-      .filter((t) => known(t))
-      .sort((a, b) => +(b === 'clipboard') - +(a === 'clipboard'))) {
+      .filter((t) => known(t) && t !== 'engine')
+      .sort((a, b) => first(b) - first(a))) {
       const p = make(t);
       if (p) out.set(t, p);
     }
+    this.#subflows = (out.get('subflows') as SubflowsPlugin | undefined) ?? null;
+    this.#runner = (out.get('runner') as RunnerPlugin | undefined) ?? null;
     return tokens.flatMap((t) => out.get(t) ?? []);
+  }
+
+  /**
+   * Optionen des Plugins `subflows`: `resolve`/`save`/`title` ueber `subflowResolver`, `breadcrumb` als
+   * `"top-left"`, `"none"`/`false` oder CSS-Selektor eines Containers, Undo je Ebene mit dem Token `history`.
+   */
+  #subflowOptions(o: Record<string, unknown>, history?: FlowPlugin): Partial<SubflowsOptions> {
+    const r = () => this.#resolver;
+    const out: Partial<SubflowsOptions> = {
+      resolve: (id) =>
+        r()?.resolve(id) ?? Promise.reject(new Error('<flowit-editor>: subflowResolver fehlt')),
+      save: (id, json) => r()?.save?.(id, json),
+      title: (id, json) => r()?.title?.(id, json),
+    };
+    if (history) out.history = history as unknown as SubflowsOptions['history'];
+    const b = o.breadcrumb;
+    if (b === 'none' || b === false) out.breadcrumb = false;
+    else if (typeof b === 'string' && b !== 'top-left') {
+      const el = document.querySelector<HTMLElement>(b);
+      if (el) out.breadcrumb = el;
+      else {
+        out.breadcrumb = 'top-left';
+        this.#fail(`subflows: Breadcrumb-Container "${b}" nicht gefunden`);
+      }
+    }
+    return out;
   }
 
   #options(): FlowOptions {
@@ -439,13 +588,15 @@ export class FlowitEditorElement extends HTMLElement {
         (globalThis as { Flowit?: { plugins?: { blueprint?: { blueprint?: BlueprintFactory } } } })
           .Flowit?.plugins?.blueprint?.blueprint;
       let pinTypes: PinType[] = [];
+      const pt = this.#script('pin-types');
       try {
-        const pt = this.#script('pin-types');
         if (pt) pinTypes = JSON.parse(pt.textContent || '[]') as PinType[];
       } catch (error) {
         this.#fail('JSON in script[data-pin-types] ist ungueltig', error);
       }
-      if (factory) plugins.push(factory({ pinTypes }));
+      // Weitere Blueprint-Optionen (`palette`, `quickAddKey`, `allowCycles`, `reroute`) aus `data-plugin-options`.
+      const bp = this.#pluginOptions().blueprint as Partial<BlueprintOptions> | undefined;
+      if (factory) plugins.push(factory({ ...bp, pinTypes: pt ? pinTypes : (bp?.pinTypes ?? []) }));
       else this.#fail('Attribut "blueprint" gesetzt, aber das Blueprint-Plugin ist nicht geladen');
     }
     if (plugins.length > 0) opts.plugins = plugins;
@@ -454,7 +605,7 @@ export class FlowitEditorElement extends HTMLElement {
 
   /** Plugins (Attribut `plugins`, `blueprint`), deren Fabrik fehlt; bekannte Tokens, kebab-case (P37). */
   #missing(): string[] {
-    const tokens = (this.getAttribute('plugins') ?? '').split(/[\s,]+/).filter(Boolean);
+    const tokens = this.#tokens(this.#pluginOptions());
     if (flag(this, 'blueprint')) tokens.push('blueprint');
     return [...new Set(tokens)].filter((t) =>
       t === 'blueprint'
@@ -543,7 +694,14 @@ export class FlowitEditorElement extends HTMLElement {
   #unmount(): void {
     const flow = this.#flow;
     if (!flow) return;
-    this.#doc = flow.toJSON();
+    // In einem Unter-Flow: dessen Stand noch speichern, neu aufgebaut wird mit dem Start-Dokument.
+    const path = this.subflowPath();
+    if (path.length > 1)
+      void Promise.resolve()
+        .then(() => this.#resolver?.save?.(path.at(-1) as string, flow.toJSON()))
+        .catch((error) => this.#fail('subflows: save beim Abbau fehlgeschlagen', error));
+    this.#doc = this.#rootJSON(flow);
+    this.#subflows = this.#runner = null;
     for (const off of this.#offs.splice(0)) off();
     this.dispatchEvent(new CustomEvent('flowit:destroy', { detail: flow, bubbles: true }));
     flow.destroy();
@@ -577,7 +735,7 @@ export class FlowitEditorElement extends HTMLElement {
       this.append(this.#input);
     }
     this.#input.name = name;
-    this.#input.value = JSON.stringify(this.#flow.toJSON());
+    this.#input.value = JSON.stringify(this.#rootJSON(this.#flow));
   }
 }
 

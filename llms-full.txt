@@ -18,7 +18,7 @@ Read this file first. Deeper docs are linked from llms.txt. The task skill is sk
 ## 2. Loading (three ways, all from the same build)
 
 Files in `dist/`: `flowit.css` (styles of core and all plugins), `flowit.iife.js` (everything, ~72 kB gzip),
-`flowit.js` (ESM, plugins as named exports), `flowit.core.iife.js` (core only, <= 31 kB gzip), `plugins/<name>.iife.js`
+`flowit.js` (ESM, plugins as named exports), `flowit.core.iife.js` (core only, <= 32 kB gzip), `plugins/<name>.iife.js`
 (one per plugin), `integrity.json` (SHA-384 per file), `types/` (.d.ts).
 
 1. One file (simplest):
@@ -262,7 +262,10 @@ Reconnect: `reconnectstart` `{ edge, end: 'source'|'target' }` (`end` = dragged 
 (`Connection`s, valid, before the `edge.update`), `reconnectend` `{ edge, end, result: 'reconnected'|'cancelled'|'deleted'|'palette' }`.
 An invalid target also fires `connectreject`; `connectstart`/`connectend` are not fired while reconnecting.
 Plugin `subflows`: `subflowenter` `{ flowId, path }` after opening a subflow, `subflowleave` `{ flowId, path }` per level left
-(`path` = flow IDs from the root after the change; a jump over two levels fires two). Section 8.4.
+(`path` = flow IDs from the root after the change; a jump over two levels fires two), `subflowerror` `{ code: 'save'|'resolve'|'cycle', flowId, error? }`
+(failed switch, or a cycle: opening rejected, creating a subflow node whose `flowId` is in the path only reported). Section 8.4.
+Plugin `runner`: `runmessage` (each valid `RunMessage`), `runstatechange` `{ state: 'idle'|'running'|'paused', prev, runId }`
+(`runId` is `undefined` on the switch to `running`, it arrives with `run.start`). Section 8.5.
 
 Web component extras: native `change` (CustomEvent, `detail` = ChangeSet, bubbles) after every non-transient change, hidden field already
 updated; `flowit:error` `{ message, error }` for invalid JSON, unknown/unloaded plugin, invalid `height`.
@@ -275,8 +278,9 @@ trigger filters in brackets (they need eval); attach a plain `addEventListener` 
 
 Install: `createFlow(el, { plugins: [p1, p2] })` or `flow.use(p)` (returns uninstall). IIFE: `Flowit.plugins.<camelName>.<factory>()`;
 ESM: named exports. Web component: tokens in `plugins="..."` (kebab-case, options in `<script type="application/json" data-plugin-options>{"minimap":{"position":"top-right"}}</script>`).
-Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout routing export`, plus attribute `blueprint`.
-Not available as token (JS only): `node-toolbar`, `comment`, `subflows`, `runner`, `engine`, custom `items` of `context-menu`, `palette` of blueprint.
+Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout routing export subflows runner engine`, plus attribute `blueprint`
+(blueprint options such as `palette` as JSON under `blueprint` in `data-plugin-options`). `runner` implies `status`, and `engine` for transport `local`.
+Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `context-menu`. Functions (subflow resolver, engine node types) go through element properties (section 9).
 
 - `controls({ position: 'bottom-left', showZoom, showFitView, showLock, orientation: 'vertical'|'horizontal', showLayout, fitViewOptions, labels })`:
   zoom +/-, fit view, lock (toggles `readonly`); `showLayout: true` adds an "Arrange" button (needs `layout`).
@@ -426,7 +430,10 @@ await sf.refresh(); // fill data.pins from the subflows (else on first leave)
 - Viewport per level is remembered; first open of a subflow fits the view (`fitView: false` keeps the JSON viewport). Undo per
   level needs `history` (snapshot/restore); undo never crosses levels.
 - Cycles (flowId already in `sf.path()`) are rejected with `onError({ code: 'cycle' })`. Texts: `subflows.*` keys via `messages`.
-- JS only (no web component attribute yet). Details: docs/subflows.md.
+- Creating a subflow node (or changing its `data.flowId`) to a flow in the path fires `subflowerror` `cycle` (node stays). `sf.rootJSON()` = root document;
+  `sf.reset(json?)` = back to the root level at once (saves the current level, loads `json`).
+- Web component: token `subflows`, property `subflowResolver = { resolve, save?, title? }`, methods `enterSubflow(id, title?)`, `leaveSubflow(n?)`,
+  `subflowPath()`; `data-plugin-options` `{"subflows":{"breadcrumb":"top-left"|"none"|"#cssSelector","rootId":"root"}}`. Details: docs/subflows.md.
 
 ### 8.5 Runner and engine (run a flow)
 
@@ -454,7 +461,12 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
 - Transports: `'local'` (needs `engine`), `'sse'` (`url` string or `url(req)`; each SSE `data:` is one RunMessage; `control(cmd, runId)`
   as back channel for stop/step/resume), `'websocket'` (sends `{ type: 'run', flow, inputs, step }`, then `{ type: 'stop'|'step'|'resume', runId }`),
   or a function `(req, sink) => ({ stop, step, resume, close })` with `sink.message(m)`, `sink.fail(reason)` (e.g. a Worker).
-- Events on the flow (not in `FlowEventMap`): `runmessage` (each RunMessage), `runstatechange` (`{ state, prev }`).
+- Events on the flow (typed in `FlowEventMap`): `runmessage` (each RunMessage), `runstatechange` (`{ state, prev, runId }`).
+- With `subflows`: run status is shown only on the level where the run started; switching levels during or after a run keeps it
+  and restores it on return (no own bookkeeping needed). Switching levels stays allowed while running.
+- Web component: token `runner` (implies `status`; transport `local` also loads `engine`), property `engineNodeTypes = { op: (inputs, ctx) => … }`
+  (read on every run), methods `run(inputs?)`, `step(inputs?)`, `stop()`, getter `runState`; JSON options under `runner` in `data-plugin-options`
+  (`transport: 'local'|'sse'|'websocket'`, `url`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`). Events `flowit:runmessage`, `flowit:runstatechange`.
 - Run state goes to plugin `status` only (not FlowJSON, no undo). A server engine (e.g. Go) follows the same protocol and the
   conformance cases in `tests/engine-cases/`. Details: docs/runner.md.
 
@@ -505,9 +517,9 @@ Attributes:
 - `snap-grid`: `"20"`, `"20 10"` or `"off"`.
 - `background`: `dots`, `lines`, `cross`.
 - `readonly`, `fit-view`: boolean flags (`="false"` turns off).
-- `blueprint`: blueprint mode; pin types in a child script with `data-pin-types`.
+- `blueprint`: blueprint mode; pin types in a child script with `data-pin-types`; `palette`, `quickAddKey`, `allowCycles`, `reroute` under `blueprint` in `data-plugin-options`.
 - `replace-on-max`: replace the old edge on occupied inputs (implied by `blueprint`, `="false"` disables).
-- `reconnect-to-empty`: `cancel` (default), `delete` or `palette` (option `reconnectToEmpty`).
+- `reconnect-to-empty`: `cancel` (default), `delete` or `palette` (option `reconnectToEmpty`; `palette` needs `blueprint` with a `palette`).
 - `plugins`: space/comma list of tokens (section 8). Unknown tokens and unloaded plugins fire `flowit:error`.
 - `height`: CSS length (`480px`, `60vh`, `calc(100vh - 8rem)`); set via CSSOM as `--flowit-wc-height`, so it works under a strict CSP. Default 400px.
 - `name`: form field name of the hidden input holding the current FlowJSON.
@@ -519,7 +531,10 @@ Language follows `lang` of the element or an ancestor.
 
 Children: start document as `<script type="application/json">` (no nonce needed, never executed), pin types `data-pin-types`, plugin options
 `data-plugin-options` (keyed by token). Properties: `value` (FlowJSON object or string; get/set), `flow` (Flow instance, `null` until attached), `nodeTypes`,
-`messages` (rebuilds), `readonly`. Status methods when `status` is on; `toSVG`, `toSVGString`, `toPNG`, `download` when `export` is on. The element builds after parsing; setting an observed attribute rebuilds it from the current document.
+`messages` (rebuilds), `readonly`. Status methods when `status` is on; `toSVG`, `toSVGString`, `toPNG`, `download` when `export` is on;
+`subflowResolver`, `enterSubflow`, `leaveSubflow`, `subflowPath` with `subflows` (then `value` and the hidden field always hold the root document;
+setting `value` inside a subflow saves that level via `save`, returns to the root level and loads the document there);
+`engineNodeTypes`, `run`, `step`, `stop`, `runState` with `runner`. The element builds after parsing; setting an observed attribute rebuilds it from the current document.
 Form use: the hidden input `name` always has the current JSON (it is submitted with the form); read it with `new FormData(form).get('flow')`.
 
 ## 10. Theming

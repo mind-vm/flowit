@@ -169,6 +169,56 @@ test('Quell-Ende umhaengen', async ({ page }) => {
   expect(near(await pathEnd(page, 'e2', 'start'), await handle(page, 'src', 'out'))).toBe(true);
 });
 
+for (const gap of [20, 10, 4]) {
+  test(`Kurze Edge (${gap} px): beide Enden greifbar, Trefferkreise ueberlappen nicht`, async ({
+    page,
+  }) => {
+    await open(page);
+    // Ziel B so verschieben, dass sein Eingang `gap` px rechts vom Ausgang von Quelle 2 liegt (Zoom 1).
+    const from = await handle(page, 'src2', 'out');
+    const to = await handle(page, 'b', 'in');
+    await page.evaluate(
+      ([dx, dy]) => {
+        const f = (window as never as W).flow as never as {
+          getNode(id: string): { position: P };
+          updateNode(id: string, p: object): void;
+        };
+        const p = f.getNode('b').position;
+        f.updateNode('b', { position: { x: p.x + dx, y: p.y + dy } });
+      },
+      [from.x + gap - to.x, from.y - to.y] as const,
+    );
+    await select(page, 'e2');
+    await page.waitForTimeout(50);
+    const s = await grip(page, 'source');
+    const t = await grip(page, 'target');
+    expect(Math.hypot(s.x - t.x, s.y - t.y)).toBeCloseTo(gap, 0);
+    const radii = await page.$$eval('.flowit-reconnect-hit', (l) =>
+      l.map((c) => c.getAttribute('r')),
+    );
+    expect(radii).toEqual([String(Math.max(5, gap / 2)), String(Math.max(5, gap / 2))]);
+    for (const [at, end] of [
+      [s, 'source'],
+      [t, 'target'],
+    ] as const) {
+      await page.evaluate(() => {
+        (window as never as W).ev.length = 0;
+      });
+      // etwas aussen am Griff anfassen (vom anderen Griff weg) und ins Leere ziehen
+      const out = { x: at.x + (end === 'source' ? -2 : 2), y: at.y };
+      await drag(page, out, { x: out.x, y: out.y + 80 });
+      const start = await page.evaluate(
+        () =>
+          (window as never as W).ev.find((e) => e.name === 'reconnectstart')?.p as {
+            end?: string;
+          },
+      );
+      expect(start?.end).toBe(end);
+      expect(await edges(page)).toContain('e2:src2.out>b.in');
+    }
+  });
+}
+
 test('Ungueltiges Ziel: connectreject, Edge unveraendert', async ({ page }) => {
   await open(page);
   await select(page, 'e1');

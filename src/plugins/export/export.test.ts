@@ -4,6 +4,7 @@ import { blueprint } from '../../blueprint/index.ts';
 import { createFlow } from '../../flow.ts';
 import type { FlowNode, NodeType } from '../../types.ts';
 import { comment } from '../comment/index.ts';
+import { subflows } from '../subflows/index.ts';
 import { type ExportOptions, exporter, type FlowWithExport } from './index.ts';
 import {
   bpHeader,
@@ -285,6 +286,60 @@ describe('toSVG', () => {
     expect(groups[0]).toBe('f');
     expect(el.querySelector('[data-node="f"] text')?.textContent).toBe('Rahmen');
     expect(el.querySelector('[data-node="r"] circle')).not.toBeNull();
+  });
+
+  it('Subflow-Node: Titel aus data.label; Port-Nodes: Pins ohne kind und Ein-Pin-Format beschriftet', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const flow = createFlow(host, {
+      nodes: [
+        {
+          id: 's',
+          type: 'subflow',
+          position: { x: 0, y: 0 },
+          data: {
+            flowId: 'x',
+            label: 'Aufbereiten',
+            pins: [
+              { id: 'exec', kind: 'target', dataType: 'exec' },
+              { id: 'rows', kind: 'target', label: 'Zeilen', dataType: 'array' },
+              { id: 'out', kind: 'source', label: 'Ergebnis', dataType: 'array' },
+            ],
+          },
+        },
+        {
+          id: 'in',
+          type: 'subflow-input',
+          position: { x: 0, y: 200 },
+          data: {
+            label: 'Eingang',
+            pins: [
+              { id: 'exec', dataType: 'exec' },
+              { id: 'rows', label: 'Zeilen', dataType: 'array' },
+            ],
+          },
+        },
+        {
+          id: 'res',
+          type: 'subflow-output',
+          position: { x: 300, y: 200 },
+          data: { label: 'Summe', dataType: 'number' },
+        },
+      ],
+      plugins: [
+        subflows({
+          resolve: () => ({ version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } }),
+        }),
+        exporter(),
+      ],
+    }) as FlowWithExport;
+    const el = flow.toSVG();
+    const texts = (id: string) =>
+      [...el.querySelectorAll(`[data-node="${id}"] text`)].map((t) => t.textContent);
+    expect(texts('s')).toEqual(['Aufbereiten', 'Zeilen', 'Ergebnis']);
+    expect(texts('in')).toEqual(['Eingang', 'Zeilen']);
+    // Ein Pin: die Zeile zeigt den Pin-Typ (wie im DOM)
+    expect(texts('res')).toEqual(['Summe', 'number']);
   });
 
   it('Mess-Element wird entfernt, .flowit bleibt unveraendert', () => {

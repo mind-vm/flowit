@@ -418,7 +418,8 @@ await sf.refresh(); // fill data.pins from the subflows (else on first leave)
   and `subflow-output` inside the subflow (`data: { label?, dataType? }` = one pin, or `data: { pins: [{ id, label?, dataType? }] }`).
   One pin: inner handle `out` (input node) / `in` (output node), pin ID on the subflow node = the node ID. Several pins: `id` is used
   inside and outside. Inputs become target pins on the left, outputs source pins on the right, ordered by y. `dataType` passes
-  through (blueprint pin shape/color/compat, exec out and data in max 1 connection).
+  through (blueprint pin shape/color/compat, exec out and data in max 1 connection). Port pins need no `kind`: `subflow-input` has
+  only outputs, `subflow-output` only inputs (engine, `validate` and SVG export use the same rule).
 - Open: double-click, Enter on the focused node, or the ↗ button on the node. Back: breadcrumb (`nav[aria-label]` with
   `ol.breadcrumb`, top-left in `.flowit-ui`, or `breadcrumb: hostElement`, or `false`), Alt+ArrowUp, `sf.leave(n)`, `sf.goTo(index)`.
 - On leave, pins of all `subflow` nodes with that `flowId` in the parent are updated; edges to pins that no longer exist are
@@ -444,7 +445,8 @@ const result = await run.run({ a: { value: 2 } });       // { runId, ok, error?,
 run.step(); run.stop(); run.state;                       // 'idle' | 'running' | 'paused'
 ```
 - Semantics: dataflow (no exec pins) = a node runs when all connected inputs have values, sources start, independent nodes run in
-  parallel; a missing output value skips the targets. Controlflow (any pin with `dataType: 'exec'`) = start nodes (exec output, no exec
+  parallel; a missing output value skips the targets. Controlflow (any pin with `dataType: 'exec'`; direction from the
+  pin `kind`, on `subflow-input`/`subflow-output` from the node type, one-pin form via `data.dataType`) = start nodes (exec output, no exec
   input) run, exec outputs fire in pin order unless the result sets them `false`, each triggered chain runs to the end first, data inputs
   are pulled on demand (pure nodes at most once per run). Errors: node `error`, dependents `skipped`, other branches go on; end `run.end`
   without errors, else `run.error` (`failed: a, b`, `stopped`, `cycle: a, b`). Cycles (data or exec) are rejected before the start.

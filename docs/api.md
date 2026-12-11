@@ -86,7 +86,9 @@ als Ziel). Ergebnis:
 
 Danach immer `reconnectend` mit `result` (`'reconnected'`, `'cancelled'`, `'deleted'`, `'palette'`). Keine Griffe bei
 `readonly`, `edgesReconnectable: false` oder `reconnectable: false` an der Edge. Die Griffe haben wie Handles eine
-Trefferfläche für Touch (28 px). Styles: `.flowit-reconnect-dot` (Tokens `--flowit-handle-bg`, `--flowit-accent`);
+Trefferfläche für Touch (28 px); bei kurzen Edges reicht sie je Griff nur bis zur Mitte zwischen beiden Griffen
+(mindestens der Punkt), und liegen die Punkte übereinander, gewinnt der näher am Zeiger liegende. So bleiben beide Enden
+greifbar. Styles: `.flowit-reconnect-dot` (Tokens `--flowit-handle-bg`, `--flowit-accent`);
 die umgehängte Edge trägt während der Geste `is-reconnecting`.
 
 Viewport: `setViewport(v, { duration })`, `zoomIn()`, `zoomOut()`, `zoomTo(z)`, `fitView(opts)`,

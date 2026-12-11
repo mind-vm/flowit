@@ -394,4 +394,5 @@ document.getElementById('k-run').addEventListener('click', async () => {
 ```
 
 Default nodes have the handles `out` and `in`; the edges above use `a` and `b` because the engine reads values by target
-handle. For Blueprint nodes the pin IDs are the handles, exec pins set the order (docs/runner.md).
+handle. For Blueprint nodes the pin IDs are the handles, exec pins set the order (docs/runner.md). Inside a subflow the
+`subflow-input`/`subflow-output` pins need no `kind` (input = outputs only, output = inputs only); the engine knows the rule.

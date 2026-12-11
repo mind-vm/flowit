@@ -33,7 +33,7 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   `createEngine({ nodeTypes })`, Node-Typen `run(inputs, ctx)` mit `ctx.signal`, `progress`, `message`, `log`. Dataflow
   (Node läuft, wenn alle verbundenen Eingänge Werte haben) und Controlflow (Exec-Pins im Blueprint, Daten bei Bedarf gezogen),
   Fehler mit nachgelagert `skipped`, Abbruch, Einzelschritt, Zyklen werden abgelehnt.
-- Konformitätsfälle `tests/engine-cases/*.json` (13 Fälle) als sprachneutrale Spezifikation, auch für eine Go-Engine;
+- Konformitätsfälle `tests/engine-cases/*.json` (14 Fälle) als sprachneutrale Spezifikation, auch für eine Go-Engine;
   README legt Optionen (`step`, `steps`, `stopAt`), Test-Operationen und Vergleichsregeln fest.
 - `RunMessage` und `RunMessageType` als Typen aus dem Core-Einstieg exportiert.
 
@@ -42,6 +42,17 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   Plugin-Grenzen unverändert.
 
 ### Behoben
+- Referenz-Engine: Exec-Pins an `subflow-input`/`subflow-output` (Plugin `subflows`) wurden nicht oder falsch erkannt
+  (Pins ohne `kind` galten als Eingang, das Ein-Pin-Format `data.dataType` gar nicht); eine Exec-Kette im Unter-Flow lief
+  nie. Richtung jetzt aus dem Node-Typ (`subflow-input` nur Ausgänge, `subflow-output` nur Eingänge). Regel im
+  Engine-README für alle Engines, neuer Konformitätsfall `subflow-ports.json`. Dieselbe Regel in `validate` (Plugin
+  `format`), das Port-Pins ohne `kind` bisher als `pin-invalid` meldete.
+- SVG-Export: Subflow-Nodes bekommen ihren Titel aus `data.label` (Fallback nach `data.title`), Port-Nodes ihre
+  Pin-Beschriftungen; Beschriftungen kommen jetzt aus den Handle-Definitionen des Node-Typs wie im Editor.
+- Reconnect-Griffe bei sehr kurzen Edges: Der Ziel-Griff lag über dem Quell-Griff, das Quell-Ende war nicht greifbar.
+  Die Trefferkreise reichen je Griff nur bis zur Mitte zwischen beiden (mindestens der Punkt); überlappen sie trotzdem,
+  gewinnt der näher am Zeiger liegende Griff.
+- Demo `examples/pipeline/`: Workarounds entfernt (`kind` an den Port-Pins, zusätzliches `title` am Subflow-Node).
 - Reconnect per Tastatur (`R`/`Shift+R`, Pfeile/Tab): Nodes, die das Culling nie gemountet hat, fehlten als Kandidaten.
   Ihre Handles werden jetzt aus den Deklarationen des Node-Typs (`handles`, Seite) und der Node-Größe geschätzt; der
   angesteuerte Node wird über `ensureVisible` gemountet, die Markierung folgt nach dem Mounten.

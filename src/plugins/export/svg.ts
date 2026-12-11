@@ -386,11 +386,21 @@ export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement
             ...pa('fill', hc),
           }),
           rect(b.bw, hb - 1, iw, 1, 0, pa('fill', b.bc)),
-          text(b.bw + 12, ty, clip(d.title ?? '', iw - 24, font(b, '600')), b.fs, hc, {
-            'font-weight': 600,
-          }),
+          // Subflow-Nodes und ihre Ports (Plugin subflows) tragen `label` statt `title`.
+          text(
+            b.bw + 12,
+            ty,
+            clip(String(d.title ?? d.label ?? ''), iw - 24, font(b, '600')),
+            b.fs,
+            hc,
+            {
+              'font-weight': 600,
+            },
+          ),
         );
-        for (const pin of Array.isArray(d.pins) ? d.pins : []) {
+        // Beschriftung aus den Handle-Definitionen des Node-Typs (wie im DOM): Blueprint-Pins, Subflow-Pins und
+        // Port-Nodes ohne `kind` in `data.pins` oder ganz ohne `data.pins`.
+        for (const pin of defsOf(node)) {
           const q = pts.find((x) => x.id === pin.id && x.kind === pin.kind);
           const inp = pin.kind === 'target';
           if (q && pin.label)

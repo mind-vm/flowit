@@ -70,6 +70,21 @@ Lauf-Eingaben, dann Edge-Werte; mehrere Edges auf denselben Eingang ergeben ein 
 
 „Wahr“ heißt JS-Truthiness auf JSON-Werten: `false`, `0`, `""`, `null` und fehlend sind falsch.
 
+## Exec-Pins
+
+Ob ein Lauf Controlflow ist und welche Edges Exec-Edges sind, folgt aus den Exec-Pins der Nodes (Pins mit
+`dataType: "exec"`). Eine Engine leitet sie so ab (JS: `execPins` in `src/engine/engine.ts`):
+
+| Node | Pins | Richtung |
+|---|---|---|
+| `type: "subflow-input"` | `data.pins[]` (`id`, `dataType`), sonst ein Pin mit Handle `out` und `data.dataType` | nur Ausgänge; ein `kind` am Pin wird ignoriert |
+| `type: "subflow-output"` | `data.pins[]` (`id`, `dataType`), sonst ein Pin mit Handle `in` und `data.dataType` | nur Eingänge; ein `kind` am Pin wird ignoriert |
+| jeder andere Typ | `data.pins[]` (`id`, `kind`, `dataType`) | `kind: "source"` = Ausgang, sonst Eingang |
+
+Eine Edge ist eine Exec-Edge, wenn ihr `sourceHandle` ein Exec-Ausgang der Quelle ist; alle anderen sind Daten-Edges.
+Ports sind die Ein-/Ausgänge eines Unter-Flows (Plugin `subflows`, [`docs/subflows.md`](../../docs/subflows.md)); in den
+Fällen tragen sie wie andere Nodes ein `data.op`.
+
 ## Vergleich und Reihenfolge
 
 Ein Lauf ist konform, wenn die tatsächliche Nachrichtenfolge `actual` zur Liste `expect` passt:
@@ -124,6 +139,7 @@ soweit sie über die Regeln 2 bis 5 sichtbar werden.
 | `exec-order.json` | Controlflow: Sequence, Exec-Kette, reine Nodes bei Bedarf gezogen |
 | `exec-branch.json` | Controlflow: Verzweigung, nur ein Zweig läuft |
 | `exec-error.json` | Controlflow: Fehler beendet die Kette, Nachfolger `skipped` |
+| `subflow-ports.json` | Controlflow im Unter-Flow: Exec-Pins an `subflow-input`/`subflow-output` (Pins ohne `kind`, Ein-Pin-Format) |
 
 ## Regeln für neue Fälle
 

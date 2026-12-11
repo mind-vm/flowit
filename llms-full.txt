@@ -1,6 +1,6 @@
 # Flowit (full reference for coding agents)
 
-Flowit 0.2.1: framework-free node/graph editor for the web (React-Flow-like, plus a Blueprint mode with exec and typed
+Flowit 0.3.0: framework-free node/graph editor for the web (React-Flow-like, plus a Blueprint mode with exec and typed
 data pins). Matches Tabler UI (CSS variables `--tblr-*`, light/dark) but works without it. Nodes are HTML elements,
 edges are SVG. Single runtime dependency: `@preact/signals-core`. License MIT. Repo: https://github.com/mind-vm/flowit
 
@@ -17,8 +17,8 @@ Read this file first. Deeper docs are linked from llms.txt. The task skill is sk
 
 ## 2. Loading (three ways, all from the same build)
 
-Files in `dist/`: `flowit.css` (styles of core and all plugins), `flowit.iife.js` (everything, ~58 kB gzip),
-`flowit.js` (ESM, plugins as named exports), `flowit.core.iife.js` (core only, <= 28 kB gzip), `plugins/<name>.iife.js`
+Files in `dist/`: `flowit.css` (styles of core and all plugins), `flowit.iife.js` (everything, ~72 kB gzip),
+`flowit.js` (ESM, plugins as named exports), `flowit.core.iife.js` (core only, <= 31 kB gzip), `plugins/<name>.iife.js`
 (one per plugin), `integrity.json` (SHA-384 per file), `types/` (.d.ts).
 
 1. One file (simplest):

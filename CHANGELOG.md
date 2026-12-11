@@ -3,9 +3,10 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
-## Unveröffentlicht
+## 0.3.0 – 2026-12-11
 
-Etappe 3 (P38: Verträge, P39: Reconnect, P40: Export, P41: Routing), siehe `docs/plan-etappe3.md`.
+Etappe 3, erster Teil (P38: Verträge, P39: Reconnect, P40: Export, P41: Routing), siehe `docs/plan-etappe3.md`.
+Subflows und Runner folgen mit 0.4.0.
 
 ### Neu
 - Edge umhängen per Bedienung (P39, FL-62): die ausgewählte Edge hat an beiden Enden Griffe; Ziehen auf ein anderes
@@ -31,12 +32,16 @@ Etappe 3 (P38: Verträge, P39: Reconnect, P40: Export, P41: Routing), siehe `doc
 - Edges umhängen per `flow.updateEdge(id, { source, sourceHandle, target, targetHandle })` (FL-61): ID, `data`, Label,
   Auswahl und Status bleiben, Undo ist ein Schritt. Der Store prüft neue Endpunkte wie beim Verbinden und verwirft
   ungültige mit einer Konsolenwarnung. Pfad, Index und `is-connected`-Markierung der Handles folgen.
+- Plugin-Kontext: `ctx.nodeType(name)` und `ctx.edgeType(name)` lesen registrierte Typen (auch per `registerNodeType`/
+  `registerEdgeType` nachträglich angemeldete).
 - `FlowEdge.reconnectable` (im FlowJSON und Schema): `false` sperrt das Umhängen per Bedienung.
 - `EdgeType.path(p, ctx?)`: optionaler Routing-Kontext mit `obstacles(rect)` und `nodeRect(id)`; `ctx.routing` für Plugins.
 - Typen für Folge-PRs: Events `subflowenter`, `subflowleave` (noch nicht ausgelöst), `NodeType.exportSVG` mit `SvgExportApi`, Laufprotokoll `RunMessage` mit `isRunMessage` (`src/engine/protocol.ts`),
   Format der Engine-Konformitätsfälle (`tests/engine-cases/README.md`).
 
 ### Geändert
+- Größenbudgets (gzip): Core-ESM und Core-IIFE 31 kB (vorher 28 kB, FL-74/FL-75), `flowit.iife.js` mit allen
+  Plugins 75 kB (vorher 70 kB, FL-76). CSS und Plugin-Grenzen unverändert.
 - `EdgeState` hält die Endpunkte im Signal `ends`; `source` … `targetHandle` sind nur noch lesbar. Ein Endpunkt-Update
   setzt `store.edgeIds` neu (gleicher Inhalt), damit strukturelle Effects die neuen Enden sehen.
 

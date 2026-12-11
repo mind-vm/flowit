@@ -184,8 +184,10 @@ Plugin `status` (additiv, nur mit installiertem Plugin): `statuschange` und `sta
 
 Umhängen (seit Etappe 3, P39): `reconnectstart` `{ edge, end }` (`end` = gezogenes Ende), `reconnect`
 `{ edge, prev, next }` (gültig, vor dem `edge.update`), `reconnectend` `{ edge, end, result }`, siehe
-[Edge umhängen](#edge-umhängen). Reserviert (Typen vorhanden, noch nicht ausgelöst): `subflowenter` und `subflowleave`
-`{ flowId, path }` (Navigation in Subflows).
+[Edge umhängen](#edge-umhängen).
+
+Plugin `subflows` (P42): `subflowenter` `{ flowId, path }` nach dem Öffnen eines Unter-Flows, `subflowleave`
+`{ flowId, path }` je verlassener Ebene (`path` = Pfad danach), siehe [Unter-Flows](subflows.md).
 
 ## Tastatur
 

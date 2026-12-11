@@ -4,8 +4,19 @@ import { docShot, expect, test } from './fixtures';
 test.describe('agent-recipes', () => {
   test('alle Rezepte bauen auf, ohne Konsolenfehler', async ({ page, consoleErrors }) => {
     await page.goto('/examples/agent-recipes/');
-    await expect(page.locator('.flowit')).toHaveCount(9);
-    for (const id of ['#a-form', '#r-b', '#r-c', '#r-d', '#r-e', '#r-f', '#r-g', '#r-h', '#r-i']) {
+    await expect(page.locator('.flowit')).toHaveCount(10);
+    for (const id of [
+      '#a-form',
+      '#r-b',
+      '#r-c',
+      '#r-d',
+      '#r-e',
+      '#r-f',
+      '#r-g',
+      '#r-h',
+      '#r-i',
+      '#r-j',
+    ]) {
       await expect(page.locator(`${id} .flowit-node`).first()).toBeVisible();
     }
     expect(consoleErrors).toEqual([]);
@@ -102,6 +113,26 @@ test.describe('agent-recipes', () => {
     ]);
     expect(dl.suggestedFilename()).toBe('flow.png');
     await expect(page.locator('#i-log')).toHaveText(/^flow\.png, \d+ bytes$/);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('j: Subflow oeffnen per Doppelklick, Breadcrumb fuehrt zurueck, save speichert', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.goto('/examples/agent-recipes/');
+    const sub = page.locator('#r-j .flowit-node[data-id="chk"]');
+    await expect(sub.locator('.flowit-handle[data-handle="in"]')).toBeAttached();
+    await expect(page.locator('#r-j .flowit-edge-path[d]')).toHaveCount(1);
+    await sub.locator('.flowit-bp-title').dblclick();
+    await expect(page.locator('#j-log')).toHaveText('root / check');
+    await expect(page.locator('#r-j .flowit-node[data-id="test"]')).toBeVisible();
+    await page.locator('#r-j nav.flowit-subflows button').click();
+    await expect(page.locator('#j-log')).toHaveText('root');
+    const saved = await page.evaluate(() =>
+      Object.keys((window as unknown as { recipes: { j: { docs: object } } }).recipes.j.docs),
+    );
+    expect(saved).toEqual(['check', 'root']);
     expect(consoleErrors).toEqual([]);
   });
 

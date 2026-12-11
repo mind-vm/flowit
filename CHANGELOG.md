@@ -6,9 +6,22 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 ## Unveröffentlicht
 
 ### Neu
+- Plugin `subflows` (P42, FL-68/FL-70): Node-Typ `subflow` verweist mit `data.flowId` auf ein eigenes Dokument, das der
+  Host über `resolve(flowId)` liefert und über `save(flowId, json)` speichert. Doppelklick, Enter oder Knopf am Node
+  öffnet es in derselben Editor-Instanz; Breadcrumb (`nav` mit `ol.breadcrumb`, oben links, im eigenen Container oder
+  aus) und Alt+Pfeil hoch führen zurück. `subflow-input`/`subflow-output` im Unter-Flow bestimmen die Pins am
+  Subflow-Node (Blueprint-Pin-Typen werden durchgereicht); beim Verlassen und mit `refresh()` aktualisiert, Edges an
+  entfallenen Pins werden entfernt. `save` vor jedem Wechsel (Fehler: Ebene bleibt, `onError`, Ansage), Viewport und
+  Undo je Ebene, Zyklen werden abgelehnt. API `enter`, `leave`, `goTo`, `path`, `refresh`; Events `subflowenter` und
+  `subflowleave` werden ausgelöst. Demo `examples/subflows/`, Doku `docs/subflows.md`, Rezept (j).
+- Plugin `history`: `snapshot()` und `restore(s)` sichern und setzen den Undo-/Redo-Stand (Typ `HistorySnapshot`).
 - Web Component: Plugin-Tokens `routing` und `export` im Attribut `plugins` (mit der Core-Datei nachgeladen), neues
   Attribut `default-edge-type` (Option `defaultEdgeType`, z. B. `orthogonal`). Mit `export` stehen `toSVG()`,
   `toSVGString()`, `toPNG()` und `download(name)` am Element. Demo `examples/web-component/routing.html`.
+
+### Geändert
+- Größenbudget `flowit.iife.js` (alle Plugins in einer Datei) 75 → 80 kB gzip: mit `subflows` ca. 75,3 kB. Core-, CSS- und
+  Plugin-Grenzen unverändert.
 
 ### Behoben
 - Reconnect per Tastatur (`R`/`Shift+R`, Pfeile/Tab): Nodes, die das Culling nie gemountet hat, fehlten als Kandidaten.

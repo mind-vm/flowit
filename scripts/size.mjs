@@ -24,7 +24,7 @@ const discoverPlugins = () => {
 
 const budgets = [
   { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 31 * kB }, // FL-75
-  { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 75 * kB }, // FL-76 (vorher 70 kB): seit P40 `export` ca. 71,6 kB
+  { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 80 * kB }, // P42 (vorher 75 kB, FL-76): mit `subflows` ca. 75,3 kB
   { label: 'CSS', file: 'flowit.css', max: 7 * kB },
 ];
 

@@ -1,0 +1,44 @@
+/* flowit plugin subflows: Breadcrumb (Tabler .breadcrumb) und Oeffnen-Knopf; Nodes nutzen flowit-bp-*. */
+.flowit-subflows {
+  font-family: var(--flowit-font, inherit);
+  font-size: var(--flowit-font-size, 0.875rem);
+}
+.flowit-subflows.is-top-left {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: calc(100% - 24px);
+  padding: 0.375rem 0.75rem;
+  color: var(--flowit-node-color);
+  background: var(--flowit-node-bg);
+  border: 1px solid var(--flowit-node-border);
+  border-radius: var(--flowit-node-radius);
+  box-shadow: var(--flowit-node-shadow);
+}
+.flowit-subflows-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.flowit-subflows-list > li + li::before {
+  content: "/";
+  padding-right: 0.25rem;
+  opacity: 0.6;
+}
+.flowit-subflows-link,
+.flowit-subflow-open {
+  padding: 0;
+  font: inherit;
+  color: var(--flowit-accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.flowit-subflows-link:hover { text-decoration: underline; }
+.flowit-subflows-link:focus-visible,
+.flowit-subflow-open:focus-visible { outline: none; box-shadow: var(--flowit-focus-ring); }
+.flowit-subflows.is-busy { opacity: 0.6; }
+.flowit-subflow-open { margin-left: auto; min-width: 1.5rem; min-height: 1.5rem; }

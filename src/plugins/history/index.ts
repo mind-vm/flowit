@@ -8,9 +8,9 @@
 
 import { translator } from '../../i18n.ts';
 import type { FlowChange, FlowContext, FlowPlugin } from '../../types.ts';
-import { createHistoryStack } from './stack.ts';
+import { createHistoryStack, type HistorySnapshot } from './stack.ts';
 
-export { createHistoryStack, mergeChanges } from './stack.ts';
+export { createHistoryStack, type HistorySnapshot, mergeChanges } from './stack.ts';
 
 const TEXTS = {
   en: { 'history.undo': 'Undone', 'history.redo': 'Redone' },
@@ -38,6 +38,10 @@ export interface HistoryPlugin extends FlowPlugin {
   undo(): boolean;
   redo(): boolean;
   clear(): void;
+  /** Kopie des Undo-/Redo-Stands (z. B. je Ebene im Plugin `subflows`, das nach `fromJSON` `restore` ruft). */
+  snapshot(): HistorySnapshot;
+  /** Setzt den Stand aus `snapshot()` wieder ein (nach `fromJSON` desselben Dokuments). */
+  restore(s: HistorySnapshot): void;
   /** Hoert auf Aenderungen von `canUndo`/`canRedo`; liefert die Abmeldung. */
   subscribe(cb: (state: HistoryState) => void): () => void;
 }
@@ -78,6 +82,11 @@ export function history(options: HistoryOptions = {}): HistoryPlugin {
     redo: () => !!ctx && !ctx.store.readonly.peek() && step(stack.redo(), t('history.redo')),
     clear() {
       stack.clear();
+      notify();
+    },
+    snapshot: () => stack.snapshot(),
+    restore(s) {
+      stack.restore(s);
       notify();
     },
     subscribe(cb) {

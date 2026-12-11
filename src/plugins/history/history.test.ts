@@ -133,4 +133,24 @@ describe('history-Plugin', () => {
     key({ key: 'y' });
     expect(flow.getNode('a')?.position.x).toBe(5);
   });
+  it('snapshot/restore setzt den Stand nach fromJSON wieder ein (Undo je Ebene)', () => {
+    const { flow, h } = setup();
+    flow.updateNode('a', { position: { x: 5, y: 5 } });
+    flow.updateNode('a', { position: { x: 9, y: 9 } });
+    h.undo();
+    const snap = h.snapshot();
+    const json = flow.toJSON();
+    flow.fromJSON(json);
+    expect(h.canUndo()).toBe(false);
+    h.restore(snap);
+    expect(h.canUndo()).toBe(true);
+    expect(h.canRedo()).toBe(true);
+    h.redo();
+    expect(flow.getNode('a')?.position.x).toBe(9);
+    h.undo();
+    h.undo();
+    expect(flow.getNode('a')?.position.x).toBe(0);
+    // Der Snapshot ist eine Kopie: spaetere Schritte aendern ihn nicht.
+    expect(snap.undo).toHaveLength(1);
+  });
 });

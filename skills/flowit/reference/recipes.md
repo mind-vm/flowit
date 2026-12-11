@@ -320,3 +320,42 @@ document.getElementById('i-png').addEventListener('click', () =>
 // As a Blob (upload, preview): const blob = await flow.toPNG({ pixelRatio: window.devicePixelRatio });
 // As markup for a report: const svgText = flow.toSVGString({ background: false });
 ```
+
+## (j) Subflows with breadcrumb (subflows plugin)
+
+A `subflow` node points to another document (`data.flowId`). Double-click, Enter or the ↗ button opens it in the same
+editor; the breadcrumb (top left) or Alt+ArrowUp goes back. The host loads (`resolve`) and stores (`save`) each level;
+`save` runs before every switch. `subflow-input`/`subflow-output` nodes inside become the pins of the subflow node.
+The page has a `<code id="j-log">` with the current path.
+
+```js
+// (j) Subflows: a node opens another document in the same editor; breadcrumb leads back.
+const { createFlow, plugins } = Flowit;
+const docs = { // host storage: one FlowJSON per flowId (in a real app: fetch/PUT)
+  check: { version: 1, viewport: { x: 0, y: 0, zoom: 1 }, edges: [
+    { id: 'c1', source: 'in', sourceHandle: 'out', target: 'test', targetHandle: 'in' },
+    { id: 'c2', source: 'test', sourceHandle: 'out', target: 'out', targetHandle: 'in' },
+  ], nodes: [
+    { id: 'in', type: 'subflow-input', position: { x: 0, y: 0 }, data: { label: 'Order' } },
+    { id: 'test', type: 'default', position: { x: 220, y: 0 }, data: { label: 'Test stock' } },
+    { id: 'out', type: 'subflow-output', position: { x: 440, y: 0 }, data: { label: 'Approved' } },
+  ] },
+};
+const hist = plugins.history.history();
+const sf = plugins.subflows.subflows({
+  resolve: (flowId) => structuredClone(docs[flowId]), // may return a Promise
+  save: (flowId, json) => { docs[flowId] = json; },   // throw to stay on the level
+  history: hist, // undo per level
+});
+const flow = createFlow(document.getElementById('r-j'), {
+  plugins: [hist, sf], fitView: true,
+  nodes: [
+    { id: 'shop', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Shop' } },
+    { id: 'chk', type: 'subflow', position: { x: 240, y: 0 }, data: { flowId: 'check', label: 'Check order' } },
+  ],
+});
+// Pins come from subflow-input/-output nodes: fill them now, then connect to pin 'in' (= input node ID).
+sf.refresh().then(() => flow.addEdges({ id: 'e1', source: 'shop', sourceHandle: 'out', target: 'chk', targetHandle: 'in' }));
+flow.on('subflowenter', ({ path }) => { document.getElementById('j-log').textContent = path.join(' / '); });
+flow.on('subflowleave', ({ path }) => { document.getElementById('j-log').textContent = path.join(' / '); });
+```

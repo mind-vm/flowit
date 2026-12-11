@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Web Component mit Go-Engine (SSE, nur JSON)</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Web Component: Go-Engine per SSE, nur JSON</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          <code>&lt;flowit-editor blueprint plugins="runner"&gt;</code> gegen den Beispielserver <code>flowit-run</code>.
+          Alle Runner-Optionen stehen als JSON in <code>data-plugin-options</code>: Lauf per <code>startUrl</code>
+          anlegen, Strom unter <code>url</code>, Stopp/Schritt/Weiter per <code>controlUrl</code>
+          (<code>{runId}</code> und <code>{cmd}</code> ersetzt der Runner). Keine Funktion, kein eigener Transport.
+          Server: <code>go run ./go/engine/ws/cmd/flowit-run -allow-origin <span id="origin"></span></code>; anderer
+          Server per <code>?server=http://host:port</code>. Zurück zur <a href="../runner/go.html">Runner-Demo mit Go-Engine</a>.
+        </p>
+        <div class="btn-list mb-2 align-items-center">
+          <button id="run" class="btn btn-primary" type="button">Ausführen</button>
+          <button id="step" class="btn" type="button">Schritt</button>
+          <button id="stop" class="btn btn-danger" type="button">Stopp</button>
+          <span class="ms-2">Zustand: <code id="state">idle</code></span>
+          <span class="ms-2">Ergebnis: <strong id="result">–</strong></span>
+        </div>
+        <flowit-editor id="ed" blueprint plugins="runner" fit-view aria-label="Blueprint mit Go-Engine" height="420px">
+          <script type="application/json" data-pin-types>[{ "id": "exec", "label": "Ausführung" }, { "id": "number", "label": "Zahl" }]</script>
+          <script type="application/json">
+              {
+                "version": 1,
+                "nodes": [
+                  {"id": "start", "type": "blueprint", "position": {"x": 0, "y": 0}, "data": {"op": "start", "title": "Bei Start", "subtitle": "Event", "color": "blue", "pins": [{"id": "then", "kind": "source", "side": "right", "dataType": "exec", "label": ""}]}},
+                  {"id": "a", "type": "blueprint", "position": {"x": 0, "y": 140}, "data": {"op": "const", "title": "Zahl A", "color": "indigo", "pins": [{"id": "value", "kind": "target", "side": "left", "dataType": "number", "label": "Wert"},{"id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "Zahl"}], "fields": [{"pin": "value", "kind": "number"}], "values": {"value": 6}}},
+                  {"id": "b", "type": "blueprint", "position": {"x": 0, "y": 270}, "data": {"op": "const", "title": "Zahl B", "color": "indigo", "pins": [{"id": "value", "kind": "target", "side": "left", "dataType": "number", "label": "Wert"},{"id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "Zahl"}], "fields": [{"pin": "value", "kind": "number"}], "values": {"value": 7}}},
+                  {"id": "mul", "type": "blueprint", "position": {"x": 260, "y": 180}, "data": {"op": "mul", "title": "Multiplizieren", "subtitle": "rein", "color": "cyan", "pins": [{"id": "x", "kind": "target", "side": "left", "dataType": "number", "label": "A"},{"id": "y", "kind": "target", "side": "left", "dataType": "number", "label": "B"},{"id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "A·B"}]}},
+                  {"id": "slow", "type": "blueprint", "position": {"x": 520, "y": 0}, "data": {"op": "slow", "title": "Verdoppeln", "subtitle": "dauert", "color": "purple", "pins": [{"id": "exec", "kind": "target", "side": "left", "dataType": "exec", "label": ""},{"id": "value", "kind": "target", "side": "left", "dataType": "number", "label": "Wert"},{"id": "then", "kind": "source", "side": "right", "dataType": "exec", "label": ""},{"id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "Doppelt"}]}},
+                  {"id": "check", "type": "blueprint", "position": {"x": 800, "y": 0}, "data": {"op": "check", "title": "Prüfen", "subtitle": "Wert ≤ Grenze", "color": "orange", "pins": [{"id": "exec", "kind": "target", "side": "left", "dataType": "exec", "label": ""},{"id": "value", "kind": "target", "side": "left", "dataType": "number", "label": "Wert"},{"id": "limit", "kind": "target", "side": "left", "dataType": "number", "label": "Grenze"},{"id": "then", "kind": "source", "side": "right", "dataType": "exec", "label": ""},{"id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "Wert"}], "fields": [{"pin": "limit", "kind": "number"}], "values": {"limit": 100}}},
+                  {"id": "show", "type": "blueprint", "position": {"x": 1080, "y": 0}, "data": {"op": "show", "title": "Ergebnis", "subtitle": "Ausgabe", "color": "green", "pins": [{"id": "exec", "kind": "target", "side": "left", "dataType": "exec", "label": ""},{"id": "value", "kind": "target", "side": "left", "dataType": "number", "label": "Wert"},{"id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "Ergebnis"}]}}
+                ],
+                "edges": [
+                  {"id": "x1", "source": "start", "sourceHandle": "then", "target": "slow", "targetHandle": "exec"},
+                  {"id": "x2", "source": "slow", "sourceHandle": "then", "target": "check", "targetHandle": "exec"},
+                  {"id": "x3", "source": "check", "sourceHandle": "then", "target": "show", "targetHandle": "exec"},
+                  {"id": "d1", "source": "a", "sourceHandle": "out", "target": "mul", "targetHandle": "x"},
+                  {"id": "d2", "source": "b", "sourceHandle": "out", "target": "mul", "targetHandle": "y"},
+                  {"id": "d3", "source": "mul", "sourceHandle": "out", "target": "slow", "targetHandle": "value"},
+                  {"id": "d4", "source": "slow", "sourceHandle": "out", "target": "check", "targetHandle": "value"},
+                  {"id": "d5", "source": "check", "sourceHandle": "out", "target": "show", "targetHandle": "value"}
+                ],
+                "viewport": { "x": 0, "y": 0, "zoom": 1 }
+              }
+          </script>
+          <script type="application/json" data-plugin-options>
+            {
+              "runner": {
+                "transport": "sse",
+                "url": "http://localhost:8787/runs/stream",
+                "startUrl": "http://localhost:8787/runs/",
+                "controlUrl": "http://localhost:8787/runs/{runId}/{cmd}",
+                "lockWhileRunning": true,
+                "outputBadge": true
+              }
+            }
+          </script>
+        </flowit-editor>
+      </div>
+    </div>
+    <script>
+      // Nur für Demo und Tests: `?server=` tauscht den Server im JSON aus, bevor die Komponente es liest.
+      const server = new URLSearchParams(location.search).get('server');
+      const opts = document.querySelector('#ed script[data-plugin-options]');
+      if (server) opts.textContent = opts.textContent.replaceAll('http://localhost:8787', server.replace(/\/$/, ''));
+      document.getElementById('origin').textContent = location.origin;
+    </script>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const ed = document.getElementById('ed');
+      const $ = (id) => document.getElementById(id);
+      const done = (r) => {
+        $('result').textContent = r.ok ? String(r.outputs.show?.out) : `Fehler: ${r.error}`;
+      };
+      const begin = () => {
+        if (ed.runState === 'idle') $('result').textContent = '…';
+      };
+      $('run').addEventListener('click', () => { begin(); ed.run().then(done); });
+      $('step').addEventListener('click', () => { begin(); ed.step().then(done); });
+      $('stop').addEventListener('click', () => ed.stop());
+      ed.addEventListener('flowit:runstatechange', (e) => { $('state').textContent = e.detail.state; });
+    </script>
+  </body>
+</html>

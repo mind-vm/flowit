@@ -119,6 +119,7 @@ runner({
   engine,                      // für 'local'
   url: (req) => '/runs?...',   // für 'sse'/'websocket' (Text oder Funktion der Anfrage)
   control: (cmd, runId) => {}, // Rückkanal für 'sse': 'stop' | 'step' | 'resume'
+  controlUrl: '/runs/{runId}/{cmd}', // nur 'sse', JSON-tauglich statt control: Befehl per POST; control hat Vorrang
   startUrl: '/runs/',          // nur 'sse': Lauf vorher per POST anlegen (große Flows), dann Strom `url?runId=…`
   lockWhileRunning: false,     // readonly während des Laufs, danach vorheriger Wert
   clearOnRun: true,            // vor jedem Lauf alle Status löschen
@@ -144,7 +145,7 @@ die Engine; Änderungen danach wirken erst im nächsten Lauf.
 Kontexte Zeit + Zufall) und schickt sie in der Anfrage mit (`RunRequest.runId`); Engine und Server übernehmen sie. So
 tragen Steuerbefehle schon vor `run.start` die richtige ID (Einzelschritt: `step()` geht direkt nach dem Start an die
 Engine). Antwortet eine Engine mit einer eigenen ID (ältere Server), gilt die aus ihrer ersten Nachricht, auch für
-`control` und WebSocket-Befehle.
+`control`/`controlUrl` und WebSocket-Befehle.
 
 **Mit `subflows`:** Der Runner merkt sich den Status seines Laufs je Node und Edge. Angezeigt wird er nur auf der Ebene,
 auf der der Lauf gestartet wurde; wechselt man während (oder nach) dem Lauf in einen Unter-Flow, entfernt er seine Status
@@ -165,8 +166,9 @@ flow.on('runmessage', (m) => { if (m.type === 'node.status') console.log(m.id, m
 
 Token `runner` im Attribut `plugins`; es bringt `status` mit und, beim Transport `local` (Default), die Referenz-Engine
 (Token `engine`, mit der Core-Datei nachgeladen). Optionen aus JSON per `data-plugin-options` unter `runner`
-(`transport`, `url`, `startUrl`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`); Funktionen (eigener Transport, `control`,
-`url(req)`, `outputBadge(id, outputs)`) gibt es nur über JavaScript mit `createFlow`. Die Node-Typen der Engine setzt der
+(`transport`, `url`, `startUrl`, `controlUrl`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`); Funktionen (eigener
+Transport, `control`, `url(req)`, `controlUrl(cmd, runId)`, `outputBadge(id, outputs)`) gibt es nur über JavaScript mit
+`createFlow`. Die Node-Typen der Engine setzt der
 Host per Property `engineNodeTypes` (Funktionen); sie wird bei jedem Lauf gelesen, kann also jederzeit gesetzt werden.
 
 ```html
@@ -184,9 +186,10 @@ Host per Property `engineNodeTypes` (Funktionen); sie wird bei jedem Lauf gelese
 ```
 
 Am Element: `run(inputs?)`, `step(inputs?)`, `stop()`, `runState`. Mit Server statt lokaler Engine:
-`{ "runner": { "transport": "sse", "startUrl": "/runs/", "url": "/runs/stream" } }` (dann wird `engine` nicht geladen;
-Stopp und Einzelschritt über SSE brauchen `control`, also JavaScript). Demo:
-`examples/web-component/subflows-runner.html`.
+`{ "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }`
+(dann wird `engine` nicht geladen). Stopp, Einzelschritt und Weiter gehen per POST an `controlUrl`, ganz ohne
+JavaScript-Funktion (seit 0.5.1; vorher brauchte SSE dafür `control`). Demos: `examples/web-component/subflows-runner.html`
+(lokal), `examples/web-component/runner-go.html` (Go-Server, nur JSON).
 
 ## Transporte
 
@@ -212,18 +215,30 @@ dem Server gibt es auf zwei Wegen:
 POST ist für Flows, die nicht in eine URL passen (Browser, Proxys und der Go-Server begrenzen Header auf wenige KB bis
 1 MiB). Lehnt der Server den POST ab, endet der Lauf mit `run.error` `start failed: HTTP <status>`; ist er nicht
 erreichbar, mit `connection lost`. Bricht der Strom vor `run.end`/`run.error` ab (auch 4xx/5xx beim Öffnen), endet der
-Lauf mit `run.error` `connection lost` (laufende Nodes `skipped`). SSE hat keinen Rückkanal: `stop()`, `step()` und
-`resume()` rufen `control(cmd, runId)` auf (z. B. `fetch('/runs/' + runId + '/stop', { method: 'POST' })`), der Server
-meldet das Ende über den Strom. `control` kann vor dem POST-Ende und vor `run.start` kommen (Einzelschritt); der Server
-muss einen solchen Befehl kurz halten, bis der Lauf steht (Go: `ControlWait`). Ohne `control` beendet `stop()` den Lauf
-lokal (`stopped`) und schließt den Strom; `step()` wirft.
+Lauf mit `run.error` `connection lost` (laufende Nodes `skipped`).
+
+**Steuerung:** SSE hat keinen Rückkanal; `stop()`, `step()` und `resume()` (`run()` im Einzelschritt) gehen auf einem
+dieser Wege an den Server, der das Ende über den Strom meldet:
+
+| Option | Client | Server |
+|---|---|---|
+| `controlUrl` (Text, JSON-tauglich) | `fetch(url, { method: 'POST' })` ohne Body; `{runId}` und `{cmd}` (`stop`, `step`, `resume`) ersetzt der Runner URL-kodiert (`encodeURIComponent`), z. B. `'/runs/{runId}/{cmd}'` | `POST /{runId}/{cmd}`: 2xx angenommen (Go: 204) |
+| `controlUrl(cmd, runId)` (Funktion) | wie oben, die Funktion liefert die URL (Werte roh, Kodierung ist Sache der Funktion) | wie oben |
+| `control(cmd, runId)` (Funktion) | beliebig (eigene Header, Body, Bibliothek); hat Vorrang vor `controlUrl` | frei |
+
+Schlägt ein Befehl an `controlUrl` fehl, schließt der Runner den Strom (der Server stoppt den Lauf dann selbst) und
+beendet den Lauf: `stop` mit `run.error` `stopped`, `step`/`resume` mit `control failed: HTTP <status>` (kein 2xx) bzw.
+`connection lost` (Netz). Fehler einer eigenen `control`-Funktion behandelt der Host selbst. Steuerbefehle können vor
+dem POST-Ende und vor `run.start` kommen (Einzelschritt); der Server muss einen solchen Befehl kurz halten, bis der Lauf
+steht (Go: `ControlWait`). Ohne `control` und `controlUrl` beendet `stop()` den Lauf lokal (`stopped`) und schließt den
+Strom; `step()` wirft.
 
 ```js
 runner({
   transport: 'sse',
   startUrl: '/runs/',              // POST { runId, flow, inputs, step }
   url: '/runs/stream',             // GET /runs/stream?runId=…
-  control: (cmd, runId) => fetch(`/runs/${encodeURIComponent(runId)}/${cmd}`, { method: 'POST' }),
+  controlUrl: '/runs/{runId}/{cmd}', // POST /runs/<ID>/stop|step|resume
 });
 ```
 

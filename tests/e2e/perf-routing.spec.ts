@@ -32,7 +32,12 @@ const stopLongTasks = (page: Page) =>
   page.evaluate(() => {
     const w = window as unknown as W;
     w.__po.disconnect();
-    return { longTasks: w.__lt.length, maxLongTaskMs: Math.round(Math.max(0, ...w.__lt)) };
+    // Die fuenf laengsten Tasks (ms) zur Diagnose auf langsameren Rechnern.
+    const top = [...w.__lt]
+      .sort((a, b) => b - a)
+      .slice(0, 5)
+      .map(Math.round);
+    return { longTasks: w.__lt.length, maxLongTaskMs: Math.round(Math.max(0, ...w.__lt)), top };
   });
 
 const pending = (page: Page) => page.evaluate(() => (window as unknown as W).routing.pending);

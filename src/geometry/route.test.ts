@@ -141,6 +141,51 @@ describe('route', () => {
     // Das mittlere Stueck liegt auf einer Nebenspur
     expect(second.some((p) => p.y === 12 || p.y === 28)).toBe(true);
   });
+
+  it('belegte Segmente anderer Linien kosten nichts, Ueberlappung auf derselben Linie schon', () => {
+    const first = route(base) as XY[];
+    // Gleiche Linie, aber ausserhalb des Weges (links der Quelle) und auf einer anderen Linie: kein Aufschlag
+    const elsewhere = route({
+      ...base,
+      spread: 8,
+      taken: [
+        [-300, 20, -100, 20],
+        [100, 60, 400, 60],
+        [250, -100, 250, -50],
+      ],
+    });
+    expect(elsewhere).toEqual(first);
+    // Teilweise Ueberlappung auf derselben Linie: Nebenspur
+    const partly = route({ ...base, spread: 8, taken: [[130, 20, 370, 20]] }) as XY[];
+    expect(partly).not.toEqual(first);
+  });
+
+  it('dichtes Raster mit vielen belegten Segmenten: rechtwinklig, ohne Node zu kreuzen', () => {
+    // 25 Zeilen x 3 Spalten wie in der Lastprobe; die Edge laeuft von unten links nach oben rechts.
+    const obstacles: Rect[] = [];
+    for (let c = 0; c < 3; c++)
+      for (let r = 0; r < 25; r++)
+        obstacles.push({ x: c * 220, y: r * 110, width: 140, height: 38 });
+    const taken: [number, number, number, number][] = [];
+    for (let k = 0; k < 200; k++) {
+      const y = (k % 25) * 110 + 19;
+      taken.push([140, y, 180 + (k % 7), y], [180 + (k % 7), y, 180 + (k % 7), y + 110]);
+    }
+    const req: RouteRequest = {
+      source: { x: 140, y: 24 * 110 + 19 },
+      sourceSide: 'right',
+      target: { x: 440, y: 19 },
+      targetSide: 'left',
+      obstacles,
+      taken,
+      spread: 6,
+    };
+    const pts = route(req) as XY[];
+    expect(pts[0]).toEqual(req.source);
+    expect(pts[pts.length - 1]).toEqual(req.target);
+    expect(orthogonal(pts)).toBe(true);
+    for (const o of obstacles) expect(crosses(pts, o)).toBe(false);
+  });
 });
 
 describe('Hilfen', () => {

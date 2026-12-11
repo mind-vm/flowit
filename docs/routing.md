@@ -56,10 +56,16 @@ Ein Cache-Eintrag je Endpunkt-Schlüssel hält Pfad, Suchbereich und die IDs der
 Signal, das der Pfad-Computed der Edge mitliest; wird ein Eintrag neu berechnet und ändert sich das Ergebnis, weckt das
 genau diese Edge. Treffer liefern dasselbe Ergebnisobjekt, daher zeichnet keine unbetroffene Edge neu.
 
-Fehlende Einträge werden sofort geroutet, solange je Task 8 ms reichen (die Edges eines gezogenen Nodes); darüber gibt es
+Fehlende Einträge werden sofort geroutet, solange je Task 4 ms reichen (die Edges eines gezogenen Nodes); darüber gibt es
 vorerst `smoothstep`, der Rest folgt per `requestIdleCallback` (sonst `setTimeout`) in Stücken von etwa 8 ms. Gemessen
 (`tests/e2e/perf-routing.spec.ts`, 1.000 Edges über je ein Hindernis, alle gemountet): kein Long Task über 50 ms beim
-ersten Routen, beim Neuberechnen aller Edges und beim Ziehen eines Hindernisses samt Neuberechnung danach.
+ersten Routen, beim Neuberechnen aller Edges und beim Ziehen eines Hindernisses samt Neuberechnung danach, auch auf
+langsameren CPUs (geprüft mit 4-facher CPU-Drosselung und auf einem ausgelasteten Linux-Server).
+
+Ein einzelnes `route()` muss deutlich unter dem Stückbudget bleiben, denn die Zeit wird nur zwischen zwei Routings
+geprüft. Deshalb trägt `route()` gesperrte Gitterstrecken vorab je Hindernis nur in dessen Rahmen ein und sucht belegte
+Segmente (`taken`) je Linie statt in der ganzen Liste. Teuerster Fall der Lastprobe (Edge über 25 Zeilen, 75 Hindernisse,
+gut 200 belegte Segmente): etwa 2 ms statt 25 ms.
 
 Grenzen: sehr große Suchbereiche (lange Edges über viele Nodes) werden teurer; ab `maxObstacles` gilt `smoothstep`.
 Ungenutzte Einträge (gecullte Edges) bleiben als begrenzter Vorrat im Cache, damit Pannen sie nicht neu routen muss.

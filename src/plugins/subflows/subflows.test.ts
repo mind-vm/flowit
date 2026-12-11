@@ -132,6 +132,24 @@ describe('subflows', () => {
     expect(sf.rootJSON().nodes.map((n) => n.id)).toEqual(['s', 'n']);
   });
 
+  it('reset: speichert die Ebene, zurueck zur Wurzel mit neuem Dokument, subflowleave je Ebene', async () => {
+    const { f, sf, saved, events, hist } = setup();
+    f.updateNode('n', { position: { x: -300, y: 0 } });
+    await sf.enter('A');
+    await sf.enter('B');
+    sf.reset({
+      version: 1,
+      viewport: vp,
+      nodes: [{ id: 'z', type: 'default', position: { x: 0, y: 0 }, data: {} }],
+      edges: [],
+    });
+    expect(sf.path()).toEqual(['root']);
+    expect(f.getNodes().map((n) => n.id)).toEqual(['z']);
+    expect(events.slice(-2)).toEqual(['leave B root/A', 'leave A root']);
+    await vi.waitFor(() => expect(saved).toEqual(['root', 'A', 'B']));
+    expect(hist.canUndo()).toBe(true); // Undo-Stand der Wurzel ist zurueck
+  });
+
   it('Sprung ueber zwei Ebenen speichert Zwischenebene nur bei neuen Pins', async () => {
     const { f, sf, saved, events } = setup();
     await sf.enter('A');

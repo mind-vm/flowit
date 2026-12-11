@@ -88,6 +88,57 @@ for (const theme of ['light', 'dark']) {
     await expect.poll(() => events(page)).toContain('subflowerror:cycle calc');
   });
 
+  test(`value setzen im Unter-Flow: save der Ebene, Wurzel mit neuem Dokument (${theme})`, async ({
+    page,
+    consoleErrors,
+  }) => {
+    await open(page, theme);
+    await page.locator('#enter').click();
+    await expect.poll(() => path(page)).toEqual(['root', 'calc']);
+    // Im Unter-Flow etwas aendern, damit `save` den Stand mitnimmt.
+    await page.evaluate(() =>
+      (
+        document.getElementById('ed') as Ed & { flow: { addNodes(n: unknown): void } }
+      ).flow.addNodes({
+        id: 'neu',
+        type: 'default',
+        position: { x: 0, y: 200 },
+        data: { label: 'Neu' },
+      }),
+    );
+    await page.evaluate(() => {
+      const ed = document.getElementById('ed') as unknown as { value: unknown };
+      ed.value = {
+        version: 1,
+        nodes: [
+          { id: 'x', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Vom Server' } },
+        ],
+        edges: [],
+        viewport: { x: 0, y: 0, zoom: 1 },
+      };
+    });
+    expect(await path(page)).toEqual(['root']);
+    await expect(page.locator('#ed nav.flowit-subflows .breadcrumb-item')).toHaveCount(1);
+    await expect(page.locator('#ed nav.flowit-subflows [aria-current="page"]')).toHaveText(
+      'Hauptablauf',
+    );
+    await expect(page.locator('#ed .flowit-node')).toHaveCount(1);
+    await expect(page.locator('#ed .flowit-node[data-id="x"]')).toBeVisible();
+    const field = await page.locator('#ed input[name="flow"]').inputValue();
+    expect(JSON.parse(field).nodes.map((n: { id: string }) => n.id)).toEqual(['x']);
+    await expect
+      .poll(() => page.evaluate(() => (window as never as { saved: string[] }).saved))
+      .toEqual(['root', 'calc']);
+    const calc = await page.evaluate(() =>
+      (window as never as { docs: { calc: { nodes: { id: string }[] } } }).docs.calc.nodes.map(
+        (n) => n.id,
+      ),
+    );
+    expect(calc).toContain('neu');
+    expect(await events(page)).toEqual(['subflowenter:calc', 'subflowleave:calc']);
+    expect(consoleErrors).toEqual([]);
+  });
+
   test(`run() mit local-Engine: Status, Badge, runmessage und runstatechange (${theme})`, async ({
     page,
     consoleErrors,

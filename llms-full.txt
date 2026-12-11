@@ -430,7 +430,8 @@ await sf.refresh(); // fill data.pins from the subflows (else on first leave)
 - Viewport per level is remembered; first open of a subflow fits the view (`fitView: false` keeps the JSON viewport). Undo per
   level needs `history` (snapshot/restore); undo never crosses levels.
 - Cycles (flowId already in `sf.path()`) are rejected with `onError({ code: 'cycle' })`. Texts: `subflows.*` keys via `messages`.
-- Creating a subflow node (or changing its `data.flowId`) to a flow in the path fires `subflowerror` `cycle` (node stays). `sf.rootJSON()` = root document.
+- Creating a subflow node (or changing its `data.flowId`) to a flow in the path fires `subflowerror` `cycle` (node stays). `sf.rootJSON()` = root document;
+  `sf.reset(json?)` = back to the root level at once (saves the current level, loads `json`).
 - Web component: token `subflows`, property `subflowResolver = { resolve, save?, title? }`, methods `enterSubflow(id, title?)`, `leaveSubflow(n?)`,
   `subflowPath()`; `data-plugin-options` `{"subflows":{"breadcrumb":"top-left"|"none"|"#cssSelector","rootId":"root"}}`. Details: docs/subflows.md.
 
@@ -531,7 +532,8 @@ Language follows `lang` of the element or an ancestor.
 Children: start document as `<script type="application/json">` (no nonce needed, never executed), pin types `data-pin-types`, plugin options
 `data-plugin-options` (keyed by token). Properties: `value` (FlowJSON object or string; get/set), `flow` (Flow instance, `null` until attached), `nodeTypes`,
 `messages` (rebuilds), `readonly`. Status methods when `status` is on; `toSVG`, `toSVGString`, `toPNG`, `download` when `export` is on;
-`subflowResolver`, `enterSubflow`, `leaveSubflow`, `subflowPath` with `subflows` (then `value` and the hidden field always hold the root document);
+`subflowResolver`, `enterSubflow`, `leaveSubflow`, `subflowPath` with `subflows` (then `value` and the hidden field always hold the root document;
+setting `value` inside a subflow saves that level via `save`, returns to the root level and loads the document there);
 `engineNodeTypes`, `run`, `step`, `stop`, `runState` with `runner`. The element builds after parsing; setting an observed attribute rebuilds it from the current document.
 Form use: the hidden input `name` always has the current JSON (it is submitted with the form); read it with `new FormData(form).get('flow')`.
 

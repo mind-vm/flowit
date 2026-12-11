@@ -80,6 +80,14 @@ describe('<flowit-editor> subflows', () => {
     expect(JSON.parse(input?.value ?? '{}').nodes[0].id).toBe('s');
     expect(await el.leaveSubflow()).toBe(true);
     expect(saved).toEqual(['main', 'A']);
+    // `value` setzen gilt dem Start-Dokument: in einem Unter-Flow sichern und zur Wurzel.
+    expect(await el.enterSubflow('A')).toBe(true);
+    const current = el.value; // wie `el.value = el.value` eines Hosts
+    el.value = current;
+    expect(el.subflowPath()).toEqual(['main']);
+    expect(el.flow?.getNode('s')).toBeTruthy();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(saved).toEqual(['main', 'A', 'main', 'A']);
     expect(events).toContain('subflowenter:A');
   });
 

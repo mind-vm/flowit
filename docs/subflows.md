@@ -66,6 +66,7 @@ await sf.refresh(); // Pins aller Subflow-Nodes aus den Unter-Flows holen (sonst
 | `path()` | Flow-IDs von der Wurzel bis zur aktuellen Ebene |
 | `refresh()` | lädt die Unter-Flows aller Subflow-Nodes der Ebene und gleicht deren Pins an (ein ChangeSet, ein Undo-Schritt); liefert die Zahl der Changes |
 | `rootJSON()` | Start-Dokument: auf der Wurzelebene der aktuelle Stand, sonst der Stand beim Hinabsteigen (Pins erst nach dem Zurückkehren aktuell) |
+| `reset(json?)` | sofort zur Wurzelebene: `save` der aktuellen Ebene (ohne Warten, Fehler als `subflowerror`), Undo-Stand der Wurzel, lädt `json` (Default: gemerkter Stand der Wurzel), `subflowleave` je Ebene; Pins gleicht erst `refresh()` an |
 
 Events am Flow: `subflowenter` `{ flowId, path }` nach dem Öffnen, `subflowleave` `{ flowId, path }` je verlassener Ebene
 (`path` = Pfad danach; ein Sprung über zwei Ebenen löst zwei aus), `subflowerror` `{ code, flowId, error? }` bei jedem
@@ -122,7 +123,10 @@ ein CSS-Selektor für einen eigenen Container des Hosts).
 
 Am Element: `enterSubflow(flowId, title?)`, `leaveSubflow(levels?)`, `subflowPath()`; Events `flowit:subflowenter`,
 `flowit:subflowleave`, `flowit:subflowerror`. `value` und das versteckte Feld (`name`) enthalten **immer das
-Start-Dokument** (in einem Unter-Flow den Stand beim Hinabsteigen), die Unter-Flows gehen über `save`. Ein Neuaufbau des
+Start-Dokument** (in einem Unter-Flow den Stand beim Hinabsteigen), die Unter-Flows gehen über `save`. Ebenso gilt
+**Setzen** von `value` immer dem Start-Dokument: in einem Unter-Flow sichert das Element zuerst die aktuelle Ebene per
+`save` (ohne zu warten; ein Fehler kommt als `subflowerror`), wechselt sofort zur Wurzelebene (`subflowleave` je Ebene,
+Undo-Stand der Wurzel) und lädt dort das neue Dokument. `el.value = el.value` ist damit harmlos. Ein Neuaufbau des
 Elements (geändertes Attribut) in einem Unter-Flow speichert dessen Stand noch per `save` und beginnt wieder auf der
 Wurzelebene. Demo: `examples/web-component/subflows-runner.html`.
 - Texte: Schlüssel `subflows.*` über `messages` überschreibbar (`subflows.nav`, `subflows.root`, `subflows.open` …).

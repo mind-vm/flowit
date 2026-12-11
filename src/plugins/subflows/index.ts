@@ -115,6 +115,13 @@ export interface SubflowsPlugin extends FlowPlugin {
    * erst nach dem Zurueckkehren aktuell). Fuer Formularfelder und `value` der Web Component.
    */
   rootJSON(): FlowJSON;
+  /**
+   * Sofort zurueck zur Wurzelebene (ohne Warten, auch fuer `value` der Web Component): speichert die aktuelle Ebene per
+   * `save` (Fehler: `subflowerror`, der Wechsel bleibt), stellt den Undo-Stand der Wurzel her und laedt `json`
+   * (Default: der gemerkte Stand der Wurzel). `subflowleave` je verlassener Ebene. Pins der Subflow-Nodes gleicht erst
+   * `refresh()` an.
+   */
+  reset(json?: FlowJSON): void;
 }
 
 interface Level {
@@ -273,6 +280,31 @@ export function subflows(options: SubflowsOptions): SubflowsPlugin {
       (levels.length > 1 ? levels[0]?.json : undefined) ?? (ctx as FlowContext).flow.toJSON(),
 
     enter: (flowId, title) => enter(flowId, title),
+
+    reset(json) {
+      const c = ctx;
+      if (!c) return;
+      const root = levels[0] as Level;
+      if (levels.length > 1) {
+        const cur = levels[levels.length - 1] as Level;
+        const data = c.flow.toJSON();
+        void Promise.resolve()
+          .then(() => options.save?.(cur.flowId, data))
+          .catch((error) => fail('save', cur.flowId, error));
+      }
+      const doc = json ?? root.json ?? c.flow.toJSON();
+      // Je verlassener Ebene der Pfad danach (wie bei `goTo`).
+      const ids = api.path();
+      const left = ids
+        .slice(1)
+        .reverse()
+        .map((flowId, i) => ({ flowId, path: ids.slice(0, ids.length - 1 - i) }));
+      levels = [root];
+      load(doc, root.hist);
+      root.json = undefined;
+      root.hist = undefined;
+      for (const e of left) c.emit('subflowleave', e);
+    },
 
     leave: (n = 1) => api.goTo(levels.length - 1 - n),
 

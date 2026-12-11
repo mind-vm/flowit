@@ -48,7 +48,9 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 - Events `runmessage`, `runstatechange` (jetzt `{ state, prev, runId }`) und `subflowerror` (`{ code, flowId, error? }`) in
   `FlowEventMap`, typisiert und als `flowit:<name>` am Element. `RunnerEventMap` bleibt als veralteter Alias.
 - Plugin `subflows`: meldet einen Zyklus auch beim Anlegen eines Subflow-Nodes (oder Ändern von `data.flowId`), dessen
-  `flowId` im Pfad steht (`subflowerror` mit `code: 'cycle'`, der Node bleibt); neue Methode `rootJSON()`.
+  `flowId` im Pfad steht (`subflowerror` mit `code: 'cycle'`, der Node bleibt); neue Methoden `rootJSON()` und `reset(json?)`
+  (sofort zur Wurzelebene, vorher `save` der aktuellen Ebene). In der Web Component gilt das Setzen von `value` damit wie das
+  Lesen immer dem Start-Dokument.
 
 ### Geändert
 - Größenbudget `flowit.iife.js` (alle Plugins in einer Datei) 75 → 84 kB gzip: mit `subflows`, `runner` und `engine` ca. 79,6 kB,

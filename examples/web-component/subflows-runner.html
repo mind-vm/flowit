@@ -108,9 +108,12 @@
           viewport: { x: 0, y: 0, zoom: 1 },
         },
       };
+      window.docs = docs;
+      window.saved = [];
       ed.subflowResolver = {
         resolve: (flowId) => structuredClone(docs[flowId]),
         save: (flowId, json) => {
+          window.saved.push(flowId);
           if (flowId !== 'root') docs[flowId] = json;
         },
       };

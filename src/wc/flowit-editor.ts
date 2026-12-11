@@ -299,7 +299,10 @@ export class FlowitEditorElement extends HTMLElement {
     return sf && sf.path().length > 1 ? sf.rootJSON() : flow.toJSON();
   }
 
-  /** Aktuelles Dokument (FlowJSON; mit `subflows` immer das Start-Dokument). Setzen laedt es (JSON-String oder Objekt). */
+  /**
+   * Aktuelles Dokument (FlowJSON; mit `subflows` immer das Start-Dokument). Setzen laedt es (JSON-String oder Objekt),
+   * in einem Unter-Flow nach `save` der Ebene auf der Wurzelebene.
+   */
   get value(): FlowJSON {
     return this.#flow ? this.#rootJSON(this.#flow) : (this.#doc ?? structuredClone(EMPTY));
   }
@@ -307,7 +310,9 @@ export class FlowitEditorElement extends HTMLElement {
     const doc = typeof v === 'string' ? this.#parse(v, 'value') : v;
     if (!doc) return;
     if (this.#flow) {
-      this.#flow.fromJSON(doc);
+      // Symmetrisch zum Lesen: gilt immer dem Start-Dokument; in einem Unter-Flow vorher sichern und zur Wurzel.
+      if (this.subflowPath().length > 1) this.#subflows?.reset(doc);
+      else this.#flow.fromJSON(doc);
       this.#syncInput();
     } else this.#doc = doc;
   }

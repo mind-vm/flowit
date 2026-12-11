@@ -30,10 +30,24 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 - Konformitätsfälle `tests/engine-cases/*.json` (13 Fälle) als sprachneutrale Spezifikation, auch für eine Go-Engine;
   README legt Optionen (`step`, `steps`, `stopAt`), Test-Operationen und Vergleichsregeln fest.
 - `RunMessage` und `RunMessageType` als Typen aus dem Core-Einstieg exportiert.
+- Web Component (P45a): Plugin-Tokens `subflows`, `runner` und `engine` (mit der Core-Datei nachgeladen; `runner` bringt
+  `status` und beim Transport `local` auch `engine` mit). Property `subflowResolver` (`{ resolve, save?, title? }`) und
+  Methoden `enterSubflow`, `leaveSubflow`, `subflowPath`; `value` und das versteckte Feld enthalten in einem Unter-Flow das
+  Start-Dokument. Property `engineNodeTypes` (Node-Typen der Referenz-Engine) und Methoden `run`, `step`, `stop`,
+  Getter `runState`; Runner-Optionen aus JSON (`transport`, `url`, `lockWhileRunning`, `clearOnRun`, `outputBadge`).
+  Subflow-Optionen `breadcrumb` (`top-left`, `none`, CSS-Selektor), `rootId`, `rootTitle`, `fitView` per `data-plugin-options`.
+  Demo `examples/web-component/subflows-runner.html`, Rezept (l) im Skill.
+- Web Component: Blueprint-Optionen (`palette`, `quickAddKey`, `allowCycles`, `reroute`) unter `blueprint` in
+  `data-plugin-options`. Damit öffnet `reconnect-to-empty="palette"` im Element das Suchmenü.
+- Events `runmessage`, `runstatechange` (jetzt `{ state, prev, runId }`) und `subflowerror` (`{ code, flowId, error? }`) in
+  `FlowEventMap`, typisiert und als `flowit:<name>` am Element. `RunnerEventMap` bleibt als veralteter Alias.
+- Plugin `subflows`: meldet einen Zyklus auch beim Anlegen eines Subflow-Nodes (oder Ändern von `data.flowId`), dessen
+  `flowId` im Pfad steht (`subflowerror` mit `code: 'cycle'`, der Node bleibt); neue Methode `rootJSON()`.
 
 ### Geändert
-- Größenbudget `flowit.iife.js` (alle Plugins in einer Datei) 75 → 80 kB gzip: mit `subflows`, `runner` und `engine` ca. 79,6 kB. Core-, CSS- und
-  Plugin-Grenzen unverändert.
+- Größenbudget `flowit.iife.js` (alle Plugins in einer Datei) 75 → 84 kB gzip: mit `subflows`, `runner` und `engine` ca. 79,6 kB,
+  mit der Web Component dafür (P45a) ca. 80,4 kB. Core-Budget (ESM und `flowit.core.iife.js`) 31 → 32 kB: die Web Component
+  ist Teil des Cores (ca. 30,0 bzw. 31,2 kB). CSS- und Plugin-Grenzen unverändert.
 
 ### Behoben
 - Reconnect per Tastatur (`R`/`Shift+R`, Pfeile/Tab): Nodes, die das Culling nie gemountet hat, fehlten als Kandidaten.

@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Web Component mit subflows, runner und Palette</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          <code>&lt;flowit-editor plugins="controls history subflows runner"&gt;</code>: Unter-Flows über die Property
+          <code>subflowResolver</code>, Läufe mit der Referenz-Engine über <code>engineNodeTypes</code> und
+          <code>run()</code>. Doppelklick auf „Berechnung“ öffnet den Unter-Flow; dort führt „Zurück zum Hauptablauf“ in
+          einen Zyklus (<code>flowit:subflowerror</code>). Zurück zur <a href="./">Web Component</a>.
+        </p>
+        <div class="mb-2 d-flex flex-wrap gap-2 align-items-center">
+          <button type="button" class="btn btn-primary" id="run">Ausführen</button>
+          <button type="button" class="btn" id="step">Einzelschritt</button>
+          <button type="button" class="btn" id="stop">Stopp</button>
+          <button type="button" class="btn" id="enter">Unter-Flow öffnen</button>
+          <button type="button" class="btn" id="leave">Zurück</button>
+          <span class="text-secondary">Zustand: <strong id="state">idle</strong></span>
+          <span class="text-secondary">Pfad: <strong id="path">root</strong></span>
+        </div>
+        <form id="form">
+          <flowit-editor id="ed" name="flow" fit-view aria-label="Ablauf mit Unter-Flow" plugins="controls history subflows runner" height="380px">
+            <script type="application/json">
+              {
+                "version": 1,
+                "nodes": [
+                  { "id": "a", "type": "default", "position": { "x": 0, "y": 40 }, "data": { "label": "Zahl", "op": "num" } },
+                  { "id": "b", "type": "default", "position": { "x": 220, "y": 40 }, "data": { "label": "Verdoppeln", "op": "double" } },
+                  { "id": "c", "type": "default", "position": { "x": 440, "y": 40 }, "data": { "label": "Ausgabe", "op": "show" } },
+                  { "id": "s", "type": "subflow", "position": { "x": 220, "y": 180 }, "data": { "flowId": "calc", "label": "Berechnung" } }
+                ],
+                "edges": [
+                  { "id": "ab", "source": "a", "sourceHandle": "out", "target": "b", "targetHandle": "in" },
+                  { "id": "bc", "source": "b", "sourceHandle": "out", "target": "c", "targetHandle": "in" }
+                ],
+                "viewport": { "x": 0, "y": 0, "zoom": 1 }
+              }
+            </script>
+            <script type="application/json" data-plugin-options>{ "runner": { "lockWhileRunning": true, "outputBadge": true } }</script>
+          </flowit-editor>
+        </form>
+        <h2 class="h4 mt-3">Events am Element</h2>
+        <pre id="log" class="small" aria-live="off"></pre>
+
+        <h2 class="h4 mt-4">Blueprint mit Palette</h2>
+        <p class="text-secondary">
+          <code>&lt;flowit-editor blueprint reconnect-to-empty="palette"&gt;</code>, Vorlagen in
+          <code>data-plugin-options</code> unter <code>blueprint.palette</code>: Edge auswählen und ein Ende ins Leere
+          ziehen öffnet das Suchmenü.
+        </p>
+        <flowit-editor id="bp" blueprint fit-view reconnect-to-empty="palette" aria-label="Blueprint mit Palette" height="320px">
+          <script type="application/json" data-pin-types>[{ "id": "exec", "label": "Ausführung" }, { "id": "number", "label": "Zahl" }]</script>
+          <script type="application/json">
+            {
+              "version": 1,
+              "nodes": [
+                { "id": "n1", "type": "blueprint", "position": { "x": 0, "y": 0 }, "data": { "title": "Zahl", "color": "indigo", "pins": [{ "id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "Wert" }] } },
+                { "id": "n2", "type": "blueprint", "position": { "x": 320, "y": 0 }, "data": { "title": "Anzeigen", "color": "green", "pins": [{ "id": "in", "kind": "target", "side": "left", "dataType": "number", "label": "Wert" }] } }
+              ],
+              "edges": [{ "id": "e1", "source": "n1", "sourceHandle": "out", "target": "n2", "targetHandle": "in" }],
+              "viewport": { "x": 0, "y": 0, "zoom": 1 }
+            }
+          </script>
+          <script type="application/json" data-plugin-options>
+            {
+              "blueprint": {
+                "palette": [
+                  { "id": "add", "title": "Addieren", "category": "Mathe", "keywords": ["plus", "summe"], "data": { "title": "Addieren", "color": "cyan", "pins": [{ "id": "a", "kind": "target", "side": "left", "dataType": "number", "label": "A" }, { "id": "b", "kind": "target", "side": "left", "dataType": "number", "label": "B" }, { "id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "Summe" }] } },
+                  { "id": "neg", "title": "Negieren", "category": "Mathe", "data": { "title": "Negieren", "color": "cyan", "pins": [{ "id": "in", "kind": "target", "side": "left", "dataType": "number", "label": "Wert" }, { "id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "Ergebnis" }] } }
+                ]
+              }
+            }
+          </script>
+        </flowit-editor>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const ed = document.getElementById('ed');
+      const $ = (id) => document.getElementById(id);
+
+      // Ablage der Unter-Flows beim Host (hier im Speicher; sonst fetch).
+      const docs = {
+        calc: {
+          version: 1,
+          nodes: [
+            { id: 'in', type: 'subflow-input', position: { x: 0, y: 0 }, data: { label: 'x' } },
+            { id: 'mul', type: 'default', position: { x: 200, y: 0 }, data: { label: 'Mal drei' } },
+            { id: 'out', type: 'subflow-output', position: { x: 400, y: 0 }, data: { label: 'y' } },
+            { id: 'loop', type: 'subflow', position: { x: 200, y: 140 }, data: { flowId: 'root', label: 'Zurück zum Hauptablauf' } },
+          ],
+          edges: [
+            { id: 'e1', source: 'in', sourceHandle: 'out', target: 'mul', targetHandle: 'in' },
+            { id: 'e2', source: 'mul', sourceHandle: 'out', target: 'out', targetHandle: 'in' },
+          ],
+          viewport: { x: 0, y: 0, zoom: 1 },
+        },
+      };
+      ed.subflowResolver = {
+        resolve: (flowId) => structuredClone(docs[flowId]),
+        save: (flowId, json) => {
+          if (flowId !== 'root') docs[flowId] = json;
+        },
+      };
+      // Node-Typen der Engine (Name = data.op bzw. Node-Typ).
+      ed.engineNodeTypes = {
+        num: () => 21,
+        double: async ({ in: x }, ctx) => {
+          await new Promise((r) => setTimeout(r, 150));
+          ctx.progress(1);
+          return x * 2;
+        },
+        show: ({ in: x }) => x,
+        subflow: () => ({}),
+      };
+
+      const log = $('log');
+      const write = (line) => {
+        log.textContent += `${line}\n`;
+      };
+      window.events = [];
+      for (const name of ['runstatechange', 'runmessage', 'subflowenter', 'subflowleave', 'subflowerror']) {
+        ed.addEventListener(`flowit:${name}`, (e) => {
+          const d = e.detail;
+          const text =
+            name === 'runmessage' ? `${d.type}${d.id ? ` ${d.id}` : ''}${d.status ? ` ${d.status}` : ''}`
+            : name === 'runstatechange' ? d.state
+            : name === 'subflowerror' ? `${d.code} ${d.flowId}`
+            : d.flowId;
+          window.events.push(`${name}:${text}`);
+          write(`flowit:${name}  ${text}`);
+          if (name === 'runstatechange') $('state').textContent = d.state;
+          if (name.startsWith('subflow')) $('path').textContent = ed.subflowPath().join(' › ');
+        });
+      }
+      $('run').addEventListener('click', () => {
+        log.textContent = '';
+        ed.run().then((r) => write(r.ok ? `Ergebnis: ${r.outputs.c?.out}` : `Fehler: ${r.error}`));
+      });
+      $('step').addEventListener('click', () => ed.step());
+      $('stop').addEventListener('click', () => ed.stop());
+      $('enter').addEventListener('click', () => ed.enterSubflow('calc'));
+      $('leave').addEventListener('click', () => ed.leaveSubflow());
+    </script>
+  </body>
+</html>

@@ -7,7 +7,8 @@
  * - Oeffnen per Doppelklick, Enter oder Knopf am Node; zurueck per Breadcrumb (`nav > ol.breadcrumb`) oder Alt+Pfeil
  *   hoch. Vor jedem Wechsel `save` der aktuellen Ebene; schlaegt es fehl, bleibt die Ebene (`onError`, Ansage).
  * - Dokumenttausch ueber `flow.fromJSON`; Viewport je Ebene gemerkt, Undo je Ebene ueber `history.snapshot/restore`.
- * - Zyklen (Flow-ID schon im Pfad) werden abgelehnt. Events `subflowenter`/`subflowleave`.
+ * - Zyklen (Flow-ID schon im Pfad) werden beim Oeffnen abgelehnt und beim Anlegen eines Subflow-Nodes gemeldet.
+ * - Events `subflowenter`/`subflowleave`/`subflowerror`.
  */
 
 import { translator } from '../../i18n.ts';
@@ -109,6 +110,11 @@ export interface SubflowsPlugin extends FlowPlugin {
   path(): string[];
   /** Laedt die Unter-Flows aller Subflow-Nodes der Ebene und gleicht deren Pins an (ein ChangeSet); Anzahl Changes. */
   refresh(): Promise<number>;
+  /**
+   * Start-Dokument: auf der Wurzelebene der aktuelle Stand, sonst der Stand beim Hinabsteigen (Pins der Subflow-Nodes
+   * erst nach dem Zurueckkehren aktuell). Fuer Formularfelder und `value` der Web Component.
+   */
+  rootJSON(): FlowJSON;
 }
 
 interface Level {
@@ -144,7 +150,9 @@ export function subflows(options: SubflowsOptions): SubflowsPlugin {
   const fail = (code: SubflowError['code'], flowId: string, error?: unknown) => {
     console.warn(`[flowit] subflows: ${code} "${flowId}"`, error ?? '');
     say(`subflows.err.${code}`, { title: titleOf(flowId) });
-    options.onError?.({ code, flowId, ...(error === undefined ? {} : { error }) });
+    const e: SubflowError = { code, flowId, ...(error === undefined ? {} : { error }) };
+    options.onError?.(e);
+    ctx?.emit('subflowerror', e);
   };
 
   const render = () => {
@@ -251,9 +259,18 @@ export function subflows(options: SubflowsOptions): SubflowsPlugin {
       return true;
     });
 
+  /** Neuer bzw. geaenderter Subflow-Node, dessen `flowId` im Pfad liegt; nicht waehrend eines Ebenenwechsels. */
+  const checkCycle = (n: { type?: string; data?: unknown }) => {
+    const id = (n.data as SubflowNodeData | undefined)?.flowId;
+    if (!busy && n.type === SUBFLOW && id && isCycle(api.path(), id)) fail('cycle', id);
+  };
+
   const api: SubflowsPlugin = {
     name: 'subflows',
     path: () => levels.map((l) => l.flowId),
+
+    rootJSON: () =>
+      (levels.length > 1 ? levels[0]?.json : undefined) ?? (ctx as FlowContext).flow.toJSON(),
 
     enter: (flowId, title) => enter(flowId, title),
 
@@ -361,6 +378,11 @@ export function subflows(options: SubflowsOptions): SubflowsPlugin {
           if (flow.getNode(el.dataset.id)?.type !== SUBFLOW) return false;
           open(el.dataset.id);
           return true;
+        }),
+        // Zyklus beim Anlegen (oder Umbiegen von `data.flowId`): melden; Oeffnen lehnt `enter` ohnehin ab.
+        flow.on('nodeadd', ({ node }) => checkCycle(node)),
+        flow.on('nodeupdate', ({ node, fields }) => {
+          if (node && fields.includes('data')) checkCycle(node);
         }),
         c.keymap.register('Alt+ArrowUp', () => {
           if (levels.length < 2) return false;

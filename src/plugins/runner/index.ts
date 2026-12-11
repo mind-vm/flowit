@@ -5,12 +5,12 @@
  * - Eingehende Nachrichten landen im Plugin `status` (Node-/Edge-Status, Meldung, Fortschritt); Ausgabewerte in
  *   `outputs`. Laufzustand bleibt ausserhalb des Dokuments (keine Changes, kein Undo).
  * - `run(inputs?)`, `stop()`, `step()`, `state` (`idle|running|paused`); `lockWhileRunning` setzt `readonly`.
- * - Events am Flow: `runmessage` (jede gueltige Nachricht) und `runstatechange` (`{ state, prev }`).
+ * - Events am Flow (`FlowEventMap`): `runmessage` (jede gueltige Nachricht) und `runstatechange` (`{ state, prev, runId }`).
  */
 
 import type { EngineInputs } from '../../engine/engine.ts';
 import { isRunMessage, type NodeStatus, type RunMessage } from '../../engine/protocol.ts';
-import type { Flow, FlowContext, FlowPlugin } from '../../types.ts';
+import type { Flow, FlowContext, FlowEventMap, FlowPlugin } from '../../types.ts';
 import type { StatusApi } from '../status/index.ts';
 import {
   type Control,
@@ -84,11 +84,8 @@ export interface RunnerApi {
 
 export interface RunnerPlugin extends FlowPlugin, RunnerApi {}
 
-/** Typen der Runner-Events (`flow.on('runmessage', …)`); nicht in `FlowEventMap`. */
-export interface RunnerEventMap {
-  runmessage: RunMessage;
-  runstatechange: { state: RunnerState; prev: RunnerState };
-}
+/** @deprecated Die Runner-Events stehen seit P45a in `FlowEventMap`; dies ist nur noch ein Alias. */
+export type RunnerEventMap = Pick<FlowEventMap, 'runmessage' | 'runstatechange'>;
 
 const badgeText = (o: Record<string, unknown>): string => {
   const t = Object.values(o)
@@ -109,7 +106,6 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
     name: 'runner',
     install(flow: Flow, ctx: FlowContext) {
       const st = flow as Flow & Partial<StatusApi>;
-      const emit = ctx.emit as (name: string, payload: unknown) => void;
       let state: RunnerState = 'idle';
       let runId: string | undefined;
       let outputs: RunOutputs = {};
@@ -129,7 +125,7 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
         if (next === state) return;
         const prev = state;
         state = next;
-        emit('runstatechange', { state, prev });
+        ctx.emit('runstatechange', { state, prev, runId });
       };
 
       const end = (ok: boolean, error?: string) => {
@@ -172,7 +168,7 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
           outputs[m.id] = o;
         }
         options.onMessage?.(m);
-        emit('runmessage', m);
+        ctx.emit('runmessage', m);
         if (m.type === 'run.end') end(true);
         else if (m.type === 'run.error') end(false, m.message);
         else sync();

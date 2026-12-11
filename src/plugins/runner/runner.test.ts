@@ -48,10 +48,13 @@ const make = (opts: RunnerOptions = {}, withStatus = true, n = nodes, e = edges)
   }) as FlowWithStatus;
   const states: RunnerState[] = [];
   const msgs: RunMessage[] = [];
-  const on = flow.on as unknown as (n: string, cb: (e: any) => void) => () => void;
-  on('runstatechange', (ev) => states.push(ev.state));
-  on('runmessage', (m) => msgs.push(m));
-  return { flow, r, states, msgs };
+  const runIds: (string | undefined)[] = [];
+  flow.on('runstatechange', (ev) => {
+    states.push(ev.state);
+    runIds.push(ev.runId);
+  });
+  flow.on('runmessage', (m) => msgs.push(m));
+  return { flow, r, states, msgs, runIds };
 };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -61,7 +64,7 @@ afterEach(() => {
 
 describe('runner (local)', () => {
   it('schreibt Status, Ausgaben und Events; Ergebnis mit Fehler', async () => {
-    const { flow, r, states, msgs } = make({ outputBadge: true });
+    const { flow, r, states, msgs, runIds } = make({ outputBadge: true });
     const res = await r.run();
     expect(res).toMatchObject({
       ok: false,
@@ -77,6 +80,8 @@ describe('runner (local)', () => {
     expect(msgs[0]?.type).toBe('run.start');
     expect(r.state).toBe('idle');
     expect(r.runId).toBe(msgs[0]?.runId);
+    // `running` kommt vor `run.start` (noch ohne runId), `idle` mit der ID des beendeten Laufs.
+    expect(runIds).toEqual([undefined, msgs[0]?.runId]);
   });
 
   it('lockWhileRunning setzt readonly und stellt den vorigen Wert wieder her', async () => {

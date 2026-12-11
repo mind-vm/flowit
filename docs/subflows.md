@@ -54,7 +54,7 @@ await sf.refresh(); // Pins aller Subflow-Nodes aus den Unter-Flows holen (sonst
 | `breadcrumb` | `'top-left'` | `'top-left'` (in `.flowit-ui`), ein eigenes `HTMLElement` des Hosts oder `false` |
 | `history` | – | Instanz des Plugins `history`: Undo-Verlauf je Ebene |
 | `fitView` | `true` | erstes Öffnen eines Unter-Flows passt den Ausschnitt ein; danach gilt der gemerkte Viewport |
-| `onError(e)` | – | `{ code: 'save' \| 'resolve' \| 'cycle', flowId, error? }` |
+| `onError(e)` | – | `{ code: 'save' \| 'resolve' \| 'cycle', flowId, error? }`; dasselbe kommt als Event `subflowerror` |
 
 ## API und Events
 
@@ -65,9 +65,11 @@ await sf.refresh(); // Pins aller Subflow-Nodes aus den Unter-Flows holen (sonst
 | `goTo(index)` | springt zur Ebene `index` des Pfads (0 = Start-Dokument) |
 | `path()` | Flow-IDs von der Wurzel bis zur aktuellen Ebene |
 | `refresh()` | lädt die Unter-Flows aller Subflow-Nodes der Ebene und gleicht deren Pins an (ein ChangeSet, ein Undo-Schritt); liefert die Zahl der Changes |
+| `rootJSON()` | Start-Dokument: auf der Wurzelebene der aktuelle Stand, sonst der Stand beim Hinabsteigen (Pins erst nach dem Zurückkehren aktuell) |
 
 Events am Flow: `subflowenter` `{ flowId, path }` nach dem Öffnen, `subflowleave` `{ flowId, path }` je verlassener Ebene
-(`path` = Pfad danach; ein Sprung über zwei Ebenen löst zwei aus). Jeder Wechsel ist ein `flow.fromJSON` und damit ein
+(`path` = Pfad danach; ein Sprung über zwei Ebenen löst zwei aus), `subflowerror` `{ code, flowId, error? }` bei jedem
+Fehler (zusätzlich zu `onError`). Jeder Wechsel ist ein `flow.fromJSON` und damit ein
 `changes`-Event mit dem neuen Dokument.
 
 ## Verhalten
@@ -86,14 +88,41 @@ Events am Flow: `subflowenter` `{ flowId, path }` nach dem Öffnen, `subflowleav
 - **Undo je Ebene** (mit `history`): Beim Hinabsteigen wird der Verlauf der Ebene gesichert (`history.snapshot()`) und
   beim Zurückkehren wiederhergestellt (`restore`). Ein erneut geöffneter Unter-Flow bekommt seinen Verlauf nur zurück, wenn
   `resolve` dasselbe Dokument liefert wie beim Verlassen. Undo wirkt nie über Ebenen hinweg. Ohne `history` kein Undo.
-- **Zyklen:** Steht die `flowId` schon im Pfad (A enthält B enthält A), wird das Öffnen abgelehnt (`onError` mit
-  `code: 'cycle'`, Ansage, `console.warn`).
+- **Zyklen:** Steht die `flowId` schon im Pfad (A enthält B enthält A), wird das Öffnen abgelehnt (`onError` und
+  `subflowerror` mit `code: 'cycle'`, Ansage, `console.warn`). Wird ein Subflow-Node angelegt (oder seine `data.flowId`
+  geändert), dessen `flowId` im Pfad steht, kommt dieselbe Meldung; der Node bleibt (Undo entfernt ihn). Beim Laden einer
+  Ebene wird nicht gemeldet.
 - **A11y:** Breadcrumb als `nav` mit `aria-label` („Pfad der Unter-Flows“), Liste `ol.breadcrumb` (Tabler), aktuelle
   Ebene mit `aria-current="page"`, frühere Ebenen als Buttons. Wechsel und Fehler werden über die Live-Region angesagt.
 - Status (Plugin `status`), Auswahl und Laufzeitzustand gehören zur Ebene und gehen beim Wechsel verloren.
 
-## Grenzen
+## Als Web Component
 
-- Nur per JavaScript; Web-Component-Attribut folgt (P45).
-- Zyklen werden beim Öffnen erkannt, nicht beim Anlegen eines Subflow-Nodes.
+Token `subflows` im Attribut `plugins` (mit der Core-Datei nachgeladen). Laden und Speichern sind Funktionen und kommen
+daher über die Property `subflowResolver` (`{ resolve(flowId), save?(flowId, json), title?(flowId, json) }`); sie wird
+erst beim Öffnen gelesen und kann jederzeit gesetzt werden. Ohne Resolver scheitert das Öffnen mit
+`flowit:subflowerror` (`code: 'resolve'`). Mit dem Token `history` gilt Undo je Ebene. Weitere Optionen per
+`data-plugin-options` unter `subflows`: `rootId`, `rootTitle`, `fitView` und `breadcrumb` (`"top-left"`, `"none"` oder
+ein CSS-Selektor für einen eigenen Container des Hosts).
+
+```html
+<form hx-post="/save" hx-trigger="change">
+  <flowit-editor id="ed" name="flow" plugins="controls history subflows">
+    <script type="application/json">{ "version": 1, "nodes": [{ "id": "s", "type": "subflow", "position": { "x": 0, "y": 0 }, "data": { "flowId": "order", "label": "Bestellung" } }], "edges": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } }</script>
+    <script type="application/json" data-plugin-options>{ "subflows": { "breadcrumb": "#crumbs" } }</script>
+  </flowit-editor>
+</form>
+<script>
+  document.getElementById('ed').subflowResolver = {
+    resolve: (id) => fetch(`/flows/${id}`).then((r) => r.json()),
+    save: (id, json) => id === 'root' ? undefined : fetch(`/flows/${id}`, { method: 'PUT', body: JSON.stringify(json) }),
+  };
+</script>
+```
+
+Am Element: `enterSubflow(flowId, title?)`, `leaveSubflow(levels?)`, `subflowPath()`; Events `flowit:subflowenter`,
+`flowit:subflowleave`, `flowit:subflowerror`. `value` und das versteckte Feld (`name`) enthalten **immer das
+Start-Dokument** (in einem Unter-Flow den Stand beim Hinabsteigen), die Unter-Flows gehen über `save`. Ein Neuaufbau des
+Elements (geändertes Attribut) in einem Unter-Flow speichert dessen Stand noch per `save` und beginnt wieder auf der
+Wurzelebene. Demo: `examples/web-component/subflows-runner.html`.
 - Texte: Schlüssel `subflows.*` über `messages` überschreibbar (`subflows.nav`, `subflows.root`, `subflows.open` …).

@@ -72,6 +72,23 @@ kommen beim Umhängen nicht. Das Umhängen selbst ist ein `edge.update` (`edgeup
 über `{ ok: false, reason, code }` einen eigenen Code liefern. Auf die Fläche losgelassen ist keine Ablehnung
 (`connectend` mit `connection: null`).
 
+### Plugins: Unter-Flows und Läufe
+
+Nur mit installiertem Plugin `subflows` bzw. `runner` (in der Web Component die Tokens `subflows`/`runner`).
+
+| Name | Wann | Nutzlast | Transient | Abbrechbar |
+|---|---|---|---|---|
+| `subflowenter` | ein Unter-Flow wurde geöffnet | `{ flowId, path }` | nein | nein |
+| `subflowleave` | je verlassener Ebene | `{ flowId, path }` (`path` danach) | nein | nein |
+| `subflowerror` | Wechsel gescheitert oder Zyklus | `{ code, flowId, error? }`, `code`: `save`, `resolve`, `cycle` | nein | nein |
+| `runmessage` | jede gültige Nachricht des Laufprotokolls | `RunMessage` (`run.start`, `node.status`, `edge.status`, `node.output`, `run.end`, `run.error`) | nein | nein |
+| `runstatechange` | Laufzustand gewechselt | `{ state, prev, runId }`, `state`: `idle`, `running`, `paused` | nein | nein |
+
+`subflowerror` mit `code: 'cycle'` kommt beim Öffnen einer Ebene, die schon im Pfad steht (abgelehnt), und beim Anlegen
+eines Subflow-Nodes, dessen `flowId` im Pfad steht (nur gemeldet, der Node bleibt). `runstatechange` mit `running` kommt
+vor `run.start`, `runId` ist dann noch `undefined`; nach `run.end`/`run.error` folgt `idle`. Details:
+[subflows.md](subflows.md), [runner.md](runner.md).
+
 ### Ziehen und Ansicht
 
 | Name | Wann | Nutzlast | Transient | Abbrechbar |

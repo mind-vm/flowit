@@ -3,6 +3,16 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+### Behoben
+- Handles sitzen mittig auf der Außenkante des Nodes, Resize-Griffe auf der Außenkante des Auswahlrahmens. Vorher
+  lagen beide um die jeweilige Rahmenbreite innen und waren bei Zoom gegeneinander versetzt.
+- `nodeResizer`: Nodes lassen sich nicht mehr kleiner ziehen als ihr Inhalt (neue Option `fitContent`, Default `true`).
+
+### Neu
+- Token `--flowit-node-border-width` (Default `1px`).
+
 ## 0.2.0 – 2026-12-10
 
 Etappe 2 (P22 bis P37): große Flows, Blueprint-Komfort, Format-Werkzeuge, Layout, Status und Laden in Teilen. Details und

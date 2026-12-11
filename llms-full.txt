@@ -260,7 +260,7 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
 - `helper-lines`: `helperLines({ tolerance })`: alignment guides and snapping while dragging.
 - `node-toolbar`: `nodeToolbar({ render(el, node, ctx), position: 'top', align: 'center', offset: 8, visible: 'single'|'selected'|'always', filter, label })`
   (helper `toolbarButton({ label, icon, onClick, danger })`): action bar at a node. `render` is required.
-- `node-resizer`: `nodeResizer({ minWidth: 60, minHeight: 30, maxWidth, maxHeight, visible: 'selected'|'always', resizable(node), limits(node) })`: resize handles.
+- `node-resizer`: `nodeResizer({ minWidth: 60, minHeight: 30, maxWidth, maxHeight, visible: 'selected'|'always', resizable(node), limits(node), fitContent: true })`: resize handles. With `fitContent` (default) a node never gets smaller than its content (min-content width, content height at that width); `false` allows overflow.
 - `clipboard({ offset: 24, pasteAtPointer: true, generateId })`: Mod+C/X/V/D; API `copy()`, `cut()`, `paste(pos)`, `duplicate()`, `hasContent()`.
   Pasted data is foreign input: new IDs, only edges between copied nodes.
 - `context-menu`: `contextMenu({ items(info), selectOnOpen: true })`: right-click menu for node, edge, pane. `items` returns
@@ -394,7 +394,7 @@ Form use: the hidden input `name` always has the current JSON (it is submitted w
 Styling goes only through CSS variables `--flowit-*` whose defaults point to Tabler `--tblr-*` with fallbacks; one file `flowit.css`, no injected styles.
 Dark mode follows `[data-bs-theme="dark"]` on `<html>` or an ancestor (like Tabler); set it before first paint to avoid flashes.
 Tokens: `--flowit-bg`, `--flowit-grid-color`, `--flowit-grid-gap`, `--flowit-node-bg`, `--flowit-node-color`, `--flowit-node-border`,
-`--flowit-node-radius`, `--flowit-node-shadow`, `--flowit-accent`, `--flowit-danger`, `--flowit-edge-color`, `--flowit-edge-width`,
+`--flowit-node-border-width`, `--flowit-node-radius`, `--flowit-node-shadow`, `--flowit-accent`, `--flowit-danger`, `--flowit-edge-color`, `--flowit-edge-width`,
 `--flowit-handle-size`, `--flowit-handle-bg`, `--flowit-font`, `--flowit-font-size`, `--flowit-focus-ring`, `--flowit-pin-<type>`,
 `--flowit-wc-height`, `--flowit-status-queued|running|done|warning|error`. Override on the container or an ancestor:
 `#canvas { --flowit-accent: #ae3ec9; }`. Classes: `flowit-node`, `flowit-edge`, `flowit-handle`; states `is-selected`, `is-dragging`, `is-readonly`.

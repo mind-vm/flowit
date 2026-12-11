@@ -8,7 +8,7 @@
   padding: 0.5rem 0.75rem;
   color: var(--flowit-node-color);
   background: var(--flowit-node-bg);
-  border: 1px solid var(--flowit-node-border);
+  border: var(--flowit-node-border-width) solid var(--flowit-node-border);
   border-radius: var(--flowit-node-radius);
   box-shadow: var(--flowit-node-shadow);
   font-family: var(--flowit-font);

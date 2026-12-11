@@ -71,6 +71,14 @@ const parse = (s: unknown): unknown => {
 export type Url = string | ((req: RunRequest) => string);
 /** Rueckkanal fuer SSE (z. B. `fetch` an den Server): `stop`, `step`, `resume`. */
 export type Control = (cmd: 'stop' | 'step' | 'resume', runId: string) => void;
+/** Steuer-URL fuer SSE: Text mit `{runId}` und `{cmd}` (URL-kodiert ersetzt) oder Funktion `(cmd, runId) => url`. */
+export type ControlUrl = string | ((cmd: 'stop' | 'step' | 'resume', runId: string) => string);
+
+/** Ersetzt `{runId}` und `{cmd}` in `controlUrl` (URL-kodiert); eine Funktion bekommt beides roh. */
+export const controlUrlOf = (u: ControlUrl, cmd: 'stop' | 'step' | 'resume', id: string): string =>
+  typeof u === 'function'
+    ? u(cmd, id)
+    : u.replace(/\{(runId|cmd)\}/g, (_, k: string) => encodeURIComponent(k === 'cmd' ? cmd : id));
 
 const urlOf = (url: Url | undefined, req: RunRequest): string => {
   const u = typeof url === 'function' ? url(req) : url;
@@ -87,7 +95,9 @@ const withRunId = (u: string, id: string): string =>
  * (Text oder `url(req)`); der Transport haengt `runId` als Query-Parameter an, falls sie fehlt. Mit `startUrl` legt er
  * den Lauf vorher per `fetch` POST an (Body `{ runId, flow, inputs, step }` als JSON, fuer grosse Flows) und oeffnet den
  * Strom erst nach einer 2xx-Antwort. Ohne `control` beendet `stop()` den Lauf lokal; mit `control` meldet der Server das
- * Ende.
+ * Ende. Ohne `control`, aber mit `controlUrl` sendet der Transport jeden Befehl per `fetch` POST an diese URL; schlaegt
+ * das fehl (Netz oder kein 2xx), schliesst er den Strom und beendet den Lauf: `stop` mit `stopped`, `step`/`resume` mit
+ * `control failed: HTTP <status>` bzw. `connection lost`.
  */
 export const sseTransport =
   (
@@ -95,6 +105,7 @@ export const sseTransport =
     control: Control | undefined,
     runId: () => string | undefined,
     startUrl?: Url,
+    controlUrl?: ControlUrl,
   ): RunnerTransport =>
   (req, sink) => {
     const src = withRunId(urlOf(url, req), req.runId);
@@ -128,9 +139,16 @@ export const sseTransport =
         () => lost('connection lost'),
       );
     const cmd = (c: 'stop' | 'step' | 'resume') => {
-      if (control) control(c, runId() ?? req.runId);
-      else if (c === 'stop') lost('stopped');
-      else throw new Error(`[flowit] runner: "${c}" over SSE needs \`control\``);
+      const id = runId() ?? req.runId;
+      if (control) control(c, id);
+      else if (controlUrl !== undefined) {
+        const fail = (reason: string) => lost(c === 'stop' ? 'stopped' : reason);
+        fetch(controlUrlOf(controlUrl, c, id), { method: 'POST' }).then(
+          (r) => r.ok || fail(`control failed: HTTP ${r.status}`),
+          () => fail('connection lost'),
+        );
+      } else if (c === 'stop') lost('stopped');
+      else throw new Error(`[flowit] runner: "${c}" over SSE needs \`control\` or \`controlUrl\``);
     };
     return { stop: () => cmd('stop'), step: () => cmd('step'), resume: () => cmd('resume'), close };
   };

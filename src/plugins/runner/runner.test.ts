@@ -6,7 +6,7 @@ import { createFlow } from '../../flow.ts';
 import type { FlowEdge, FlowNode } from '../../types.ts';
 import { type FlowWithStatus, status } from '../status/index.ts';
 import { subflows } from '../subflows/index.ts';
-import { type RunnerOptions, type RunnerState, runner } from './index.ts';
+import { controlUrlOf, type RunnerOptions, type RunnerState, runner } from './index.ts';
 
 const N = (id: string, op: string, data: Record<string, unknown> = {}): FlowNode => ({
   id,
@@ -353,6 +353,117 @@ describe('runner (Transporte mit Fakes)', () => {
     answer({ ok: true, status: 201 });
     await tick();
     expect(inst).toHaveLength(1);
+  });
+
+  it('controlUrlOf: Platzhalter URL-kodiert, Funktion roh', () => {
+    expect(controlUrlOf('/runs/{runId}/{cmd}', 'step', 'a/b c?')).toBe('/runs/a%2Fb%20c%3F/step');
+    expect(controlUrlOf('/c?id={runId}&do={cmd}&again={runId}', 'resume', 'x&y')).toBe(
+      '/c?id=x%26y&do=resume&again=x%26y',
+    );
+    expect(controlUrlOf('/fest', 'stop', 'r1')).toBe('/fest');
+    expect(controlUrlOf((c, id) => `/f/${id}/${c}`, 'stop', 'a/b')).toBe('/f/a/b/stop');
+  });
+
+  it('sse mit controlUrl: step/resume/stop per POST, control hat Vorrang', async () => {
+    const inst: any[] = [];
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        onmessage: any;
+        onerror: any;
+        closed = false;
+        constructor(public url: string) {
+          inst.push(this);
+        }
+        close() {
+          this.closed = true;
+        }
+      },
+    );
+    const fetchMock = vi.fn(() => Promise.resolve({ ok: true, status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { r } = make({
+      transport: 'sse',
+      url: '/runs/stream',
+      controlUrl: '/runs/{runId}/{cmd}',
+    });
+    const p = r.step();
+    const id = r.runId as string;
+    r.step();
+    r.run(); // frei weiter: resume
+    r.stop();
+    expect(fetchMock.mock.calls).toEqual(
+      ['step', 'step', 'resume', 'stop'].map((c) => [`/runs/${id}/${c}`, { method: 'POST' }]),
+    );
+    await tick();
+    expect(inst[0].closed).toBe(false); // 2xx: Lauf laeuft weiter, das Ende meldet der Server
+    inst[0].onmessage({ data: msg(id, { type: 'run.start' }) });
+    inst[0].onmessage({ data: msg(id, { type: 'run.error', message: 'stopped' } as any) });
+    expect(await p).toMatchObject({ ok: false, error: 'stopped' });
+
+    // control und controlUrl: nur control.
+    fetchMock.mockClear();
+    const control = vi.fn();
+    const { r: r2 } = make({ transport: 'sse', url: '/x', control, controlUrl: '/c/{cmd}' });
+    r2.step();
+    r2.stop();
+    expect(control.mock.calls).toEqual([
+      ['step', r2.runId],
+      ['stop', r2.runId],
+    ]);
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Funktion: bekommt Befehl und Lauf-ID.
+    const { r: r3 } = make({
+      transport: 'sse',
+      url: '/x',
+      controlUrl: (c, rid) => `/fn/${rid}?do=${c}`,
+    });
+    r3.step();
+    expect(fetchMock).toHaveBeenLastCalledWith(`/fn/${r3.runId}?do=step`, { method: 'POST' });
+  });
+
+  it('sse mit controlUrl: fehlgeschlagener Befehl beendet den Lauf', async () => {
+    const inst: any[] = [];
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        onmessage: any;
+        onerror: any;
+        closed = false;
+        constructor() {
+          inst.push(this);
+        }
+        close() {
+          this.closed = true;
+        }
+      },
+    );
+    const fetchMock = vi.fn(() => Promise.resolve({ ok: false, status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { flow, r } = make({ transport: 'sse', url: '/x', controlUrl: '/c/{runId}/{cmd}' });
+    const p = r.step();
+    inst[0].onmessage({ data: msg(r.runId as string, { type: 'run.start' }) });
+    inst[0].onmessage({
+      data: msg(r.runId as string, { type: 'node.status', id: 'a', status: 'running' } as any),
+    });
+    expect(await p).toMatchObject({ ok: false, error: 'control failed: HTTP 404' });
+    expect(inst[0].closed).toBe(true);
+    expect(flow.getStatus('a').status).toBe('skipped');
+    expect(r.state).toBe('idle');
+
+    // Netzfehler: der Lauf endet mit `connection lost`.
+    fetchMock.mockImplementation(() => Promise.reject(new TypeError('offline')));
+    const p3 = r.run();
+    r.step();
+    expect(await p3).toMatchObject({ ok: false, error: 'connection lost' });
+
+    // stop schlaegt fehl: lokal beendet wie ohne Rueckkanal.
+    fetchMock.mockImplementationOnce(() => Promise.resolve({ ok: false, status: 500 }));
+    const p4 = r.run();
+    r.stop();
+    expect(await p4).toMatchObject({ ok: false, error: 'stopped' });
+    expect(inst.at(-1).closed).toBe(true);
   });
 
   it('Server mit eigener Lauf-ID: die erste Nachricht gilt, Steuerung nutzt sie', async () => {

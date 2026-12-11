@@ -444,16 +444,17 @@ document.getElementById('l-run').addEventListener('click', async () => {
 document.getElementById('l-open').addEventListener('click', () => ed.enterSubflow('shipping'));
 ```
 
-A server engine instead: `{ "runner": { "transport": "sse", "startUrl": "/runs/", "url": "/runs/stream" } }` in
-`data-plugin-options` (then `engine` is not loaded; Go server: recipe (m); stop and step over SSE need `control`, a function, so
-only through JavaScript). A Blueprint palette for `reconnect-to-empty="palette"` goes under `blueprint.palette` in the same script.
+A server engine instead, pure JSON in `data-plugin-options` (then `engine` is not loaded; Go server: recipe (m)):
+`{ "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }`.
+`controlUrl` sends stop, step and resume as `POST /runs/<runId>/<cmd>`, so no JavaScript function is needed. A Blueprint palette for `reconnect-to-empty="palette"` goes under `blueprint.palette` in the same script.
 
 ## (m) Runner against a Go server over SSE (Go engine)
 
 The production engine runs on the server: module `github.com/mind-vm/flowit/go/engine` (stdlib only) with the SSE
 transport in `…/go/engine/sse`. Node types are Go functions keyed by `data.op`; the page uses the `runner` plugin with
-transport `sse`. The runner assigns the run ID itself, so `control` (stop, single step) works before `run.start`;
-`startUrl` creates the run by POST, so large flows do not have to fit into a URL. Guide: docs/go-engine.md.
+transport `sse`. The runner assigns the run ID itself, so stop and single step work before `run.start`; `startUrl` creates
+the run by POST, so large flows do not have to fit into a URL; `controlUrl` sends stop/step/resume as POST (placeholders
+`{runId}`, `{cmd}`, URL-encoded). All options are plain strings, so the same config works as JSON in `<flowit-editor>`. Guide: docs/go-engine.md.
 
 ```go
 // main.go: go get github.com/mind-vm/flowit/go/engine@v0.1.0
@@ -501,7 +502,7 @@ func main() {
     transport: 'sse',
     startUrl: '/runs/',      // POST { runId, flow, inputs, step } as JSON
     url: '/runs/stream',     // the runner appends ?runId=…
-    control: (cmd, runId) => fetch(`/runs/${encodeURIComponent(runId)}/${cmd}`, { method: 'POST' }),
+    controlUrl: '/runs/{runId}/{cmd}', // POST /runs/<runId>/stop|step|resume
     lockWhileRunning: true,
     outputBadge: true,
   });
@@ -523,6 +524,8 @@ func main() {
 Without `startUrl` the URL must carry the flow itself: `url: (req) => '/runs/stream?' + new URLSearchParams({ flow:
 JSON.stringify(req.flow), inputs: JSON.stringify(req.inputs), step: req.step ? '1' : '0' })` (small flows only).
 WebSocket instead: module `github.com/mind-vm/flowit/go/engine/ws`, `mux.Handle("GET /ws", ws.New(e, ws.Options{}))` and
-`runner({ transport: 'websocket', url: 'ws://127.0.0.1:8080/ws' })` (no `control` needed). On another origin: CORS for
+`runner({ transport: 'websocket', url: 'ws://127.0.0.1:8080/ws' })` (no `controlUrl` needed). A failed control POST ends the run
+(`stopped` for stop, else `control failed: HTTP <status>`); a custom `control(cmd, runId)` function (own headers, token)
+takes precedence over `controlUrl`. On another origin: CORS for
 `GET`, `POST` with `Content-Type: application/json` and the control routes. A ready server with the demo node types:
 `go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@v0.1.0`.

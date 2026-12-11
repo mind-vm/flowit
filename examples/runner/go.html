@@ -24,10 +24,12 @@
           (<code>go/engine</code>) im Beispielserver <code>flowit-run</code>. Transport <code>sse</code>: Der Flow geht als
           Query an <code>GET /runs/stream</code> oder wird vorher per <code>POST /runs/</code> angelegt (Option
           <code>startUrl</code>, für große Flows); Stopp/Schritt/Weiter per <code>POST /runs/{runId}/{cmd}</code>
-          (Rückkanal <code>control</code>). Transport <code>websocket</code>: <code>/ws</code>. Die Lauf-ID vergibt der
+          (Option <code>controlUrl</code>). Transport <code>websocket</code>: <code>/ws</code>. Die Lauf-ID vergibt der
           Runner. Server starten:
           <code>go run ./go/engine/ws/cmd/flowit-run -allow-origin <span id="origin"></span></code>
+          Dasselbe rein per JSON in der Web Component: <a href="../web-component/runner-go.html">Web Component mit Go-Engine</a>.
         </p>
+        <p class="small text-secondary">Runner-Optionen: <code id="config"></code></p>
         <div class="row g-2 mb-2 align-items-center">
           <div class="col-auto">
             <select id="transport" class="form-select form-select-sm" aria-label="Transport">
@@ -108,19 +110,21 @@
         .then((h) => { document.getElementById('health').textContent = `${h.service} (${h.transports.join(', ')})`; })
         .catch(() => { document.getElementById('health').textContent = 'nicht erreichbar'; });
 
-      // SSE: Die Lauf-ID vergibt der Runner (req.runId, als `runId` an die Stream-URL gehängt); `control` bekommt sie.
-      // `sse`: Flow als Query; `sse-post`: Lauf vorher per POST anlegen (`startUrl`), dann nur `?runId=…` im Strom.
-      const control = (cmd, runId) => {
-        fetch(`${server}/runs/${encodeURIComponent(runId)}/${cmd}`, { method: 'POST' }).catch(() => {});
-      };
+      // SSE: Die Lauf-ID vergibt der Runner (req.runId, als `runId` an die Stream-URL gehängt). Steuerbefehle gehen per
+      // POST an `controlUrl` ({runId} und {cmd} ersetzt der Runner). `sse-post` ist reines JSON (auch für
+      // `<flowit-editor>` in `data-plugin-options`); `sse` braucht für den Flow in der Query eine `url`-Funktion.
       const query = (req) =>
         new URLSearchParams({ flow: JSON.stringify(req.flow), inputs: JSON.stringify(req.inputs), step: req.step ? '1' : '0' });
+      const controlUrl = `${server}/runs/{runId}/{cmd}`;
       const transport =
         kind === 'websocket'
           ? { transport: 'websocket', url: `${server.replace(/^http/, 'ws')}/ws` }
           : kind === 'sse-post'
-            ? { transport: 'sse', startUrl: `${server}/runs/`, url: `${server}/runs/stream`, control }
-            : { transport: 'sse', url: (req) => `${server}/runs/stream?${query(req)}`, control };
+            ? { transport: 'sse', url: `${server}/runs/stream`, startUrl: `${server}/runs/`, controlUrl }
+            : { transport: 'sse', url: (req) => `${server}/runs/stream?${query(req)}`, controlUrl };
+      document.getElementById('config').textContent = JSON.stringify(transport, (k, v) =>
+        typeof v === 'function' ? '(req) => …' : v,
+      );
 
       const log = document.getElementById('log');
       const run = runner({

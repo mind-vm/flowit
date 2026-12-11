@@ -3,6 +3,8 @@
  * `websocket`. Der Spec baut den Server selbst (`go build` in ein Temp-Verzeichnis), startet ihn auf einem freien
  * Port (`-addr 127.0.0.1:0`, die Adresse kommt aus seiner ersten Zeile auf stdout) und prüft `/healthz` auf die
  * Kennung `flowit-run`; ein fremder Server auf einem festen Port kann so nicht antworten. Ohne Go wird übersprungen.
+ * Seit 0.5.1 steuert die Demo SSE-Läufe über die Option `controlUrl` (keine eigene `control`-Funktion); dazu die
+ * Web Component `examples/web-component/runner-go.html`, die alle Runner-Optionen als JSON bekommt.
  */
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -155,6 +157,75 @@ for (const transport of ['sse', 'sse-post', 'websocket'] as const) {
       expect(controls.length).toBeGreaterThanOrEqual(3); // step, step, resume
       for (const u of controls) expect(u).toContain(`/runs/${runId}/`);
     }
+    expect(consoleErrors).toEqual([]);
+  });
+}
+
+test('sse: Steuerung über controlUrl, ohne eigene control-Funktion', async ({ page }) => {
+  await open(page, 'sse-post');
+  // Reines JSON: keine Funktion in den Optionen.
+  expect(JSON.parse((await page.locator('#config').textContent()) ?? '')).toEqual({
+    transport: 'sse',
+    url: `${server}/runs/stream`,
+    startUrl: `${server}/runs/`,
+    controlUrl: `${server}/runs/{runId}/{cmd}`,
+  });
+  await open(page, 'sse');
+  expect(JSON.parse((await page.locator('#config').textContent()) ?? '')).toMatchObject({
+    url: '(req) => …',
+    controlUrl: `${server}/runs/{runId}/{cmd}`,
+  });
+  expect((await page.locator('#config').textContent()) ?? '').not.toContain('"control"');
+});
+
+for (const theme of ['light', 'dark']) {
+  test(`Web Component mit reinem JSON: Einzelschritt, Weiter und Stopp per controlUrl (${theme})`, async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.addInitScript((t) => localStorage.setItem('flowit-theme', t), theme);
+    const controls: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && r.url().startsWith(`${server}/runs/`)) controls.push(r.url());
+    });
+    await page.goto(`/examples/web-component/runner-go.html?${new URLSearchParams({ server })}`);
+    await expect(page.locator('html')).toHaveAttribute('data-bs-theme', theme);
+    await page.waitForFunction(() => document.querySelectorAll('#ed .flowit-node').length === 7);
+    const ids: string[] = [];
+    await page.exposeFunction('pushRunId', (id: string) => ids.push(id));
+    await page.evaluate(() =>
+      document.getElementById('ed')?.addEventListener('flowit:runstatechange', (e) => {
+        const id = (e as CustomEvent<{ runId?: string }>).detail.runId;
+        if (id) (window as unknown as { pushRunId(id: string): void }).pushRunId(id);
+      }),
+    );
+    const nd = (id: string) => page.locator(`#ed .flowit-node[data-id="${id}"]`);
+    await page.click('#step');
+    await expect(nd('start')).toHaveAttribute('data-flowit-status', 'done');
+    await expect(page.locator('#state')).toHaveText('paused');
+    await page.click('#step');
+    await expect(nd('a')).toHaveAttribute('data-flowit-status', 'done');
+    await expect(nd('b')).not.toHaveAttribute('data-flowit-status', 'done');
+    await page.click('#run');
+    await expect(page.locator('#result')).toHaveText('84', { timeout: 10_000 });
+    await expect(nd('show').locator('.flowit-status-badge')).toHaveText('84');
+    await expect(page.locator('#state')).toHaveText('idle');
+    const runId = ids[0];
+    expect(runId).toBeTruthy();
+    expect(controls).toEqual([
+      `${server}/runs/`,
+      `${server}/runs/${runId}/step`,
+      `${server}/runs/${runId}/step`,
+      `${server}/runs/${runId}/resume`,
+    ]);
+    // Stopp geht ebenfalls an den Server; der Server meldet das Ende.
+    controls.length = 0;
+    await page.click('#run');
+    await expect(nd('slow')).toHaveAttribute('data-flowit-status', 'running');
+    await page.click('#stop');
+    await expect(page.locator('#result')).toHaveText('Fehler: stopped');
+    await expect(nd('check')).toHaveAttribute('data-flowit-status', 'skipped');
+    expect(controls.filter((u) => u.endsWith('/stop'))).toHaveLength(1);
     expect(consoleErrors).toEqual([]);
   });
 }

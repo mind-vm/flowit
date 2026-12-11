@@ -3,6 +3,18 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+### Neu
+- Runner, Transport `sse`: neue Option `controlUrl` (Text oder Funktion `(cmd, runId) => url`) sendet `stop`, `step` und
+  `resume` per `fetch` POST, z. B. `'/runs/{runId}/{cmd}'` (Platzhalter `{runId}` und `{cmd}` URL-kodiert ersetzt; passt
+  zur Route `POST /runs/{runId}/{cmd}` der Go-Engine). JSON-tauglich, also auch für `<flowit-editor>` in
+  `data-plugin-options`: Stopp, Einzelschritt und Weiter per SSE ohne JavaScript-Funktion. Eine gesetzte `control`-Funktion
+  hat Vorrang. Schlägt ein Befehl fehl, schließt der Runner den Strom und beendet den Lauf (`stopped` bzw.
+  `control failed: HTTP <status>`, `connection lost`). Hilfsfunktion `controlUrlOf` exportiert.
+- Demo `examples/web-component/runner-go.html`: Web Component gegen `flowit-run`, alle Runner-Optionen als JSON;
+  `examples/runner/go.html` nutzt `controlUrl` statt einer eigenen `control`-Funktion.
+
 ## 0.5.0 – 2026-12-11
 
 Etappe 4 (P46..P49): Go-Engine als eigenes Modul im Repository (siehe `go/engine v0.1.0` unten) und Runner-Protokoll

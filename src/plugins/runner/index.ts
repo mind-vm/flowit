@@ -14,6 +14,7 @@ import type { Flow, FlowContext, FlowEventMap, FlowPlugin } from '../../types.ts
 import type { StatusApi, StatusInput } from '../status/index.ts';
 import {
   type Control,
+  type ControlUrl,
   type LocalEngine,
   localTransport,
   type RunnerTransport,
@@ -25,6 +26,8 @@ import {
 
 export {
   type Control,
+  type ControlUrl,
+  controlUrlOf,
   type LocalEngine,
   localTransport,
   type RunConnection,
@@ -48,6 +51,12 @@ export interface RunnerOptions {
   url?: Url;
   /** Rueckkanal fuer `sse` (`stop`/`step`/`resume`), z. B. ein `fetch` an den Server. */
   control?: Control;
+  /**
+   * Nur `sse`, JSON-tauglich statt `control`: Steuerbefehle per `fetch` POST an diese URL. Text mit den Platzhaltern
+   * `{runId}` und `{cmd}` (URL-kodiert ersetzt, z. B. `'/runs/{runId}/{cmd}'`) oder Funktion `(cmd, runId) => url`.
+   * `control` hat Vorrang. Schlaegt ein Befehl fehl, endet der Lauf (`stopped` bzw. `control failed: HTTP <status>`).
+   */
+  controlUrl?: ControlUrl;
   /**
    * Nur `sse`: den Lauf vorher per POST anlegen (`{ runId, flow, inputs, step }` als JSON), danach den Strom `url` mit
    * `?runId=…` oeffnen. Fuer Flows, die nicht in eine Query passen. Text oder Funktion der Anfrage.
@@ -209,7 +218,13 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
         let transport: RunnerTransport;
         if (typeof t === 'function') transport = t;
         else if (t === 'sse')
-          transport = sseTransport(options.url, options.control, () => runId, options.startUrl);
+          transport = sseTransport(
+            options.url,
+            options.control,
+            () => runId,
+            options.startUrl,
+            options.controlUrl,
+          );
         else if (t === 'websocket') transport = wsTransport(options.url, () => runId);
         else if (options.engine) transport = localTransport(options.engine);
         else throw new Error('[flowit] runner: transport "local" needs `engine`');

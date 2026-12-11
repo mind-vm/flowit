@@ -272,7 +272,8 @@ Funktionen, daher per JS; wird erst beim Öffnen gelesen), Methoden `enterSubflo
 `leaveSubflow(levels?)`, `subflowPath()`. `value` und das versteckte Feld enthalten auch in einem Unter-Flow das
 Start-Dokument; `value` setzen sichert in einem Unter-Flow die Ebene per `save`, wechselt zur Wurzel und lädt dort. Mit `runner` ([runner.md](runner.md#als-web-component)): Property `engineNodeTypes` (Node-Typen der
 Referenz-Engine für den Transport `local`, bei jedem Lauf gelesen), Methoden `run(inputs?)`, `step(inputs?)`, `stop()`
-und `runState` (`idle`/`running`/`paused`). Ohne das Plugin liefern die Methoden `false`/`[]`/`'idle'`, `run()` und
+und `runState` (`idle`/`running`/`paused`). Gegen einen Server (Go-Engine per SSE) reicht JSON in `data-plugin-options`,
+auch für Stopp und Einzelschritt: `{ "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }`. Ohne das Plugin liefern die Methoden `false`/`[]`/`'idle'`, `run()` und
 `step()` lehnen ab.
 
 **Events.** Jedes Flow-Event kommt als `flowit:<name>`. Zusätzlich feuert das Element ein natives

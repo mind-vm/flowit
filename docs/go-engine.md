@@ -123,21 +123,36 @@ mux.Handle("/runs/", http.StripPrefix("/runs", srv))
 | `POST /runs/` | Lauf anlegen: Body `{"runId":"…","flow":{…},"inputs":{…},"step":false}` (JSON, `runId` optional). 201 `{"runId":"…"}`; 400 ungültig, 409 ID angelegt oder in Lauf, 413 zu groß. Der Lauf startet erst mit dem Strom. |
 | `GET /runs/stream?runId=…` | Angelegten Lauf starten und streamen (einmalig); 404, wenn er nie angelegt wurde, verfallen oder schon abgeholt ist. |
 | `GET /runs/stream?flow=…&inputs=…&step=1&runId=…` | Lauf aus der Query starten und streamen (`runId` optional); 400 ungültig, 409 ID in Lauf. |
-| `POST /runs/{runId}/{stop\|step\|resume}` | Rückkanal `control`: 204; 404 kein Lauf mit der ID; 400 unbekannter Befehl. |
+| `POST /runs/{runId}/{stop\|step\|resume}` | Steuerung (Runner-Option `controlUrl: '/runs/{runId}/{cmd}'` oder `control`): 204; 404 kein Lauf mit der ID; 400 unbekannter Befehl. |
 
 Der Strom ist `text/event-stream`: je `RunMessage` eine Zeile `data: {...}` mit Flush, `: ping` als Heartbeat, Ende
 nach `run.end`/`run.error`. Schließt der Client den Strom, stoppt der Lauf.
 
-Im Editor (Runner seit P49, der die Lauf-ID selbst vergibt):
+Im Editor (Runner seit P49, der die Lauf-ID selbst vergibt; `controlUrl` seit 0.5.1), empfohlene Konfiguration:
 
 ```js
 runner({
   transport: 'sse',
-  startUrl: '/runs/',              // POST { runId, flow, inputs, step }
-  url: '/runs/stream',             // der Runner hängt ?runId=… an
-  control: (cmd, runId) => fetch(`/runs/${encodeURIComponent(runId)}/${cmd}`, { method: 'POST' }),
+  startUrl: '/runs/',                // POST { runId, flow, inputs, step }
+  url: '/runs/stream',               // der Runner hängt ?runId=… an
+  controlUrl: '/runs/{runId}/{cmd}', // POST /runs/<ID>/stop|step|resume, Platzhalter URL-kodiert
 });
 ```
+
+Das sind nur Texte, also dasselbe als JSON für die Web Component (z. B. aus einer templ-Komponente erzeugt):
+
+```html
+<flowit-editor blueprint plugins="runner">
+  <script type="application/json" data-plugin-options>
+    { "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }
+  </script>
+</flowit-editor>
+```
+
+Eine eigene `control(cmd, runId)`-Funktion braucht es nur noch für Sonderfälle (eigene Header, Token im Body); sie hat
+Vorrang vor `controlUrl`. Schlägt ein Befehl an `controlUrl` fehl (z. B. 404, weil der Lauf schon vorbei ist), endet der
+Lauf im Editor (`stopped` bzw. `control failed: HTTP 404`). Demos: `examples/runner/go.html`,
+`examples/web-component/runner-go.html`.
 
 Ohne `startUrl` baut `url(req)` die Query selbst (`flow`, `inputs` als JSON, `step` als `1`/`0`); das reicht für
 kleine Flows, die Query begrenzt die Größe (Go-Server 1 MiB Header, Proxys oft weniger).
@@ -174,7 +189,7 @@ Text-Frame; nach dem Ende schließt der Server mit 1000. Ein ungültiger Startbe
 
 | Runner | SSE | WebSocket | Go |
 |---|---|---|---|
-| `stop()` | `POST /runs/{runId}/stop` (über `control`) | `{"type":"stop"}` | `Run.Stop()`: Ende `run.error` `stopped`, Kontext der Nodes beendet |
+| `stop()` | `POST /runs/{runId}/stop` (über `controlUrl` oder `control`) | `{"type":"stop"}` | `Run.Stop()`: Ende `run.error` `stopped`, Kontext der Nodes beendet |
 | `step()` | `POST /runs/{runId}/step` | `{"type":"step"}` | `Run.Step()`: genau ein bereiter Node startet |
 | `run()` im Einzelschritt | `POST /runs/{runId}/resume` | `{"type":"resume"}` | `Run.Resume()` |
 | Verbindung zu | – | – | Lauf wird gestoppt |

@@ -317,7 +317,7 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
   `flow.toSVGString()`, `flow.toPNG()`, `flow.download(name)` (section 8.3). The factory is `exporter` (`export` is a reserved word).
 - `subflows({ resolve, save, title, rootId: 'root', rootTitle, breadcrumb: 'top-left', history, fitView: true, onError })`: subflow nodes
   that open another document in the same editor, with breadcrumb (section 8.4). API `enter`, `leave`, `goTo`, `path`, `refresh`.
-- `runner({ transport, engine, url, control, startUrl, lockWhileRunning, clearOnRun, outputBadge, onMessage })`: runs the flow on an engine and
+- `runner({ transport, engine, url, control, controlUrl, startUrl, lockWhileRunning, clearOnRun, outputBadge, onMessage })`: runs the flow on an engine and
   shows the run through plugin `status` (section 8.5).
 - `engine`: `createEngine({ nodeTypes, typeOf })`, the JS reference engine (not a `FlowPlugin`, own file `plugins/engine.iife.js`; section 8.5).
 
@@ -461,10 +461,13 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
   `edge.status { id, status: 'active'|'done'|'error' }`, `node.output { id, handle, value }`, `run.end`, `run.error { message }`;
   every message has `runId`. `isRunMessage(x)` in `Flowit.plugins.engine`.
 - Run ID: the runner assigns `runId` itself (`crypto.randomUUID()`, fallback time + random) and sends it with every request
-  `req = { runId, flow, inputs, step }`; engines and servers adopt it, so `control`/`step()` right after the start already has the
+  `req = { runId, flow, inputs, step }`; engines and servers adopt it, so `control`/`controlUrl`/`step()` right after the start already has the
   right ID. If a server answers with its own ID (older servers), the one from its first message wins.
 - Transports: `'local'` (needs `engine`; passes `runId`), `'sse'` (`url` string or `url(req)`, the runner appends `runId=…` to the query
-  unless present; each SSE `data:` is one RunMessage; `control(cmd, runId)` as back channel for stop/step/resume; with `startUrl` the run
+  unless present; each SSE `data:` is one RunMessage; back channel for stop/step/resume: `controlUrl` (string with `{runId}` and `{cmd}`,
+  replaced URL-encoded, e.g. `'/runs/{runId}/{cmd}'`, or `(cmd, runId) => url`; sends `fetch(url, { method: 'POST' })`; a failed command
+  closes the stream and ends the run: `stopped` for stop, else `control failed: HTTP <status>` or `connection lost`) or
+  `control(cmd, runId)` (a function, takes precedence over `controlUrl`); with neither, `stop()` ends locally and `step()` throws; with `startUrl` the run
   is first created by `POST startUrl` with JSON `{ runId, flow, inputs, step }` and the stream opens after a 2xx, for flows too large for a URL;
   rejected POST ends with `start failed: HTTP <status>`), `'websocket'` (sends `{ type: 'run', runId, flow, inputs, step }`, then
   `{ type: 'stop'|'step'|'resume', runId }`), or a function `(req, sink) => ({ stop, step, resume, close })` with `sink.message(m)`,
@@ -474,12 +477,13 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
   and restores it on return (no own bookkeeping needed). Switching levels stays allowed while running.
 - Web component: token `runner` (implies `status`; transport `local` also loads `engine`), property `engineNodeTypes = { op: (inputs, ctx) => … }`
   (read on every run), methods `run(inputs?)`, `step(inputs?)`, `stop()`, getter `runState`; JSON options under `runner` in `data-plugin-options`
-  (`transport: 'local'|'sse'|'websocket'`, `url`, `startUrl`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`). Events `flowit:runmessage`, `flowit:runstatechange`.
+  (`transport: 'local'|'sse'|'websocket'`, `url`, `startUrl`, `controlUrl`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`); a Go server over SSE
+  needs no JavaScript: `{ "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }`. Events `flowit:runmessage`, `flowit:runstatechange`.
 - Run state goes to plugin `status` only (not FlowJSON, no undo). A server engine follows the same protocol and the
   conformance cases in `tests/engine-cases/`. Details: docs/runner.md.
 - Go server engine: module `github.com/mind-vm/flowit/go/engine` (stdlib only; `engine.New(types)`, `e.Start`/`e.Run`, `Stop`/`Step`/`Resume`),
   package `…/go/engine/sse` (mount `http.StripPrefix("/runs", sse.New(e, sse.Options{}))` under `/runs/`: `POST /runs/` creates a run,
-  `GET /runs/stream?runId=…` streams it, `GET /runs/stream?flow=…` starts from the query, `POST /runs/{runId}/{stop|step|resume}` = `control`),
+  `GET /runs/stream?runId=…` streams it, `GET /runs/stream?flow=…` starts from the query, `POST /runs/{runId}/{stop|step|resume}` = `controlUrl: '/runs/{runId}/{cmd}'`),
   module `…/go/engine/ws` (`ws.New(e, ws.Options{OriginPatterns})`, one connection per run), example server
   `go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@latest`. Tags `go/engine/vX.Y.Z`. Guide: docs/go-engine.md, recipe (m).
 

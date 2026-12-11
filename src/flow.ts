@@ -160,6 +160,7 @@ export function createFlow(container: HTMLElement, options: FlowOptions = {}): F
       return uninstall;
     },
     registerNodeType: (name, t) => registry.registerNodeType(name, t),
+    registerEdgeType: (name, t) => registry.registerEdgeType(name, t),
     setReadonly: (on) => {
       store.readonly.value = on;
     },

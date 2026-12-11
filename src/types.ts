@@ -647,6 +647,11 @@ export interface Flow {
   /** Installiert ein Plugin; Rueckgabe deinstalliert es. */
   use(plugin: FlowPlugin): () => void;
   registerNodeType(name: string, t: NodeType<any>): void;
+  /**
+   * Registriert einen Edge-Type (ersetzt einen vorhandenen; Etappe 3, P41), z. B. `orthogonal` aus dem Plugin
+   * `routing`. Gilt fuer Edges mit `type: name` und fuer `defaultEdgeType`; vorhandene Edges zeichnen neu.
+   */
+  registerEdgeType(name: string, t: EdgeType): void;
   setReadonly(on: boolean): void;
   /**
    * Auto-Layout (P33): nur vorhanden, wenn das Plugin `layout` installiert ist. Ein ChangeSet (ein Undo-Schritt).

@@ -397,6 +397,7 @@ export interface BlueprintNodeData {
 | FL-29 | Core-Budget darf für die Texte auf bis zu 24 kB gzip steigen (`scripts/size.mjs`), bleibt aber schlank: kompakte Texttabellen, Englisch Default, Deutsch als zweite Tabelle; Plugins tragen ihre eigenen Texte im Plugin-Bundle. | Teamlead, 10.12.2026 |
 | FL-30 | Sprache = `lang` des nächsten Vorfahren (bzw. Option `locale` bei `createFlow`), Default Englisch; nur `en`/`de`; eigene Texte per Option `messages` überschreibbar. Die Demos unter `examples/` setzen `<html lang="de">`. Das native `change`-Event der Web Component feuert nur für nicht-transiente Änderungen (für `hx-trigger="change"` ohne eval-Filter). | Teamlead, 10.12.2026 |
 | FL-31..FL-43 | Etappe 2 (Culling, Spatial Index, LOD, Budgets, Blueprint-Palette, Reroute, Kommentar-Rahmen): siehe [plan-etappe2.md](plan-etappe2.md) Kap. 2. | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
+| FL-61..FL-73 | Etappe 3 (Edge-Reconnect, Export SVG/PNG, orthogonales Routing, Subflows mit Breadcrumbs, Laufprotokoll und Runner): siehe [plan-etappe3.md](plan-etappe3.md) Kap. 2. | Benutzer, 11.12.2026 |
 
 ---
 
@@ -473,7 +474,8 @@ Status (Stand 10.12.2026):
 | P35 | gemergt (Events vervollständigen: Hover, Einzel-Events, `connectreject`, `beforedelete`, `drop`), Doku [events.md](events.md) | #35 |
 | P33 | gemergt (Plugin `layout`, Richtungen, Node-Hinweise), Doku [layout.md](layout.md) | #36 |
 | P36 | gemergt (Plugin `status`, Node-Status, laufende Edges, Meldungen am Node), Doku [status.md](status.md) | #37 |
-| P32 | in Arbeit (dieser PR: `llms.txt`, `llms-full.txt`, Skill `skills/flowit/`, Rezepte, Release-Vorbereitung 0.2.0) | #39 |
+| P32 | gemergt (`llms.txt`, `llms-full.txt`, Skill `skills/flowit/`, Rezepte, Release-Vorbereitung 0.2.0) | #39 |
+| P38..P45 | geplant (Etappe 3, Schnitt in [plan-etappe3.md](plan-etappe3.md)) | – |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in
@@ -740,7 +742,7 @@ Stand: umgesetzt in PR #9
 - **Stand:** umgesetzt in PR #22
 
 ### Ausblick (Stufe 3/4, nicht geplant)
-Culling, LOD, Reroute-Nodes und Kommentar-Rahmen sind in Etappe 2 eingeplant ([plan-etappe2.md](plan-etappe2.md)); Edge-Reconnect, Subflows und Auto-Layout skizziert dort Kap. 5.
+Culling, LOD, Reroute-Nodes und Kommentar-Rahmen sind in Etappe 2 eingeplant ([plan-etappe2.md](plan-etappe2.md)); Edge-Reconnect, Subflows und Auto-Layout skizziert dort Kap. 5. Etappe 3 (Reconnect, Export, orthogonales Routing, Subflows, Ausführung) plant [plan-etappe3.md](plan-etappe3.md).
 
 - Undo/Redo auf Basis der Changes (`invertChange`, `origin: 'history'`)
 - Auto-Layout (elkjs/dagre) als optionales Plugin-Paket

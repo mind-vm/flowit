@@ -353,6 +353,7 @@
         flow.on('subflowenter', ({ path }) => { document.getElementById('j-log').textContent = path.join(' / '); });
         flow.on('subflowleave', ({ path }) => { document.getElementById('j-log').textContent = path.join(' / '); });
         window.recipes.j = { flow, sf, docs };
+      }
 
       // (k) Runner: execute the flow with the JS reference engine, show status, read the outputs.
       {

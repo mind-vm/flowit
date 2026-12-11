@@ -25,6 +25,10 @@ unter `/examples/full/` (jetzt mit Kommentar-Rahmen, Suchmenü im Blueprint-Modu
 `blueprint-comfort` (Suchmenü, Reroute, Kommentar-Rahmen) und die Stress-Demo mit 10.000 Nodes, Culling und LOD
 (`/examples/stress/?nodes=10000&edges=10000&lod=1`). Neu in 0.3.0: `reconnect` (Edges umhängen), `routing`
 (rechtwinklige Edges, die Nodes ausweichen) und `export` (SVG/PNG).
+Die Demo **Pipeline** (`/examples/pipeline/`) zeigt Etappe 3 im Zusammenspiel: eine Datenpipeline als Blueprint mit
+Unter-Flow (`subflows`, Breadcrumb), Ausführen, Schritt und Stopp über `runner` und die Referenz-Engine (der Unter-Flow
+rechnet mit einer zweiten Engine-Instanz), Status und laufende Kanten, Fehler mit nachgelagert übersprungenen Nodes,
+orthogonales Routing, Umhängen mit Suchmenü, Undo/Redo und Export als SVG/PNG mit Status.
 
 ## Schnellstart
 

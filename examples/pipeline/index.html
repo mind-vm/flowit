@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Pipeline (Subflows, Runner, Status, Export, Routing)</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .pl-canvas { height: max(440px, calc(100vh - 360px)); }
+      .pl-log { max-height: 12rem; overflow: auto; font-size: 0.75rem; margin: 0; }
+      .pl-preview { max-width: 100%; max-height: 16rem; display: block; margin: 0 auto; }
+      .pl-toolbar .form-check { margin-bottom: 0; }
+      @media (max-width: 991.98px) { .pl-canvas { height: 70vh; } }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Pipeline: Unter-Flows, Ausführung, Status, Export</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Eine Datenpipeline als Blueprint: <em>Quelle → Filtern → Aufbereiten → Aggregieren → Ausgabe</em>.
+          <em>Aufbereiten</em> ist ein Unter-Flow (eigenes Dokument, Plugin <code>subflows</code>); Doppelklick oder
+          <span aria-hidden="true">↗</span> öffnet ihn, der Breadcrumb führt zurück. <em>Ausführen</em> startet das Plugin
+          <code>runner</code> mit der JS-Referenz-Engine; Status und laufende Kanten zeigt das Plugin <code>status</code>.
+        </p>
+
+        <div class="card mb-2">
+          <div class="card-body py-2">
+            <div class="btn-list align-items-center pl-toolbar">
+              <button id="run" class="btn btn-primary" type="button">Ausführen</button>
+              <button id="step" class="btn" type="button">Schritt</button>
+              <button id="stop" class="btn btn-danger" type="button" disabled>Stopp</button>
+              <span class="vr d-none d-md-inline-block"></span>
+              <button id="undo" class="btn" type="button" disabled title="Rückgängig (Strg+Z)">Rückgängig</button>
+              <button id="redo" class="btn" type="button" disabled title="Wiederholen (Strg+Shift+Z)">Wiederholen</button>
+              <span class="vr d-none d-md-inline-block"></span>
+              <button id="svg" class="btn" type="button">SVG</button>
+              <button id="png" class="btn" type="button">PNG</button>
+              <label class="form-check form-switch">
+                <input id="with-status" class="form-check-input" type="checkbox" checked />
+                <span class="form-check-label">mit Status</span>
+              </label>
+            </div>
+            <div class="btn-list align-items-center pl-toolbar mt-2">
+              <label class="form-check form-switch">
+                <input id="routing" class="form-check-input" type="checkbox" checked />
+                <span class="form-check-label">Kanten weichen aus (<code>routing</code>)</span>
+              </label>
+              <label class="form-check form-switch">
+                <input id="fail" class="form-check-input" type="checkbox" />
+                <span class="form-check-label">Fehler in „Aggregieren“</span>
+              </label>
+              <label class="form-check form-switch">
+                <input id="fail-sub" class="form-check-input" type="checkbox" />
+                <span class="form-check-label">Fehler im Unter-Flow („Anreichern“)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="row g-2">
+          <div class="col-lg-8">
+            <div class="flowit-demo-canvas pl-canvas" id="canvas"></div>
+          </div>
+          <div class="col-lg-4">
+            <div class="card mb-2">
+              <div class="card-header py-2"><h2 class="card-title">Lauf</h2></div>
+              <div class="card-body py-2">
+                <div class="mb-1">Zustand: <code id="state">idle</code> · Ebene: <span id="path">Hauptablauf</span></div>
+                <div class="mb-1">Ergebnis: <strong id="result">–</strong></div>
+                <table class="table table-sm mb-0" id="totals" hidden>
+                  <thead><tr><th>Region</th><th class="text-end">Brutto</th><th class="text-end">Netto</th></tr></thead>
+                  <tbody id="totals-body"></tbody>
+                </table>
+                <div class="text-secondary small" id="hint" aria-live="polite"></div>
+              </div>
+            </div>
+            <div class="card mb-2" id="export-card" hidden>
+              <div class="card-header py-2"><h2 class="card-title">Export</h2></div>
+              <div class="card-body py-2">
+                <img id="preview" class="pl-preview" alt="Vorschau des Exports" />
+                <div class="text-secondary small mt-1" id="export-info"></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header py-2"><h2 class="card-title">Hinweise</h2></div>
+              <div class="list-group list-group-flush small">
+                <div class="list-group-item">Doppelklick auf <em>Aufbereiten</em> öffnet den Unter-Flow; Breadcrumb oder Alt+Pfeil hoch führt zurück. Änderungen dort werden beim Verlassen gespeichert (im Speicher) und gelten im nächsten Lauf.</div>
+                <div class="list-group-item"><em>Schritt</em> führt einen Node nach dem anderen aus, <em>Ausführen</em> läuft frei weiter. Der Unter-Flow rechnet mit einer zweiten Engine-Instanz; öffnet man ihn nach einem Lauf, zeigt er seinen Status.</div>
+                <div class="list-group-item">Kante anklicken und ein Ende am Griff umhängen; ins Leere loslassen öffnet das Suchmenü (<code>reconnectToEmpty: 'palette'</code>). Ein Pin ins Leere gezogen oder die Leertaste öffnet es ebenfalls.</div>
+                <div class="list-group-item">Export als Vektor-SVG oder PNG, auf Wunsch mit dem Status des letzten Laufs.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <details class="mt-2">
+          <summary class="text-secondary">Laufprotokoll (<span id="count">0</span> Nachrichten)</summary>
+          <pre class="pl-log" id="log"></pre>
+        </details>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const { blueprint, definePinType } = plugins.blueprint;
+      const { createEngine } = plugins.engine;
+      const fast = new URLSearchParams(location.search).has('fast');
+      const $ = (id) => document.getElementById(id);
+
+      // ---------- Dokumente ----------
+      const pinTypes = [
+        definePinType({ id: 'exec', label: 'Ausführung' }),
+        definePinType({ id: 'array', label: 'Zeilen', shape: 'square' }),
+        definePinType({ id: 'object', label: 'Summen', shape: 'diamond' }),
+        definePinType({ id: 'number', label: 'Zahl' }),
+      ];
+      const inp = (id, dataType, label = '') => ({ id, kind: 'target', side: 'left', dataType, label });
+      const out = (id, dataType, label = '') => ({ id, kind: 'source', side: 'right', dataType, label });
+      const bp = (id, x, y, data) => ({ id, type: 'blueprint', position: { x, y }, data });
+      const e = (id, source, sourceHandle, target, targetHandle) => ({ id, source, sourceHandle, target, targetHandle });
+
+      // Pins des Unter-Flow-Nodes (pflegt das Plugin subflows; hier vorbelegt, refresh() gleicht sie an).
+      // `title` zusätzlich zu `label`: der SVG-Export liest am Subflow-Node nur `data.title`.
+      const prepPins = [
+        { id: 'exec', kind: 'target', dataType: 'exec' },
+        { id: 'rows', kind: 'target', label: 'Zeilen', dataType: 'array' },
+        { id: 'then', kind: 'source', dataType: 'exec' },
+        { id: 'out', kind: 'source', label: 'Zeilen', dataType: 'array' },
+      ];
+      const root = {
+        nodes: [
+          bp('start', 0, 0, { op: 'start', title: 'Bei Start', subtitle: 'Ereignis', color: 'blue', pins: [out('then', 'exec')] }),
+          bp('source', 260, 0, { op: 'source', title: 'Quelle', subtitle: 'Bestellungen laden', color: 'azure', pins: [inp('exec', 'exec'), out('then', 'exec'), out('rows', 'array', 'Zeilen')] }),
+          bp('filter', 540, 0, { op: 'filter', title: 'Filtern', subtitle: 'Betrag ≥ Minimum', color: 'cyan', pins: [inp('exec', 'exec'), inp('rows', 'array', 'Zeilen'), inp('min', 'number', 'Minimum'), out('then', 'exec'), out('rows', 'array', 'Zeilen')], fields: [{ pin: 'min', kind: 'number' }], values: { min: 50 } }),
+          { id: 'prep', type: 'subflow', position: { x: 900, y: 0 }, data: { flowId: 'prepare', label: 'Aufbereiten', title: 'Aufbereiten', color: 'purple', pins: prepPins } },
+          bp('aggr', 540, 240, { op: 'aggregate', title: 'Aggregieren', subtitle: 'Summe je Region', color: 'orange', pins: [inp('exec', 'exec'), inp('rows', 'array', 'Zeilen'), out('then', 'exec'), out('sums', 'object', 'Summen'), out('total', 'number', 'Gesamt')] }),
+          bp('output', 900, 240, { op: 'output', title: 'Ausgabe', subtitle: 'Bericht', color: 'green', pins: [inp('exec', 'exec'), inp('sums', 'object', 'Summen'), inp('total', 'number', 'Gesamt')] }),
+        ],
+        edges: [
+          e('x1', 'start', 'then', 'source', 'exec'),
+          e('x2', 'source', 'then', 'filter', 'exec'),
+          e('x3', 'filter', 'then', 'prep', 'exec'),
+          e('x4', 'prep', 'then', 'aggr', 'exec'),
+          e('x5', 'aggr', 'then', 'output', 'exec'),
+          e('d1', 'source', 'rows', 'filter', 'rows'),
+          e('d2', 'filter', 'rows', 'prep', 'rows'),
+          e('d3', 'prep', 'out', 'aggr', 'rows'),
+          e('d4', 'aggr', 'sums', 'output', 'sums'),
+          e('d5', 'aggr', 'total', 'output', 'total'),
+        ],
+      };
+
+      // In-Memory-Ablage des Hosts: ein FlowJSON je Unter-Flow. Die Ein-/Ausgangs-Pins tragen zusätzlich `kind`, damit
+      // die Engine ihre Exec-Pins erkennt (das Plugin subflows leitet die Richtung aus dem Node-Typ ab, die Engine nur
+      // aus `data.pins[].kind`).
+      const docs = {
+        prepare: {
+          version: 1,
+          viewport: { x: 0, y: 0, zoom: 1 },
+          nodes: [
+            { id: 'in', type: 'subflow-input', position: { x: 0, y: 40 }, data: { label: 'Eingang', pins: [{ id: 'exec', kind: 'source', dataType: 'exec' }, { id: 'rows', kind: 'source', label: 'Zeilen', dataType: 'array' }] } },
+            bp('norm', 240, 160, { op: 'normalize', title: 'Normalisieren', subtitle: 'Region, Cent', color: 'teal', pins: [inp('rows', 'array', 'Zeilen'), out('out', 'array', 'Zeilen')] }),
+            bp('enrich', 500, 20, { op: 'enrich', title: 'Anreichern', subtitle: 'Netto berechnen', color: 'indigo', pins: [inp('exec', 'exec'), inp('rows', 'array', 'Zeilen'), out('then', 'exec'), out('out', 'array', 'Zeilen')] }),
+            { id: 'out', type: 'subflow-output', position: { x: 780, y: 40 }, data: { label: 'Ausgang', pins: [{ id: 'then', kind: 'target', dataType: 'exec' }, { id: 'out', kind: 'target', label: 'Zeilen', dataType: 'array' }] } },
+          ],
+          edges: [
+            e('s1', 'in', 'exec', 'enrich', 'exec'),
+            e('s2', 'in', 'rows', 'norm', 'rows'),
+            e('s3', 'norm', 'out', 'enrich', 'rows'),
+            e('s4', 'enrich', 'then', 'out', 'then'),
+            e('s5', 'enrich', 'out', 'out', 'out'),
+          ],
+        },
+      };
+
+      const orders = [
+        { id: 1, region: ' nord', amount: 120.4 },
+        { id: 2, region: 'Süd ', amount: 35 },
+        { id: 3, region: 'NORD', amount: 80.6 },
+        { id: 4, region: 'west', amount: 210 },
+        { id: 5, region: 'süd', amount: 99.99 },
+        { id: 6, region: 'West', amount: 12 },
+        { id: 7, region: 'Ost', amount: 55.5 },
+      ];
+
+      // ---------- Engine (Node-Typen nach data.op, sonst node.type) ----------
+      const wait = (ms, signal) =>
+        new Promise((resolve, reject) => {
+          if (signal.aborted) return reject(new Error('abgebrochen'));
+          const t = setTimeout(resolve, fast ? Math.min(ms, 60) : ms);
+          signal.addEventListener('abort', () => { clearTimeout(t); reject(new Error('abgebrochen')); });
+        });
+      const slowly = async (ctx, steps, ms) => {
+        for (let k = 1; k <= steps; k++) {
+          await wait(ms, ctx.signal);
+          ctx.progress(k / steps);
+        }
+      };
+      const cents = (v) => Math.round(Number(v) * 100) / 100;
+      const euro = (v) => `${cents(v).toFixed(2).replace('.', ',')} €`;
+      const list = (v) => (Array.isArray(v) ? v : []);
+
+      /** Ein-/Ausgänge eines Unter-Flows: `inner` = Handle im Unter-Flow, `outer` = Pin am Subflow-Node (wie im Plugin). */
+      const ports = (n) =>
+        Array.isArray(n.data?.pins)
+          ? n.data.pins.map((p) => ({ inner: p.id, outer: p.id }))
+          : [{ inner: n.type === 'subflow-input' ? 'out' : 'in', outer: n.id }];
+
+      // Status der Ebenen (Laufzustand ist nicht im Dokument und geht beim Ebenenwechsel verloren): je Flow-ID mitschreiben
+      // und beim Wechsel wieder anzeigen.
+      const shown = { root: null };
+      const recorder = () => ({ nodes: {}, edges: {} });
+      const record = (rec, m, badge) => {
+        if (m.type === 'node.status') rec.nodes[m.id] = { status: m.status, message: m.message, progress: m.progress, badge: rec.nodes[m.id]?.badge };
+        else if (m.type === 'edge.status') rec.edges[m.id] = m.status;
+        else if (m.type === 'node.output' && badge) {
+          const prev = rec.nodes[m.id] ?? {};
+          prev.outputs = { ...prev.outputs, [m.handle]: m.value };
+          prev.badge = badge(m.id, prev.outputs);
+          rec.nodes[m.id] = prev;
+        }
+      };
+      const level = () => sf.path().at(-1);
+
+      const nodeTypes = (depth) => ({
+        start: () => ({}),
+        source: async (_i, ctx) => {
+          ctx.message('lädt …');
+          await slowly(ctx, 3, 300);
+          return { rows: structuredClone(orders) };
+        },
+        filter: (i) => ({ rows: list(i.rows).filter((r) => Number(r.amount) >= Number(i.min ?? 0)) }),
+        normalize: (i) =>
+          ({ out: list(i.rows).map((r) => {
+            const name = String(r.region).trim().toLowerCase();
+            return { ...r, region: name.charAt(0).toUpperCase() + name.slice(1), amount: cents(r.amount) };
+          }) }),
+        enrich: async (i, ctx) => {
+          await slowly(ctx, 4, 250);
+          if ($('fail-sub').checked) throw new Error('Steuersatz fehlt');
+          return { out: list(i.rows).map((r) => ({ ...r, net: cents(r.amount / 1.19) })) };
+        },
+        aggregate: async (i, ctx) => {
+          await slowly(ctx, 2, 200);
+          if ($('fail').checked) throw new Error('Region ohne Zuordnung');
+          const sums = {};
+          for (const r of list(i.rows)) {
+            const s = (sums[r.region] ??= { gross: 0, net: 0 });
+            s.gross = cents(s.gross + r.amount);
+            s.net = cents(s.net + (r.net ?? 0));
+          }
+          return { sums, total: cents(Object.values(sums).reduce((a, s) => a + s.gross, 0)) };
+        },
+        output: (i) => ({ total: i.total, regions: Object.keys(i.sums ?? {}).length }),
+        log: (i, ctx) => { ctx.message(`${list(i.rows).length} Zeilen`); return { rows: i.rows }; },
+        sort: (i) => ({ rows: [...list(i.rows)].sort((a, b) => b.amount - a.amount) }),
+        'bp-reroute': (i) => ({ out: i.in }),
+        // Unter-Flow: die Referenz-Engine kennt keine Subflows; dieser Node-Typ lädt das Dokument und rechnet es mit
+        // einer zweiten Engine-Instanz (rekursiv für verschachtelte Unter-Flows).
+        subflow: (i, ctx) => runSubflow(i, ctx, depth),
+        'subflow-input': (i) => i,
+        'subflow-output': () => ({}),
+      });
+
+      async function runSubflow(inputs, ctx, depth) {
+        const flowId = ctx.node.data?.flowId;
+        const doc = docs[flowId];
+        if (!doc) throw new Error(`Unter-Flow „${flowId}“ fehlt`);
+        if (depth >= 8) throw new Error('Unter-Flows zu tief verschachtelt');
+        const runInputs = {};
+        for (const n of doc.nodes)
+          if (n.type === 'subflow-input')
+            for (const p of ports(n)) if (p.outer in inputs) (runInputs[n.id] ??= {})[p.inner] = inputs[p.outer];
+        const result = {};
+        const types = nodeTypes(depth + 1);
+        types['subflow-output'] = (i, c) => {
+          for (const p of ports(c.node)) if (p.inner in i) result[p.outer] = i[p.inner];
+          return {};
+        };
+        const rec = recorder();
+        shown[flowId] = rec;
+        const total = doc.nodes.length;
+        let finished = 0;
+        const sub = createEngine({ nodeTypes: types }).start(doc, {
+          inputs: runInputs,
+          onMessage(m) {
+            record(rec, m, badgeOf);
+            // Live anzeigen, wenn man gerade im Unter-Flow ist.
+            if (level() === flowId) apply({ nodes: m.type === 'node.status' ? { [m.id]: rec.nodes[m.id] } : {}, edges: m.type === 'edge.status' ? { [m.id]: m.status } : {} });
+            if (m.type === 'node.status') {
+              const title = doc.nodes.find((n) => n.id === m.id)?.data?.title;
+              if (m.status === 'running' && title && m.progress === undefined && m.message === undefined) ctx.message(title);
+              if (['done', 'error', 'skipped', 'warning'].includes(m.status)) ctx.progress(++finished / total);
+            }
+          },
+        });
+        const abort = () => sub.stop();
+        ctx.signal.addEventListener('abort', abort);
+        const end = await sub.done;
+        ctx.signal.removeEventListener('abort', abort);
+        if (end.type === 'run.error') throw new Error(`Unter-Flow: ${end.message}`);
+        return result;
+      }
+
+      const badgeOf = (id, o) => {
+        if (typeof o.total === 'number') return euro(o.total);
+        const rows = o.rows ?? o.out;
+        if (Array.isArray(rows)) return `${rows.length} Zeilen`;
+        return undefined;
+      };
+
+      // ---------- Editor ----------
+      const hist = plugins.history.history();
+      const sf = plugins.subflows.subflows({
+        rootId: 'root',
+        rootTitle: 'Datenpipeline',
+        resolve: (flowId) => (docs[flowId] ? structuredClone(docs[flowId]) : Promise.reject(new Error('unbekannt'))),
+        save(flowId, json) {
+          if (flowId !== 'root') docs[flowId] = structuredClone(json);
+        },
+        history: hist,
+      });
+      const log = $('log');
+      const run = plugins.runner.runner({
+        engine: createEngine({ nodeTypes: nodeTypes(0) }),
+        lockWhileRunning: true,
+        outputBadge: badgeOf,
+        onMessage: (m) => {
+          record(shown.root, m, badgeOf);
+          log.textContent += `${JSON.stringify({ ...m, runId: undefined })}\n`;
+          $('count').textContent = String(log.textContent.split('\n').length - 1);
+        },
+      });
+      const palette = [
+        { id: 'filter', title: 'Filtern', category: 'Daten', keywords: ['where', 'minimum'], data: root.nodes[2].data },
+        { id: 'sort', title: 'Sortieren', category: 'Daten', keywords: ['order', 'reihenfolge'], data: { op: 'sort', title: 'Sortieren', subtitle: 'Betrag absteigend', color: 'cyan', pins: [inp('rows', 'array', 'Zeilen'), out('rows', 'array', 'Zeilen')] } },
+        { id: 'log', title: 'Protokollieren', category: 'Ablauf', keywords: ['log', 'debug'], data: { op: 'log', title: 'Protokollieren', subtitle: 'Anzahl melden', color: 'yellow', pins: [inp('exec', 'exec'), inp('rows', 'array', 'Zeilen'), out('then', 'exec'), out('rows', 'array', 'Zeilen')] } },
+        { id: 'aggregate', title: 'Aggregieren', category: 'Daten', keywords: ['summe', 'group'], data: root.nodes[4].data },
+        { id: 'output', title: 'Ausgabe', category: 'Ein-/Ausgabe', keywords: ['bericht', 'report'], data: root.nodes[5].data },
+      ];
+      const bpPlugin = blueprint({ pinTypes, palette, reroute: true });
+      const flow = createFlow($('canvas'), {
+        plugins: [bpPlugin, plugins.status.status(), hist, sf, run, plugins.export.exporter(), plugins.controls.controls()],
+        defaultEdgeType: 'orthogonal',
+        reconnectToEmpty: 'palette',
+        replaceOnMax: true,
+        nodes: root.nodes,
+        edges: root.edges,
+      });
+      const installRouting = () => flow.use(plugins.routing.routing({ radius: 8 }));
+      let uninstallRouting = installRouting();
+      $('routing').addEventListener('change', (ev) => {
+        uninstallRouting();
+        uninstallRouting = ev.target.checked ? installRouting() : () => {};
+      });
+      sf.refresh();
+      requestAnimationFrame(() => requestAnimationFrame(() => flow.fitView({ padding: 0.08 })));
+
+      // ---------- Status je Ebene ----------
+      function apply(rec) {
+        const nodes = {};
+        for (const [id, s] of Object.entries(rec.nodes)) if (s?.status) nodes[id] = { status: s.status, message: s.message, progress: s.progress, badge: s.badge };
+        flow.setStatuses(nodes, rec.edges);
+      }
+      const onLevel = () => {
+        const id = level();
+        $('path').textContent = sf.path().length > 1 ? sf.path().slice(1).join(' / ') : 'Hauptablauf';
+        if (shown[id]) apply(shown[id]);
+        updateButtons();
+      };
+      flow.on('subflowenter', onLevel);
+      flow.on('subflowleave', onLevel);
+
+      // ---------- Bedienung ----------
+      const result = $('result');
+      const showTotals = (r) => {
+        const body = $('totals-body');
+        body.replaceChildren();
+        const sums = r.ok ? r.outputs.aggr?.sums : null;
+        $('totals').hidden = !sums;
+        if (!sums) return;
+        for (const [region, s] of Object.entries(sums)) {
+          const tr = document.createElement('tr');
+          for (const [text, cls] of [[region, ''], [euro(s.gross), 'text-end'], [euro(s.net), 'text-end']]) {
+            const td = document.createElement('td');
+            td.textContent = text;
+            if (cls) td.className = cls;
+            tr.append(td);
+          }
+          body.append(tr);
+        }
+      };
+      const done = (r) => {
+        result.textContent = r.ok ? euro(r.outputs.output?.total) : `Fehler: ${r.error}`;
+        result.className = r.ok ? 'text-success' : 'text-danger';
+        showTotals(r);
+      };
+      const begin = () => {
+        if (run.state !== 'idle') return;
+        log.textContent = '';
+        $('count').textContent = '0';
+        result.textContent = '…';
+        result.className = '';
+        shown.root = recorder();
+        for (const k of Object.keys(shown)) if (k !== 'root') delete shown[k];
+      };
+      const atRoot = () => sf.path().length === 1;
+      $('run').addEventListener('click', () => { begin(); run.run().then(done); });
+      $('step').addEventListener('click', () => { begin(); run.step().then(done); });
+      $('stop').addEventListener('click', () => run.stop());
+      $('undo').addEventListener('click', () => hist.undo());
+      $('redo').addEventListener('click', () => hist.redo());
+      function updateButtons() {
+        const idle = run.state === 'idle';
+        $('run').disabled = !atRoot();
+        $('step').disabled = !atRoot();
+        $('stop').disabled = idle;
+        $('hint').textContent = atRoot() ? '' : 'Ausführen startet im Hauptablauf: über den Breadcrumb zurück.';
+      }
+      flow.on('runstatechange', ({ state }) => {
+        $('state').textContent = state;
+        updateButtons();
+      });
+      hist.subscribe(({ canUndo, canRedo }) => {
+        $('undo').disabled = !canUndo;
+        $('redo').disabled = !canRedo;
+      });
+
+      // Export (Vorschau in der Seitenleiste)
+      let url = '';
+      const preview = (blob, text) => {
+        if (url) URL.revokeObjectURL(url);
+        url = URL.createObjectURL(blob);
+        $('preview').src = url;
+        $('export-info').textContent = text;
+        $('export-card').hidden = false;
+        window.lastExport = blob;
+      };
+      const exportOpts = () => ({ includeStatus: $('with-status').checked, padding: 24 });
+      $('svg').addEventListener('click', () => {
+        const text = flow.toSVGString(exportOpts());
+        window.lastSVG = text;
+        preview(new Blob([text], { type: 'image/svg+xml' }), `SVG, ${Math.round(text.length / 1024)} KB`);
+      });
+      $('png').addEventListener('click', async () => {
+        const blob = await flow.toPNG({ ...exportOpts(), pixelRatio: window.devicePixelRatio || 1 });
+        const bmp = await createImageBitmap(blob);
+        preview(blob, `PNG ${bmp.width} × ${bmp.height} px, ${Math.round(blob.size / 1024)} KB`);
+      });
+
+      window.flow = flow;
+      window.runner = run;
+      window.sf = sf;
+      window.hist = hist;
+      window.docs = docs;
+    </script>
+  </body>
+</html>

@@ -396,3 +396,52 @@ document.getElementById('k-run').addEventListener('click', async () => {
 Default nodes have the handles `out` and `in`; the edges above use `a` and `b` because the engine reads values by target
 handle. For Blueprint nodes the pin IDs are the handles, exec pins set the order (docs/runner.md). Inside a subflow the
 `subflow-input`/`subflow-output` pins need no `kind` (input = outputs only, output = inputs only); the engine knows the rule.
+
+## (l) Web component with subflows and a run (tokens `subflows`, `runner`)
+
+No `createFlow`: the page keeps the markup of recipe (a); only the functions (load and save a subflow, engine node types)
+are set as properties of the element. `runner` brings `status` and, for transport `local`, the reference engine along
+(with `flowit.core.iife.js` they are loaded on demand). `value` and the hidden field always hold the root document.
+
+```html
+<flowit-editor id="r-l" name="flow" fit-view height="300px" aria-label="Order flow" plugins="controls history subflows runner">
+  <script type="application/json">
+    {
+      "version": 1,
+      "nodes": [
+        { "id": "qty", "type": "default", "position": { "x": 0, "y": 40 }, "data": { "label": "Quantity", "op": "qty" } },
+        { "id": "total", "type": "default", "position": { "x": 260, "y": 40 }, "data": { "label": "Total", "op": "price" } },
+        { "id": "ship", "type": "subflow", "position": { "x": 260, "y": 160 }, "data": { "flowId": "shipping", "label": "Shipping" } }
+      ],
+      "edges": [{ "id": "e1", "source": "qty", "sourceHandle": "out", "target": "total", "targetHandle": "in" }]
+    }
+  </script>
+  <script type="application/json" data-plugin-options>{ "runner": { "lockWhileRunning": true, "outputBadge": true } }</script>
+</flowit-editor>
+<button id="l-run" type="button" class="btn btn-primary">Run order</button>
+<button id="l-open" type="button" class="btn">Open shipping</button>
+<code id="l-log">–</code>
+```
+
+```js
+// (l) Web component with subflows and a run: functions go through element properties, everything else is markup.
+const ed = document.getElementById('r-l');
+const flows = { shipping: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } } };
+ed.subflowResolver = {
+  resolve: (flowId) => structuredClone(flows[flowId]), // or fetch(`/flows/${flowId}`).then((r) => r.json())
+  save: (flowId, json) => { if (flowId !== 'root') flows[flowId] = json; }, // the root goes with the form field
+};
+ed.engineNodeTypes = { qty: () => 3, price: (inputs) => inputs.in * 9.5, subflow: () => ({}) }; // name = data.op, else node type
+ed.addEventListener('flowit:subflowenter', () => { document.getElementById('l-log').textContent = ed.subflowPath().join(' / '); });
+ed.addEventListener('flowit:subflowleave', () => { document.getElementById('l-log').textContent = ed.subflowPath().join(' / '); });
+ed.addEventListener('flowit:subflowerror', (e) => console.warn(e.detail.code, e.detail.flowId));
+ed.addEventListener('flowit:runstatechange', (e) => { document.getElementById('l-log').textContent = e.detail.state; });
+document.getElementById('l-run').addEventListener('click', async () => {
+  const r = await ed.run();
+  document.getElementById('l-log').textContent = r.ok ? `total = ${r.outputs.total.out}` : r.error;
+});
+document.getElementById('l-open').addEventListener('click', () => ed.enterSubflow('shipping'));
+```
+
+A server engine instead: `{ "runner": { "transport": "sse", "url": "/runs/stream" } }` in `data-plugin-options` (then `engine`
+is not loaded). A Blueprint palette for `reconnect-to-empty="palette"` goes under `blueprint.palette` in the same script.

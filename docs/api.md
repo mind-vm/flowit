@@ -189,7 +189,11 @@ Umhängen (seit Etappe 3, P39): `reconnectstart` `{ edge, end }` (`end` = gezoge
 [Edge umhängen](#edge-umhängen).
 
 Plugin `subflows` (P42): `subflowenter` `{ flowId, path }` nach dem Öffnen eines Unter-Flows, `subflowleave`
-`{ flowId, path }` je verlassener Ebene (`path` = Pfad danach), siehe [Unter-Flows](subflows.md).
+`{ flowId, path }` je verlassener Ebene (`path` = Pfad danach), `subflowerror` `{ code, flowId, error? }` (`save`,
+`resolve`, `cycle`; ab P45a), siehe [Unter-Flows](subflows.md).
+
+Plugin `runner` (P43, in `FlowEventMap` ab P45a): `runmessage` (jede gültige `RunMessage`) und `runstatechange`
+`{ state, prev, runId }`, siehe [Ausführung](runner.md).
 
 ## Tastatur
 
@@ -226,10 +230,10 @@ Light DOM, damit Tabler-Styles greifen. Attribute:
 | `min-zoom`, `max-zoom`, `snap-grid` | wie die Optionen; `snap-grid` als `"20"`, `"20 10"` oder `"off"` |
 | `background` | `dots` / `lines` / `cross` |
 | `readonly`, `fit-view` | Flags |
-| `blueprint` | Blueprint-Modus; Pin-Typen in einem Script mit `data-pin-types` |
+| `blueprint` | Blueprint-Modus; Pin-Typen in einem Script mit `data-pin-types`, weitere Optionen (`palette`, `quickAddKey`, `allowCycles`, `reroute`) unter `blueprint` in `data-plugin-options` |
 | `replace-on-max` | Ziehen auf ein belegtes Handle mit `maxConnections: 1` ersetzt die alte Edge (Option `replaceOnMax`; mit `blueprint` ohnehin an, `replace-on-max="false"` schaltet ab) |
 | `reconnect-to-empty` | `cancel` (Default), `delete` oder `palette`: Umhängen ins Leere (Option `reconnectToEmpty`) |
-| `plugins` | Plugins als Liste: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout routing export`. Unbekannte Tokens und nicht geladene Plugins melden `flowit:error` |
+| `plugins` | Plugins als Liste: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout routing export subflows runner engine`. `runner` bringt `status` mit und beim Transport `local` auch `engine`. Unbekannte Tokens und nicht geladene Plugins melden `flowit:error` |
 | `default-edge-type` | Edge-Typ für Edges ohne `type` (Option `defaultEdgeType`), z. B. `orthogonal` mit dem Token `routing` oder `smoothstep` |
 | `height` | CSS-Länge (`480px`, `60vh`, `calc(100vh - 8rem)`); setzt `--flowit-wc-height` per CSSOM, also ohne `style=` und damit auch unter strikter CSP. Default 400px. Ungültige Werte melden `flowit:error` |
 | `name` | Feldname des versteckten `<input>` mit dem aktuellen FlowJSON |
@@ -262,6 +266,14 @@ mitgesendet wird. Properties: `value` (FlowJSON oder String, lesen und setzen), 
 `messages` (eigene Texte, baut neu auf), `readonly`. Mit dem Token `status` stehen dessen Methoden am Element
 ([status.md](status.md)), mit `export` `toSVG(opts)`, `toSVGString(opts)`, `toPNG(opts)` und `download(name, opts)`
 ([export.md](export.md)).
+
+Mit `subflows` ([subflows.md](subflows.md#als-web-component)): Property `subflowResolver` (`{ resolve, save?, title? }`,
+Funktionen, daher per JS; wird erst beim Öffnen gelesen), Methoden `enterSubflow(flowId, title?)`,
+`leaveSubflow(levels?)`, `subflowPath()`. `value` und das versteckte Feld enthalten auch in einem Unter-Flow das
+Start-Dokument; `value` setzen sichert in einem Unter-Flow die Ebene per `save`, wechselt zur Wurzel und lädt dort. Mit `runner` ([runner.md](runner.md#als-web-component)): Property `engineNodeTypes` (Node-Typen der
+Referenz-Engine für den Transport `local`, bei jedem Lauf gelesen), Methoden `run(inputs?)`, `step(inputs?)`, `stop()`
+und `runState` (`idle`/`running`/`paused`). Ohne das Plugin liefern die Methoden `false`/`[]`/`'idle'`, `run()` und
+`step()` lehnen ab.
 
 **Events.** Jedes Flow-Event kommt als `flowit:<name>`. Zusätzlich feuert das Element ein natives
 `change` (`CustomEvent`, `detail` = `ChangeSet`, `bubbles: true`) nach jeder **nicht-transienten** Änderung, also

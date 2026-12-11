@@ -81,6 +81,24 @@
         <div class="btn-list mb-2"><button id="k-run" type="button" class="btn btn-primary">Run</button></div>
         <p class="text-secondary">Result: <code id="k-log">–</code></p>
         <div class="flowit-demo-canvas mb-4" id="r-k"></div>
+
+        <h2 class="h4">(l) Web component with subflows and a run</h2>
+        <div class="btn-list mb-2"><button id="l-run" type="button" class="btn btn-primary">Run order</button><button id="l-open" type="button" class="btn">Open shipping</button></div>
+        <p class="text-secondary">State: <code id="l-log">–</code></p>
+        <flowit-editor id="r-l" class="mb-4" name="flow" fit-view height="300px" aria-label="Order flow" plugins="controls history subflows runner">
+          <script type="application/json">
+            {
+              "version": 1,
+              "nodes": [
+                { "id": "qty", "type": "default", "position": { "x": 0, "y": 40 }, "data": { "label": "Quantity", "op": "qty" } },
+                { "id": "total", "type": "default", "position": { "x": 260, "y": 40 }, "data": { "label": "Total", "op": "price" } },
+                { "id": "ship", "type": "subflow", "position": { "x": 260, "y": 160 }, "data": { "flowId": "shipping", "label": "Shipping" } }
+              ],
+              "edges": [{ "id": "e1", "source": "qty", "sourceHandle": "out", "target": "total", "targetHandle": "in" }]
+            }
+          </script>
+          <script type="application/json" data-plugin-options>{ "runner": { "lockWhileRunning": true, "outputBadge": true } }</script>
+        </flowit-editor>
       </div>
     </div>
     <script src="/dist/flowit.iife.js"></script>
@@ -379,6 +397,27 @@
           document.getElementById('k-log').textContent = result.ok ? `sum = ${result.outputs.sum.out}` : result.error;
         });
         window.recipes.k = { flow, run };
+      }
+
+      {
+        // (l) Web component with subflows and a run: functions go through element properties, everything else is markup.
+        const ed = document.getElementById('r-l');
+        const flows = { shipping: { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } } };
+        ed.subflowResolver = {
+          resolve: (flowId) => structuredClone(flows[flowId]), // or fetch(`/flows/${flowId}`).then((r) => r.json())
+          save: (flowId, json) => { if (flowId !== 'root') flows[flowId] = json; }, // the root goes with the form field
+        };
+        ed.engineNodeTypes = { qty: () => 3, price: (inputs) => inputs.in * 9.5, subflow: () => ({}) }; // name = data.op, else node type
+        ed.addEventListener('flowit:subflowenter', () => { document.getElementById('l-log').textContent = ed.subflowPath().join(' / '); });
+        ed.addEventListener('flowit:subflowleave', () => { document.getElementById('l-log').textContent = ed.subflowPath().join(' / '); });
+        ed.addEventListener('flowit:subflowerror', (e) => console.warn(e.detail.code, e.detail.flowId));
+        ed.addEventListener('flowit:runstatechange', (e) => { document.getElementById('l-log').textContent = e.detail.state; });
+        document.getElementById('l-run').addEventListener('click', async () => {
+          const r = await ed.run();
+          document.getElementById('l-log').textContent = r.ok ? `total = ${r.outputs.total.out}` : r.error;
+        });
+        document.getElementById('l-open').addEventListener('click', () => ed.enterSubflow('shipping'));
+        window.recipes.l = { ed };
       }
     </script>
   </body>

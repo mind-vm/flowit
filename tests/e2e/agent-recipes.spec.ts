@@ -4,7 +4,7 @@ import { docShot, expect, test } from './fixtures';
 test.describe('agent-recipes', () => {
   test('alle Rezepte bauen auf, ohne Konsolenfehler', async ({ page, consoleErrors }) => {
     await page.goto('/examples/agent-recipes/');
-    await expect(page.locator('.flowit')).toHaveCount(11);
+    await expect(page.locator('.flowit')).toHaveCount(12);
     for (const id of [
       '#a-form',
       '#r-b',
@@ -17,6 +17,7 @@ test.describe('agent-recipes', () => {
       '#r-i',
       '#r-j',
       '#r-k',
+      '#r-l',
     ]) {
       await expect(page.locator(`${id} .flowit-node`).first()).toBeVisible();
     }
@@ -150,6 +151,22 @@ test.describe('agent-recipes', () => {
       '8',
     );
     await expect(page.locator('#r-k .flowit-edge[data-id="x-sum"]')).toHaveClass(/is-status-done/);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('l: Web Component mit subflows und runner', async ({ page, consoleErrors }) => {
+    await page.goto('/examples/agent-recipes/');
+    await expect(page.locator('#r-l .flowit-node')).toHaveCount(3);
+    await page.getByRole('button', { name: 'Run order' }).click();
+    await expect(page.locator('#l-log')).toHaveText('total = 28.5');
+    await expect(page.locator('#r-l .flowit-node[data-id="total"]')).toHaveAttribute(
+      'data-flowit-status',
+      'done',
+    );
+    await page.locator('#l-open').click();
+    await expect(page.locator('#l-log')).toHaveText('root / shipping');
+    const field = await page.locator('#r-l input[name="flow"]').inputValue();
+    expect(JSON.parse(field).nodes).toHaveLength(3);
     expect(consoleErrors).toEqual([]);
   });
 

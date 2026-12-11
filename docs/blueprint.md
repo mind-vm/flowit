@@ -113,3 +113,23 @@ Rahmen um die Auswahl.
   <script type="application/json">{ "version": 1, "nodes": [], "edges": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } }</script>
 </flowit-editor>
 ```
+
+Weitere Optionen des Plugins (`palette`, `quickAddKey`, `allowCycles`, `reroute`) stehen als JSON unter `blueprint` in
+`data-plugin-options` (seit P45a); `data-pin-types` geht bei den Pin-Typen vor. Mit einer Palette öffnet ein ins Leere
+gezogener Pin das Suchmenü, mit `reconnect-to-empty="palette"` auch das Umhängen einer Edge ins Leere:
+
+```html
+<flowit-editor blueprint reconnect-to-empty="palette">
+  <script type="application/json" data-pin-types>[{ "id": "exec" }, { "id": "number", "label": "Zahl" }]</script>
+  <script type="application/json">{ "version": 1, "nodes": [], "edges": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } }</script>
+  <script type="application/json" data-plugin-options>
+    { "blueprint": { "palette": [
+      { "id": "neg", "title": "Negieren", "category": "Mathe", "data": { "title": "Negieren", "pins": [
+        { "id": "in", "kind": "target", "side": "left", "dataType": "number" },
+        { "id": "out", "kind": "source", "side": "right", "dataType": "number" } ] } }
+    ] } }
+  </script>
+</flowit-editor>
+```
+
+Ohne `palette` wirkt `reconnect-to-empty="palette"` wie `cancel`. Demo: `examples/web-component/subflows-runner.html`.

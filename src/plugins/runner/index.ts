@@ -5,13 +5,13 @@
  * - Eingehende Nachrichten landen im Plugin `status` (Node-/Edge-Status, Meldung, Fortschritt); Ausgabewerte in
  *   `outputs`. Laufzustand bleibt ausserhalb des Dokuments (keine Changes, kein Undo).
  * - `run(inputs?)`, `stop()`, `step()`, `state` (`idle|running|paused`); `lockWhileRunning` setzt `readonly`.
- * - Events am Flow: `runmessage` (jede gueltige Nachricht) und `runstatechange` (`{ state, prev }`).
+ * - Events am Flow (`FlowEventMap`): `runmessage` (jede gueltige Nachricht) und `runstatechange` (`{ state, prev, runId }`).
  */
 
 import type { EngineInputs } from '../../engine/engine.ts';
-import { isRunMessage, type NodeStatus, type RunMessage } from '../../engine/protocol.ts';
-import type { Flow, FlowContext, FlowPlugin } from '../../types.ts';
-import type { StatusApi } from '../status/index.ts';
+import { type EdgeStatus, isRunMessage, type RunMessage } from '../../engine/protocol.ts';
+import type { Flow, FlowContext, FlowEventMap, FlowPlugin } from '../../types.ts';
+import type { StatusApi, StatusInput } from '../status/index.ts';
 import {
   type Control,
   type LocalEngine,
@@ -84,11 +84,8 @@ export interface RunnerApi {
 
 export interface RunnerPlugin extends FlowPlugin, RunnerApi {}
 
-/** Typen der Runner-Events (`flow.on('runmessage', …)`); nicht in `FlowEventMap`. */
-export interface RunnerEventMap {
-  runmessage: RunMessage;
-  runstatechange: { state: RunnerState; prev: RunnerState };
-}
+/** @deprecated Die Runner-Events stehen seit P45a in `FlowEventMap`; dies ist nur noch ein Alias. */
+export type RunnerEventMap = Pick<FlowEventMap, 'runmessage' | 'runstatechange'>;
 
 const badgeText = (o: Record<string, unknown>): string => {
   const t = Object.values(o)
@@ -109,7 +106,6 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
     name: 'runner',
     install(flow: Flow, ctx: FlowContext) {
       const st = flow as Flow & Partial<StatusApi>;
-      const emit = ctx.emit as (name: string, payload: unknown) => void;
       let state: RunnerState = 'idle';
       let runId: string | undefined;
       let outputs: RunOutputs = {};
@@ -118,18 +114,31 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
       let locked: boolean | null = null;
       let finish: ((r: RunResult) => void) | null = null;
       let current: Promise<RunResult> | null = null;
-      const nodes = new Map<string, NodeStatus>();
+      /**
+       * Status des Laufs je Node/Edge, unabhaengig von der Anzeige (P45a): mit `subflows` zeigt das Plugin `status`
+       * nur die aktuelle Ebene, `fromJSON` leert es beim Wechsel. Angezeigt wird nur auf der Ebene, auf der der Lauf
+       * gestartet wurde (`runLevel`); beim Zurueckkehren stellt `subflowenter`/`subflowleave` den Stand wieder her.
+       */
+      const nodes = new Map<string, Exclude<StatusInput, string>>();
+      const edges = new Map<string, EdgeStatus>();
+      let level = '';
+      let runLevel = '';
+      const here = () => level === runLevel;
+      const setNode = (id: string, v: Exclude<StatusInput, string>) => {
+        nodes.set(id, v);
+        if (here()) st.setNodeStatus?.(id, v.status, v);
+      };
 
       const sync = () => {
         let next: RunnerState = 'idle';
         if (current) {
-          const busy = [...nodes.values()].includes('running');
+          const busy = [...nodes.values()].some((v) => v.status === 'running');
           next = stepMode && !busy ? 'paused' : 'running';
         }
         if (next === state) return;
         const prev = state;
         state = next;
-        emit('runstatechange', { state, prev });
+        ctx.emit('runstatechange', { state, prev, runId });
       };
 
       const end = (ok: boolean, error?: string) => {
@@ -140,8 +149,8 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
         current = null;
         stepMode = false;
         // Was noch laeuft oder wartet, ist nach einem Verbindungsabbruch uebersprungen.
-        for (const [id, s] of nodes)
-          if (s === 'running' || s === 'queued') st.setNodeStatus?.(id, 'skipped');
+        for (const [id, v] of nodes)
+          if (v.status === 'running' || v.status === 'queued') setNode(id, { status: 'skipped' });
         if (locked !== null) flow.setReadonly(locked);
         locked = null;
         sync();
@@ -154,8 +163,7 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
         if (runId === undefined) runId = m.runId;
         else if (m.runId !== runId) return;
         if (m.type === 'node.status') {
-          nodes.set(m.id, m.status);
-          const opts: { message?: string; progress?: number; badge?: string } = {};
+          const opts: Exclude<StatusInput, string> = { status: m.status };
           if (m.message !== undefined) opts.message = m.message;
           if (m.progress !== undefined) opts.progress = m.progress;
           const ob = options.outputBadge;
@@ -164,15 +172,17 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
             const b = typeof ob === 'function' ? ob(m.id, out) : badgeText(out);
             if (b) opts.badge = b;
           }
-          st.setNodeStatus?.(m.id, m.status, opts);
-        } else if (m.type === 'edge.status') st.setEdgeStatus?.(m.id, m.status);
-        else if (m.type === 'node.output') {
+          setNode(m.id, opts);
+        } else if (m.type === 'edge.status') {
+          edges.set(m.id, m.status);
+          if (here()) st.setEdgeStatus?.(m.id, m.status);
+        } else if (m.type === 'node.output') {
           const o = outputs[m.id] ?? {};
           o[m.handle] = m.value;
           outputs[m.id] = o;
         }
         options.onMessage?.(m);
-        emit('runmessage', m);
+        ctx.emit('runmessage', m);
         if (m.type === 'run.end') end(true);
         else if (m.type === 'run.error') end(false, m.message);
         else sync();
@@ -192,6 +202,8 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
         runId = undefined;
         outputs = {};
         nodes.clear();
+        edges.clear();
+        runLevel = level;
         stepMode = step;
         current = new Promise<RunResult>((r) => {
           finish = r;
@@ -260,7 +272,18 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
         },
       };
       impl = api;
+      // Ebenenwechsel (Plugin `subflows`): Pfad merken, auf der Ebene des Laufs dessen Stand wieder anzeigen.
+      const onLevel = ({ path }: { path: string[] }) => {
+        const was = here();
+        // Wurzel = '' (auch vor dem ersten Wechsel), sonst der Pfad.
+        level = path.length > 1 ? path.join('/') : '';
+        // Weg von der Ebene des Laufs: dessen Status entfernen (gleiche IDs im Unter-Flow behielten ihn sonst).
+        if (was && !here()) st.clearStatus?.([...nodes.keys(), ...edges.keys()]);
+        else if (here() && (nodes.size > 0 || edges.size > 0)) st.setStatuses?.(nodes, edges);
+      };
+      const offs = [flow.on('subflowenter', onLevel), flow.on('subflowleave', onLevel)];
       return () => {
+        for (const off of offs) off();
         if (current) {
           conn?.stop();
           end(false, 'destroyed');

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Runner mit Go-Engine</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .rn-canvas { height: max(420px, calc(100vh - 330px)); }
+      .rn-log { max-height: 10rem; overflow: auto; font-size: 0.75rem; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Runner: Go-Engine per SSE oder WebSocket</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Derselbe Blueprint wie in der <a href="./">Runner-Demo</a>, ausgeführt von der Go-Engine
+          (<code>go/engine</code>) im Beispielserver <code>flowit-run</code>. Transport <code>sse</code>: Der Flow geht als
+          Query an <code>GET /runs/stream</code>, Stopp/Schritt/Weiter per <code>POST /runs/{runId}/{cmd}</code>
+          (Rückkanal <code>control</code>); Transport <code>websocket</code>: <code>/ws</code>. Server starten:
+          <code>go run ./go/engine/ws/cmd/flowit-run -allow-origin <span id="origin"></span></code>
+        </p>
+        <div class="row g-2 mb-2 align-items-center">
+          <div class="col-auto">
+            <select id="transport" class="form-select form-select-sm" aria-label="Transport">
+              <option value="sse">sse</option>
+              <option value="websocket">websocket</option>
+            </select>
+          </div>
+          <div class="col-auto"><input id="server" class="form-control form-control-sm" aria-label="Server" size="28" /></div>
+          <div class="col-auto"><button id="apply" class="btn btn-sm" type="button">Übernehmen</button></div>
+          <div class="col-auto text-secondary small">Server: <span id="health">…</span></div>
+        </div>
+        <div class="btn-list mb-2 align-items-center">
+          <button id="run" class="btn btn-primary" type="button">Ausführen</button>
+          <button id="step" class="btn" type="button">Schritt</button>
+          <button id="stop" class="btn btn-danger" type="button" disabled>Stopp</button>
+          <label class="form-check form-switch m-0 ms-2">
+            <input id="fail" class="form-check-input" type="checkbox" />
+            <span class="form-check-label">Grenze 50 (Fehler in „Prüfen“)</span>
+          </label>
+          <span class="ms-2">Zustand: <code id="state">idle</code></span>
+          <span class="ms-2">Ergebnis: <strong id="result">–</strong></span>
+        </div>
+        <div class="flowit-demo-canvas rn-canvas" id="canvas"></div>
+        <details class="mt-2">
+          <summary class="text-secondary">Laufprotokoll (<span id="count">0</span> Nachrichten)</summary>
+          <pre class="rn-log" id="log"></pre>
+        </details>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow } = window.Flowit;
+      const { blueprint, definePinType } = window.Flowit.plugins.blueprint;
+      const { status } = window.Flowit.plugins.status;
+      const { runner } = window.Flowit.plugins.runner;
+
+      const pinTypes = [definePinType({ id: 'exec', label: 'Ausführung' }), definePinType({ id: 'number', label: 'Zahl' })];
+      const inp = (id, dataType, label = '') => ({ id, kind: 'target', side: 'left', dataType, label });
+      const out = (id, dataType, label = '') => ({ id, kind: 'source', side: 'right', dataType, label });
+      const bp = (id, x, y, data) => ({ id, type: 'blueprint', position: { x, y }, data });
+
+      const nodes = [
+        bp('start', 0, 0, { op: 'start', title: 'Bei Start', subtitle: 'Event', color: 'blue', pins: [out('then', 'exec')] }),
+        bp('a', 0, 140, { op: 'const', title: 'Zahl A', color: 'indigo', pins: [inp('value', 'number', 'Wert'), out('out', 'number', 'Zahl')], fields: [{ pin: 'value', kind: 'number' }], values: { value: 6 } }),
+        bp('b', 0, 270, { op: 'const', title: 'Zahl B', color: 'indigo', pins: [inp('value', 'number', 'Wert'), out('out', 'number', 'Zahl')], fields: [{ pin: 'value', kind: 'number' }], values: { value: 7 } }),
+        bp('mul', 260, 180, { op: 'mul', title: 'Multiplizieren', subtitle: 'rein', color: 'cyan', pins: [inp('x', 'number', 'A'), inp('y', 'number', 'B'), out('out', 'number', 'A·B')] }),
+        bp('slow', 520, 0, { op: 'slow', title: 'Verdoppeln', subtitle: 'dauert', color: 'purple', pins: [inp('exec', 'exec'), inp('value', 'number', 'Wert'), out('then', 'exec'), out('out', 'number', 'Doppelt')] }),
+        bp('check', 800, 0, { op: 'check', title: 'Prüfen', subtitle: 'Wert ≤ Grenze', color: 'orange', pins: [inp('exec', 'exec'), inp('value', 'number', 'Wert'), inp('limit', 'number', 'Grenze'), out('then', 'exec'), out('out', 'number', 'Wert')], fields: [{ pin: 'limit', kind: 'number' }], values: { limit: 100 } }),
+        bp('show', 1080, 0, { op: 'show', title: 'Ergebnis', subtitle: 'Ausgabe', color: 'green', pins: [inp('exec', 'exec'), inp('value', 'number', 'Wert'), out('out', 'number', 'Ergebnis')] }),
+      ];
+      const e = (id, source, sourceHandle, target, targetHandle) => ({ id, source, sourceHandle, target, targetHandle });
+      const edges = [
+        e('x1', 'start', 'then', 'slow', 'exec'),
+        e('x2', 'slow', 'then', 'check', 'exec'),
+        e('x3', 'check', 'then', 'show', 'exec'),
+        e('d1', 'a', 'out', 'mul', 'x'),
+        e('d2', 'b', 'out', 'mul', 'y'),
+        e('d3', 'mul', 'out', 'slow', 'value'),
+        e('d4', 'slow', 'out', 'check', 'value'),
+        e('d5', 'check', 'out', 'show', 'value'),
+      ];
+
+      // Transport und Server aus der Query (?transport=sse|websocket&server=http://host:port); die Node-Typen
+      // (start, const, mul, slow, check, show) baut flowit-run in Go nach.
+      const params = new URLSearchParams(location.search);
+      const kind = params.get('transport') === 'websocket' ? 'websocket' : 'sse';
+      const server = (params.get('server') || 'http://localhost:8787').replace(/\/$/, '');
+      document.getElementById('transport').value = kind;
+      document.getElementById('server').value = server;
+      document.getElementById('origin').textContent = location.origin;
+      document.getElementById('apply').addEventListener('click', () => {
+        const q = new URLSearchParams({ transport: document.getElementById('transport').value, server: document.getElementById('server').value });
+        location.search = q.toString();
+      });
+      fetch(`${server}/healthz`)
+        .then((r) => r.json())
+        .then((h) => { document.getElementById('health').textContent = `${h.service} (${h.transports.join(', ')})`; })
+        .catch(() => { document.getElementById('health').textContent = 'nicht erreichbar'; });
+
+      // SSE: Die Lauf-ID vergibt die Seite, damit der Rückkanal sie schon vor `run.start` kennt (Einzelschritt).
+      let key = '';
+      const transport =
+        kind === 'sse'
+          ? {
+              transport: 'sse',
+              url: (req) => {
+                key = `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+                const q = new URLSearchParams({
+                  flow: JSON.stringify(req.flow),
+                  inputs: JSON.stringify(req.inputs),
+                  step: req.step ? '1' : '0',
+                  runId: key,
+                });
+                return `${server}/runs/stream?${q}`;
+              },
+              control: (cmd) => {
+                fetch(`${server}/runs/${encodeURIComponent(key)}/${cmd}`, { method: 'POST' }).catch(() => {});
+              },
+            }
+          : { transport: 'websocket', url: `${server.replace(/^http/, 'ws')}/ws` };
+
+      const log = document.getElementById('log');
+      const run = runner({
+        ...transport,
+        lockWhileRunning: true,
+        outputBadge: true,
+        onMessage: (m) => {
+          log.textContent += `${JSON.stringify({ ...m, runId: undefined })}\n`;
+          document.getElementById('count').textContent = String(log.textContent.split('\n').length - 1);
+        },
+      });
+      const canvas = document.getElementById('canvas');
+      const flow = createFlow(canvas, {
+        plugins: [blueprint({ pinTypes }), status(), run],
+        replaceOnMax: true,
+        nodes,
+        edges,
+      });
+      requestAnimationFrame(() => requestAnimationFrame(() => flow.fitView({ padding: 0.08 })));
+
+      const $ = (id) => document.getElementById(id);
+      const inputs = () => ($('fail').checked ? { check: { limit: 50 } } : {});
+      const result = $('result');
+      const done = (r) => {
+        result.textContent = r.ok ? String(r.outputs.show?.out) : `Fehler: ${r.error}`;
+      };
+      const begin = () => {
+        if (run.state === 'idle') {
+          log.textContent = '';
+          result.textContent = '…';
+        }
+      };
+      $('run').addEventListener('click', () => { begin(); run.run(inputs()).then(done); });
+      $('step').addEventListener('click', () => { begin(); run.step(inputs()).then(done); });
+      $('stop').addEventListener('click', () => run.stop());
+      flow.on('runstatechange', ({ state }) => {
+        $('state').textContent = state;
+        $('stop').disabled = state === 'idle';
+        $('fail').disabled = state !== 'idle';
+      });
+      window.flow = flow;
+      window.runner = run;
+    </script>
+  </body>
+</html>

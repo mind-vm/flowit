@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Go-Pruefung (FL-86, P46): `go vet ./...` und `go test ./...` in jedem Go-Modul unter `go/` (jedes Verzeichnis mit
- * `go.mod`, z. B. `go/engine`, spaeter `go/engine/ws`). Bricht mit klarer Meldung ab, wenn `go` fehlt.
+ * `go.mod`: `go/engine` und `go/engine/ws`; `go.work` im Wurzelverzeichnis verbindet sie). Bricht mit klarer Meldung ab, wenn `go` fehlt.
  * Zusaetzliche Argumente gehen an `go test` (z. B. `npm run check:go -- -race`).
  */
 import { spawnSync } from 'node:child_process';

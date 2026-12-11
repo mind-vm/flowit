@@ -18,6 +18,14 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   entfällt.
 - `npm run check:go` (`go vet` und `go test` in allen Go-Modulen unter `go/`), Teil von `npm run check`; CI baut
   `go/engine`.
+- Go-Engine: Server-Transporte (P48). Paket `go/engine/sse` (nur Standardbibliothek): `GET /stream` startet einen Lauf
+  (Flow, Eingaben, Einzelschritt, optional `runId` als Query oder per eigener `Source`) und streamt `data:` je
+  `RunMessage`, `POST /{runId}/{stop|step|resume}` ist der Rückkanal `control`; Heartbeat-Kommentare, Abbruch des
+  Clients stoppt den Lauf. Eigenes Modul `go/engine/ws` (`github.com/coder/websocket`): Befehlssatz des Runners
+  (`run`, dann `stop`/`step`/`resume`), Origin-Prüfung (Default gleiche Origin), ungültiger Start als `run.error`.
+  Beispielserver `go/engine/ws/cmd/flowit-run` mit den Node-Typen der Runner-Demo (SSE + WebSocket, CORS per
+  `-allow-origin`); Demo `examples/runner/go.html`. `go.work` im Wurzelverzeichnis verbindet beide Module; CI baut auch
+  `go/engine/ws`.
 
 ## 0.4.0 – 2026-12-11
 

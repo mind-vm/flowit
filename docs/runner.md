@@ -259,3 +259,16 @@ hält sich an dasselbe Protokoll und an die Fälle in `tests/engine-cases/` (For
 - Fehlermeldungen in `run.error` exakt wie oben (`stopped`, `failed: a, b`, `cycle: a, b`).
 - Parallele Ausführung ist erlaubt; die Fälle prüfen nur die Ordnung, die die Semantik festlegt.
 - Transport: SSE (`data:` je Nachricht) oder WebSocket mit den Befehlen oben; der Runner braucht nichts weiter.
+
+### Server-Seite in Go (P48)
+
+- **SSE:** Paket `github.com/mind-vm/flowit/go/engine/sse`. `GET …/stream?flow=…&inputs=…&step=1&runId=…` startet den
+  Lauf und streamt die Nachrichten, `POST …/{runId}/{stop|step|resume}` ist der Rückkanal. Weil `control` im
+  Einzelschritt schon vor `run.start` gerufen wird, vergibt der Host die Lauf-ID in `url(req)` und nutzt sie in
+  `control` (Beispiel in [`go/engine/README.md`](../go/engine/README.md#transporte)); der Server wartet kurz auf einen
+  Lauf, dessen Strom noch nicht steht.
+- **WebSocket:** Modul `github.com/mind-vm/flowit/go/engine/ws` (eigenes `go.mod`, `github.com/coder/websocket`), genau
+  der Befehlssatz oben; Origin-Prüfung per Default gleiche Origin.
+- Schließt der Client die Verbindung, stoppt der Server den Lauf.
+- Beispielserver `go run ./go/engine/ws/cmd/flowit-run -allow-origin http://localhost:5317` mit den Node-Typen der
+  Runner-Demo; Seite `examples/runner/go.html?transport=sse|websocket&server=http://localhost:8787`.

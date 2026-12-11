@@ -31,7 +31,7 @@ Umfang nach Benutzerwunsch (11.12.2026):
 
 ---
 
-## 2. Entscheidungen FL-61..FL-73
+## 2. Entscheidungen FL-61..FL-74
 
 | Nr. | Entscheidung |
 |---|---|
@@ -48,6 +48,7 @@ Umfang nach Benutzerwunsch (11.12.2026):
 | FL-71 | **Ausführung über ein Protokoll, nicht über eine eingebaute Engine:** flowit definiert ein sprachneutrales Laufprotokoll (JSON-Nachrichten: `run.start`, `node.status`, `edge.status`, `node.output`, `run.end`, `run.error`) und eine Ausführungs-Semantik (Dataflow: Node läuft, wenn alle Eingänge Werte haben; Controlflow: Exec-Pins im Blueprint bestimmen die Reihenfolge). Die Engine selbst kann in JS oder Go laufen. |
 | FL-72 | **Plugin `runner`** verbindet Editor und Engine: Transport austauschbar (`local` für eine JS-Engine im Browser/Worker, `sse`/`websocket` für eine Server-Engine), schreibt eingehende Nachrichten in das Plugin `status`, sperrt bei Bedarf das Bearbeiten während eines Laufs (`readonly`), bietet `run()`, `stop()`, `step()`. Laufzustand bleibt außerhalb des Dokuments (wie FL-53). |
 | FL-73 | **Referenz-Engine in JS** (`src/engine/`, als eigene Datei `dist/plugins/engine.iife.js`, nicht im Core): kleine, testbare Umsetzung der Semantik aus FL-71 für Demos, Tests und reine Browser-Fälle; Node-Typen liefern `run(inputs, ctx)`. Eine Go-Engine ist ein eigenes Repository und folgt demselben Protokoll und denselben Konformitätstests (JSON-Fälle unter `tests/engine-cases/`). |
+| FL-74 | **Core-Budget 30 kB gzip** (Core-ESM und Core-IIFE, vorher 28 kB, FL-28/FL-56): P38 bringt den Core-IIFE auf 28,5 kB (Endpunkt-Updates im Store, Prüfung, Routing-Kontext, Events), P39 (Reconnect, FL-62) gehört ebenfalls in den Core. IIFE gesamt (70 kB), CSS (7 kB) und Plugin-Grenzen bleiben. Teamlead, 11.12.2026. |
 
 ---
 

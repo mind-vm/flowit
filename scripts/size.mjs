@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Groessenbudget (FL-24, FL-37), gzip. Laeuft nach `npm run build`.
- * Zusaetzlich (P37): Core-IIFE (28 kB) und jede Plugin-Datei in dist/plugins/ (6 kB, Blueprint 9 kB).
+ * Zusaetzlich (P37): Core-IIFE (30 kB, FL-74) und jede Plugin-Datei in dist/plugins/ (6 kB, Blueprint 9 kB).
  */
 import { existsSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -23,7 +23,7 @@ const discoverPlugins = () => {
 };
 
 const budgets = [
-  { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 28 * kB },
+  { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 30 * kB },
   { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 70 * kB },
   { label: 'CSS', file: 'flowit.css', max: 7 * kB },
 ];
@@ -57,10 +57,10 @@ for (const n of names) {
   }
 }
 line(
-  gzipSync(coreText, { level: 9 }).length <= 28 * kB,
+  gzipSync(coreText, { level: 9 }).length <= 30 * kB, // FL-74
   'Core-IIFE (flowit.core.iife.js, ohne SRI-Tabelle)',
   gzipSync(coreText, { level: 9 }).length,
-  28 * kB,
+  30 * kB,
 );
 console.log(
   `     SRI-Tabelle im Core: ${names.length} Hashes, ${sriBytes} Zeichen (ca. ${(sriBytes / kB).toFixed(1)} kB roh)`,

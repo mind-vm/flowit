@@ -3,6 +3,19 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+### Neu
+- Plugin `subflows` (P42, FL-68/FL-70): Node-Typ `subflow` verweist mit `data.flowId` auf ein eigenes Dokument, das der
+  Host über `resolve(flowId)` liefert und über `save(flowId, json)` speichert. Doppelklick, Enter oder Knopf am Node
+  öffnet es in derselben Editor-Instanz; Breadcrumb (`nav` mit `ol.breadcrumb`, oben links, im eigenen Container oder
+  aus) und Alt+Pfeil hoch führen zurück. `subflow-input`/`subflow-output` im Unter-Flow bestimmen die Pins am
+  Subflow-Node (Blueprint-Pin-Typen werden durchgereicht); beim Verlassen und mit `refresh()` aktualisiert, Edges an
+  entfallenen Pins werden entfernt. `save` vor jedem Wechsel (Fehler: Ebene bleibt, `onError`, Ansage), Viewport und
+  Undo je Ebene, Zyklen werden abgelehnt. API `enter`, `leave`, `goTo`, `path`, `refresh`; Events `subflowenter` und
+  `subflowleave` werden ausgelöst. Demo `examples/subflows/`, Doku `docs/subflows.md`, Rezept (j).
+- Plugin `history`: `snapshot()` und `restore(s)` sichern und setzen den Undo-/Redo-Stand (Typ `HistorySnapshot`).
+
 ## 0.3.0 – 2026-12-11
 
 Etappe 3, erster Teil (P38: Verträge, P39: Reconnect, P40: Export, P41: Routing), siehe `docs/plan-etappe3.md`.

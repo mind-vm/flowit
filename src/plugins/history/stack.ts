@@ -53,6 +53,16 @@ export interface HistoryStack {
   canRedo(): boolean;
   clear(): void;
   sizes(): { undo: number; redo: number };
+  /** Kopie von Undo- und Redo-Stapel (fuer Undo je Ebene, Plugin `subflows`). */
+  snapshot(): HistorySnapshot;
+  /** Ersetzt beide Stapel durch eine Kopie von `s`; der naechste Eintrag wird nicht zusammengefasst. */
+  restore(s: HistorySnapshot): void;
+}
+
+/** Opaker Stand der History (`snapshot()`/`restore()`); nur fuer dieselbe Flow-Instanz bzw. dasselbe Dokument. */
+export interface HistorySnapshot {
+  readonly undo: readonly FlowChange[][];
+  readonly redo: readonly FlowChange[][];
 }
 
 export function createHistoryStack(opts: HistoryStackOptions): HistoryStack {
@@ -102,5 +112,11 @@ export function createHistoryStack(opts: HistoryStackOptions): HistoryStack {
       sealed = true;
     },
     sizes: () => ({ undo: undos.length, redo: redos.length }),
+    snapshot: () => ({ undo: [...undos], redo: [...redos] }),
+    restore(s) {
+      undos = [...s.undo];
+      redos = [...s.redo];
+      sealed = true;
+    },
   };
 }

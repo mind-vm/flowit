@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Unter-Flows (Plugin subflows)</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Unter-Flows mit Breadcrumb</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Doppelklick, Enter oder <span aria-hidden="true">↗</span> auf einem Unter-Flow öffnet ihn; zurück über den
+          Breadcrumb oben links oder Alt+Pfeil hoch. Jede Ebene ist ein eigenes Dokument, der Host lädt (<code>resolve</code>)
+          und speichert (<code>save</code>) es. Ein- und Ausgänge im Unter-Flow werden zu Pins am Unter-Flow-Node.
+          <em>Zahlung</em> verweist zurück auf <em>Bestellung</em>: Öffnen wird als Zyklus abgelehnt.
+        </p>
+        <div class="btn-list mb-2 align-items-center">
+          <span class="badge bg-secondary-lt" id="saves">Gespeichert: 0</span>
+          <span class="text-secondary" id="path">root</span>
+          <label class="form-check form-switch m-0 ms-2">
+            <input class="form-check-input" type="checkbox" id="fail-save" />
+            <span class="form-check-label">Speichern schlägt fehl</span>
+          </label>
+          <span class="text-danger" id="error" aria-live="polite"></span>
+        </div>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const node = (id, label, x, y) => ({ id, type: 'default', position: { x, y }, data: { label } });
+      const port = (id, type, label, x, y, dataType) => ({ id, type, position: { x, y }, data: { label, dataType } });
+      const sub = (id, flowId, label, x, y, pins) => ({ id, type: 'subflow', position: { x, y }, data: { flowId, label, pins } });
+      const link = (id, source, sourceHandle, target, targetHandle) => ({ id, source, sourceHandle, target, targetHandle });
+      const vp = { x: 0, y: 0, zoom: 1 };
+
+      // In-Memory-Ablage des Hosts: ein FlowJSON je Flow-ID.
+      const docs = {
+        order: {
+          version: 1,
+          viewport: vp,
+          nodes: [
+            port('o-in', 'subflow-input', 'Auftrag', 0, 40, 'string'),
+            node('check', 'Prüfen', 240, 40),
+            sub('pay', 'payment', 'Zahlung', 460, 0, [
+              { id: 'p-in', kind: 'target', label: 'Betrag', dataType: 'number' },
+              { id: 'p-out', kind: 'source', label: 'Beleg', dataType: 'string' },
+            ]),
+            port('o-out', 'subflow-output', 'Ergebnis', 760, 40, 'string'),
+          ],
+          edges: [
+            link('oe1', 'o-in', 'out', 'check', 'in'),
+            link('oe2', 'check', 'out', 'pay', 'p-in'),
+            link('oe3', 'pay', 'p-out', 'o-out', 'in'),
+          ],
+        },
+        payment: {
+          version: 1,
+          viewport: vp,
+          nodes: [
+            port('p-in', 'subflow-input', 'Betrag', 0, 40, 'number'),
+            node('charge', 'Abbuchen', 240, 40),
+            sub('again', 'order', 'Bestellung (Zyklus)', 240, 180, []),
+            port('p-out', 'subflow-output', 'Beleg', 480, 40, 'string'),
+          ],
+          edges: [link('pe1', 'p-in', 'out', 'charge', 'in'), link('pe2', 'charge', 'out', 'p-out', 'in')],
+        },
+      };
+      let saves = 0;
+      const show = () => {
+        document.getElementById('saves').textContent = `Gespeichert: ${saves}`;
+        document.getElementById('path').textContent = sf.path().join(' / ');
+      };
+      const hist = plugins.history.history();
+      const sf = plugins.subflows.subflows({
+        rootId: 'root',
+        resolve: (flowId) => new Promise((ok, fail) => setTimeout(() => (docs[flowId] ? ok(structuredClone(docs[flowId])) : fail(new Error('unbekannt'))), 30)),
+        async save(flowId, json) {
+          await new Promise((r) => setTimeout(r, 30));
+          if (document.getElementById('fail-save').checked) throw new Error('Server nicht erreichbar');
+          docs[flowId] = structuredClone(json);
+          saves++;
+          show();
+        },
+        history: hist,
+        onError(e) {
+          document.getElementById('error').textContent = `${e.code}: ${e.flowId}`;
+        },
+      });
+      const flow = createFlow(document.getElementById('canvas'), {
+        fitView: true,
+        nodes: [
+          node('start', 'Eingang Webshop', 0, 40),
+          sub('order', 'order', 'Bestellung', 260, 20, [
+            { id: 'o-in', kind: 'target', label: 'Auftrag', dataType: 'string' },
+            { id: 'o-out', kind: 'source', label: 'Ergebnis', dataType: 'string' },
+          ]),
+          node('done', 'Versand', 560, 40),
+        ],
+        edges: [link('e1', 'start', 'out', 'order', 'o-in'), link('e2', 'order', 'o-out', 'done', 'in')],
+        plugins: [
+          plugins.blueprint.blueprint({ pinTypes: [{ id: 'string' }, { id: 'number' }] }),
+          hist,
+          sf,
+          plugins.controls.controls(),
+        ],
+      });
+      flow.on('subflowenter', () => {
+        document.getElementById('error').textContent = '';
+        show();
+      });
+      flow.on('subflowleave', show);
+      window.flow = flow;
+      window.sf = sf;
+      window.hist = hist;
+      window.docs = docs;
+      window.saveCount = () => saves;
+    </script>
+  </body>
+</html>

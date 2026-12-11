@@ -91,8 +91,9 @@ Status (Stand 11.12.2026):
 
 | PR | Status | PR-Nr. |
 |---|---|---|
-| – | Plan Etappe 4 (dieser PR) | – |
-| P46..P49 | geplant | – |
+| – | Plan Etappe 4 | #57 |
+| P46 | in Arbeit (dieser PR) | – |
+| P47..P49 | geplant | – |
 
 Dateigrenzen:
 
@@ -122,5 +123,5 @@ Jeder dieser Punkte ändert die Semantik und folgt FL-83 (README, Fall, JS und G
 
 | # | Frage | Empfehlung |
 |---|---|---|
-| 1 | WebSocket in Go braucht eine Bibliothek. Welche? | `github.com/coder/websocket` (früher nhooyr): klein, `context`-basiert, gepflegt. Nur im Untermodul `go/engine/ws` mit eigenem `go.mod`; `engine` und `sse` bleiben ohne Abhängigkeiten. Alternativ zunächst nur SSE ausliefern und WebSocket später. |
+| 1 | WebSocket in Go braucht eine Bibliothek. Welche? **Entschieden am 11.12.2026 (Benutzer): `github.com/coder/websocket` im Untermodul `go/engine/ws` mit eigenem `go.mod`.** | `github.com/coder/websocket` (früher nhooyr): klein, `context`-basiert, gepflegt. Nur im Untermodul `go/engine/ws` mit eigenem `go.mod`; `engine` und `sse` bleiben ohne Abhängigkeiten. Alternativ zunächst nur SSE ausliefern und WebSocket später. |
 | 2 | Soll tabler-templ die Go-Engine später einbinden (z. B. `flowit.RunHandler` neben dem Editor)? | Später entscheiden, wenn `go/engine/v0.1.0` steht; tabler-templ bleibt UI und importiert das Modul höchstens optional. |

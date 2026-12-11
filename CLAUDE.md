@@ -12,7 +12,8 @@ Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 - `npm ci` – Abhängigkeiten (im eigenen Worktree)
 - `npm run dev` – Build-Watch + Vite, Port per `FLOWIT_PORT` (Default 5317), Demos unter `/examples/<name>/`
 - `npm run build` – `dist/flowit.js`, `dist/flowit.iife.js`, `dist/flowit.core.iife.js`, `dist/plugins/<name>.iife.js`, `dist/integrity.json`, `dist/flowit.css`, `dist/types/`
-- `npm run check` – Build, Biome, `tsc --noEmit`, Vitest, Größenbudget
+- `npm run check` – Build, Biome, `tsc --noEmit`, Vitest, Größenbudget, `check:go`
+- `npm run check:go` – `go vet ./...` und `go test ./...` in jedem Go-Modul unter `go/` (Go ≥ 1.24, FL-86); Argumente gehen an `go test`, z. B. `npm run check:go -- -race`
 - `npm run e2e` – Playwright (nur Chromium; ist installiert, nicht `playwright install` ausführen). Zwei Läufe: Projekt `chromium` parallel, danach Projekte `perf` und `perf-10k` mit `--workers=1` (`tests/e2e/perf*.spec.ts` und alle mit `{ tag: '@perf' }` markierten 10k-Tests, auch in `lod`, `status`, `culling`). Neue Lastmessungen als `@perf` markieren; einzeln: `npx playwright test --project=perf-10k --workers=1 <spec>`. Schreibt außerhalb von `test-results/` nichts ins Repo; Doku-Screenshots (`docs/screenshots/…`) entstehen nur mit `FLOWIT_DOC_SHOTS=1 npm run e2e`
 
 ## Regeln für Subagenten
@@ -26,3 +27,4 @@ Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 - Tests: Unit neben dem Modul (`*.test.ts`), E2E je PR in `tests/e2e/<feature>.spec.ts` gegen eine Demo unter `examples/`. Demos in Light und Dark prüfen.
 - API-Änderungen (Optionen, Events, Plugins, Attribute, Tokens, Verhalten) ziehen `llms-full.txt` und `skills/flowit/` (inkl. `reference/recipes.md` und `examples/agent-recipes/`) im selben PR nach; `src/llms.test.ts` erzwingt das für Plugins, Events und Web-Component-Attribute, den Rest prüft das Review.
 - Vor dem PR: `npm run check` und `npm run e2e` grün. Commit-Messages enden mit der Co-Authored-By-Zeile.
+- Semantik oder Laufprotokoll der Engine ändern (FL-83): `tests/engine-cases/README.md`, mindestens ein Fall in `tests/engine-cases/`, JS-Engine (`src/engine/`) und Go-Engine (`go/engine/`) im selben PR.

@@ -1,11 +1,12 @@
 # Konformitätsfälle für Ausführungs-Engines
 
 Diese Fälle prüfen, ob eine Engine das Laufprotokoll und die Ausführungs-Semantik von Flowit einhält (FL-71, FL-73,
-`docs/plan-etappe3.md`). Die JS-Referenz-Engine (`src/engine/`, P43) läuft in Vitest gegen alle Dateien hier; eine
-Engine in einer anderen Sprache (z. B. Go, eigenes Repository) liest dieselben Dateien und prüft dieselben Regeln.
-Die Nachrichten sind in `src/engine/protocol.ts` definiert (`RunMessage`, Prüfung mit `isRunMessage`).
-
-Stand P38: nur das Format, noch keine Fälle. Die Fälle kommen mit P43.
+`docs/plan-etappe3.md`). Die JS-Referenz-Engine (`src/engine/engine.ts`) läuft in Vitest gegen alle Dateien hier
+(`src/engine/cases.test.ts`, Vergleich in `src/engine/cases.ts`); eine Engine in einer anderen Sprache (z. B. Go,
+eigenes Repository) liest dieselben Dateien und prüft dieselben Regeln. Die Nachrichten sind in
+`src/engine/protocol.ts` definiert (`RunMessage`, Prüfung mit `isRunMessage`); die Semantik steht ausführlich in
+[`docs/runner.md`](../../docs/runner.md). **Die Fälle sind die Spezifikation**: Wo Text und Fall sich widersprechen,
+gilt der Fall.
 
 ## Datei
 
@@ -13,13 +14,14 @@ Je Fall eine Datei `<kurzname>.json` (Kleinbuchstaben, Bindestriche), UTF-8, ohn
 
 ```json
 {
-  "name": "dataflow: Summe aus zwei Konstanten",
+  "name": "dataflow: Zusammenführung",
   "description": "optional, ein Satz, was der Fall zeigt",
   "flow": { "version": 1, "nodes": [], "edges": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } },
   "inputs": { "a": { "value": 2 } },
+  "options": { "step": true, "steps": 3 },
   "expect": [
     { "type": "run.start", "runId": "$run" },
-    { "type": "node.status", "runId": "$run", "id": "a", "status": "running" },
+    { "type": "node.status", "runId": "$run", "id": "a", "status": "queued" },
     { "type": "run.end", "runId": "$run" }
   ]
 }
@@ -29,13 +31,44 @@ Je Fall eine Datei `<kurzname>.json` (Kleinbuchstaben, Bindestriche), UTF-8, ohn
 |---|---|---|
 | `name` | ja | Kurzer Titel, eindeutig über alle Fälle (Testname). |
 | `description` | nein | Was der Fall zeigt. |
-| `flow` | ja | Ein gültiges `FlowJSON` (`schema/flowit.schema.json`). Node-Typen und ihre Bedeutung stehen in der Engine-Doku (P43). |
+| `flow` | ja | Ein gültiges `FlowJSON` (`schema/flowit.schema.json`). Das Verhalten eines Nodes steht in `data.op` (Tabelle unten). |
 | `inputs` | ja | Eingaben des Laufs: Objekt `{ [nodeId]: { [handleId]: Wert } }`, Werte JSON. `{}`, wenn der Flow keine braucht. |
+| `options` | nein | Laufoptionen, Schlüssel unten. |
 | `expect` | ja | Erwartete Nachrichten als `RunMessage[]`, Regeln unten. |
-| `options` | nein | Laufoptionen, z. B. `{ "stopAfter": "node-id" }` für Abbruch oder `{ "step": true }` für Einzelschritt (P43 legt die Schlüssel fest). |
 
 `runId` ist in den Fällen immer der Platzhalter `"$run"`: Die Engine vergibt die echte ID, der Vergleich ersetzt sie
 durch `"$run"`. Alle Nachrichten eines Laufs müssen dieselbe `runId` tragen.
+
+### Optionen (`options`)
+
+| Schlüssel | Typ | Bedeutung für den Prüfer |
+|---|---|---|
+| `step` | `boolean` | Lauf im Einzelschritt starten. Der Prüfer ruft `step()` auf, sobald die Engine wartet (Zustand `paused`: Einzelschritt und kein Node läuft), bis der Lauf endet. |
+| `steps` | `number` | Nur mit `step`: so viele `step()`-Aufrufe muss der Lauf brauchen (einer je ausgeführtem Node). |
+| `stopAt` | `string` | Node-ID. Sobald `node.status` mit `status: "running"` für diesen Node ankommt, ruft der Prüfer `stop()` auf, asynchron (nach dem aktuellen Aufruf, z. B. `setTimeout(0)`). Der Node muss so lange laufen, dass der Abbruch ihn sicher trifft (`delay`). |
+
+### Test-Operationen (`data.op`)
+
+Die Node-Typen der Fälle sind deklarativ; jede Engine bildet sie in ihrem Test-Harness nach. Eingänge sind die
+Werte nach den Regeln aus [`docs/runner.md`](../../docs/runner.md#eingänge) (Inline-Werte `data.values`, dann
+Lauf-Eingaben, dann Edge-Werte; mehrere Edges auf denselben Eingang ergeben ein Array in Dokumentreihenfolge der Edges).
+
+| `op` | Ausgänge | Verhalten |
+|---|---|---|
+| `const` | `out` | `out = value` (Eingang `value`, meist aus `data.values` oder `inputs`). |
+| `add` | `out` | Summe aller Eingangswerte, Arrays werden aufgelöst. |
+| `mul` | `out` | Produkt aller Eingangswerte, Arrays werden aufgelöst. |
+| `divmod` | `q`, `r` | `q` = ganzzahliger Quotient `a / b` (Richtung 0), `r` = Rest `a % b`. |
+| `fail` | – | Scheitert mit der Meldung `data.message` (Default `fail`). |
+| `delay` | `out` | Wartet `data.ms` Millisekunden, dann `out = in`; bricht bei `stop()` ab. |
+| `gate` | `out` | `out = in`, nur wenn Eingang `open` wahr ist; sonst kein Ausgang. |
+| `sink` | – | Kein Ausgang. |
+| `start` | Exec | Start-Node im Controlflow (nur Exec-Ausgang). |
+| `print` | `out`, Exec | `out = value`; feuert seinen Exec-Ausgang. |
+| `branch` | Exec `true`/`false` | Feuert `true`, wenn `cond` wahr ist, sonst `false` (Rückgabe `{ true: cond, false: !cond }`). |
+| `sequence` | Exec `then0`, `then1` … | Feuert alle Exec-Ausgänge nacheinander in Pin-Reihenfolge. |
+
+„Wahr“ heißt JS-Truthiness auf JSON-Werten: `false`, `0`, `""`, `null` und fehlend sind falsch.
 
 ## Vergleich und Reihenfolge
 
@@ -47,21 +80,54 @@ Ein Lauf ist konform, wenn die tatsächliche Nachrichtenfolge `actual` zur Liste
    `node.output`) muss in `actual` in genau der Reihenfolge aus `expect` stehen, z. B. `queued` → `running` →
    `node.output` → `done`.
 3. **Je Edge streng geordnet:** ebenso für `edge.status` mit derselben Edge-`id`.
-4. **Ursache vor Wirkung:** Steht in `expect` ein `node.output` von A vor einem `edge.status` der davon ausgehenden Edge
-   oder vor `node.status: running` eines Nodes, der diesen Wert als Eingang braucht, muss das auch in `actual` gelten.
-   Dataflow: Ein Node läuft erst, wenn alle verbundenen Eingänge Werte haben. Controlflow (Blueprint): Exec-Pins bestimmen
-   die Reihenfolge; die Nachrichten zweier Exec-Ketten sind nur über ihre Exec-Verbindung geordnet.
-5. **Sonst ungeordnet:** Nachrichten unabhängiger Nodes und Edges (keine Verbindung, kein gemeinsamer Exec-Pfad) dürfen
-   beliebig verschränkt sein. Eine Engine darf parallel ausführen.
-6. **Vollständig:** `actual` enthält als Multimenge genau die Nachrichten aus `expect`, nicht mehr und nicht weniger.
-   Verglichen wird feldweise mit tiefer Gleichheit; die optionalen Felder `message` und `progress` nur, wenn `expect`
-   sie angibt. Vorher entfernt werden Zwischenstände: ein `node.status`, das den vorigen Status desselben Nodes nur mit
-   anderem `progress`/`message` wiederholt.
-7. **Werte:** `node.output.value` wird als JSON verglichen (Zahlen exakt; Fälle vermeiden Gleitkomma-Rundung).
+4. **Ursache vor Wirkung:** Für jede Edge von A nach B gilt: Steht in `expect` die Ursache vor dem ersten `edge.status`
+   dieser Edge oder vor `node.status: running` von B, muss das auch in `actual` gelten. Ursache ist bei einer Daten-Edge
+   das `node.output` von A am Quell-Handle, bei einer Exec-Edge `node.status: done` von A.
+5. **Streng geordnete Läufe:** Im Einzelschritt (`options.step`) ist die Folge aller `node.status: running` streng wie
+   in `expect`. Im Controlflow ist die Folge der `running` aller Exec-Nodes, die vom selben Start-Node über Exec-Edges
+   erreichbar sind, streng wie in `expect` (eine Exec-Kette läuft der Reihe nach).
+6. **Sonst ungeordnet:** Nachrichten unabhängiger Nodes und Edges dürfen beliebig verschränkt sein. Eine Engine darf
+   parallel ausführen.
+7. **Vollständig:** `actual` enthält als Multimenge genau die Nachrichten aus `expect`, nicht mehr und nicht weniger.
+   Verglichen wird feldweise mit tiefer Gleichheit; die optionalen Felder `message` und `progress` an `node.status`
+   nur, wenn `expect` sie angibt (`run.error.message` immer). Vorher entfernt werden Zwischenstände: ein `node.status`,
+   das den vorigen Status desselben Nodes nur mit anderem `progress`/`message` wiederholt.
+8. **Werte:** `node.output.value` wird als JSON verglichen (Zahlen exakt; Fälle vermeiden Gleitkomma-Rundung).
+
+Zusätzlich gelten die Ordnungsregeln der Engine aus `docs/runner.md` (z. B. `node.output` nach Handle-ID sortiert),
+soweit sie über die Regeln 2 bis 5 sichtbar werden.
+
+## Fehler und Ende
+
+- Ein Node, der scheitert, bekommt `node.status` mit `status: "error"` und der Fehlermeldung als `message`.
+- **Ein Fehler bricht den Lauf nicht ab**: unabhängige Zweige laufen weiter. Abhängige Nodes werden `skipped`.
+- Ende: `run.end`, wenn kein Node `error` hat (auch wenn Nodes `skipped` sind, z. B. weil ein Ausgang keinen Wert
+  hatte); sonst `run.error`. Die Meldung ist maschinenlesbar:
+  - `stopped` – Abbruch mit `stop()` (hat Vorrang vor Fehlern),
+  - `failed: <ids>` – Nodes mit `error`, IDs nach Code-Einheiten sortiert, getrennt durch `, `,
+  - `cycle: <ids>` – Zyklus vor dem Start erkannt, IDs der Zyklus-Nodes sortiert, getrennt durch `, `.
+
+## Fälle
+
+| Datei | Prüft |
+|---|---|
+| `linear.json` | Dataflow linear, Lauf-Eingabe vor Inline-Wert |
+| `fan-out.json` | Verzweigung: ein Ausgang, zwei Ziele |
+| `merge.json` | Zusammenführung: Node wartet auf alle Eingänge |
+| `merge-same-handle.json` | mehrere Edges auf einen Eingang ergeben ein Array |
+| `multi-output.json` | mehrere Ausgänge eines Nodes |
+| `missing-output.json` | Ausgang ohne Wert: Ziel `skipped`, Ende `run.end` |
+| `error-skipped.json` | Fehler, nachgelagert `skipped`, unabhängiger Zweig läuft weiter |
+| `stop.json` | Abbruch mit `stop()` |
+| `step.json` | Einzelschritt |
+| `cycle.json` | Zyklus abgelehnt |
+| `exec-order.json` | Controlflow: Sequence, Exec-Kette, reine Nodes bei Bedarf gezogen |
+| `exec-branch.json` | Controlflow: Verzweigung, nur ein Zweig läuft |
+| `exec-error.json` | Controlflow: Fehler beendet die Kette, Nachfolger `skipped` |
 
 ## Regeln für neue Fälle
 
 - Ein Fall prüft eine Sache (Dataflow, Exec-Reihenfolge, Fehlerweitergabe, Abbruch, Einzelschritt, Zyklus …).
-- Kleine Flows (unter 10 Nodes), sprechende IDs (`sum`, `const-a`), keine Positionen-Logik (Positionen sind egal).
-- Fehlerfälle erwarten `node.status` mit `status: "error"` am verursachenden Node und am Ende `run.error` oder `run.end`
-  (P43 legt fest, wann ein Lauf mit Fehler-Nodes noch als beendet gilt).
+- Kleine Flows (unter 10 Nodes), sprechende IDs (`sum`, `const-a`), Positionen sind egal.
+- Nur die Operationen aus der Tabelle oben; eine neue Operation zuerst hier beschreiben und in `src/engine/cases.ts`
+  nachbilden.

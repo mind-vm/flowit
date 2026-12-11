@@ -1,0 +1,196 @@
+{
+  "name": "dataflow: Ausgang ohne Wert",
+  "description": "Ein Node endet ohne Wert am Ausgang; das Ziel wird skipped, der Lauf endet ohne Fehler.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "v",
+        "type": "default",
+        "position": {
+          "x": 4800,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 1
+          }
+        }
+      },
+      {
+        "id": "o",
+        "type": "default",
+        "position": {
+          "x": 5000,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": false
+          }
+        }
+      },
+      {
+        "id": "g",
+        "type": "default",
+        "position": {
+          "x": 5200,
+          "y": 0
+        },
+        "data": {
+          "op": "gate"
+        }
+      },
+      {
+        "id": "s",
+        "type": "default",
+        "position": {
+          "x": 5400,
+          "y": 0
+        },
+        "data": {
+          "op": "sink"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "v-g",
+        "source": "v",
+        "sourceHandle": "out",
+        "target": "g",
+        "targetHandle": "in"
+      },
+      {
+        "id": "o-g",
+        "source": "o",
+        "sourceHandle": "out",
+        "target": "g",
+        "targetHandle": "open"
+      },
+      {
+        "id": "g-s",
+        "source": "g",
+        "sourceHandle": "out",
+        "target": "s",
+        "targetHandle": "in"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "v",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "o",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "v",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "o",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "v",
+      "handle": "out",
+      "value": 1
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "v",
+      "status": "done"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "o",
+      "handle": "out",
+      "value": false
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "o",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "v-g",
+      "status": "active"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "o-g",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "g",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "g",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "g",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "v-g",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "o-g",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "skipped"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

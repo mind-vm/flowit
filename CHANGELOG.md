@@ -18,9 +18,21 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 - Web Component: Plugin-Tokens `routing` und `export` im Attribut `plugins` (mit der Core-Datei nachgeladen), neues
   Attribut `default-edge-type` (Option `defaultEdgeType`, z. B. `orthogonal`). Mit `export` stehen `toSVG()`,
   `toSVGString()`, `toPNG()` und `download(name)` am Element. Demo `examples/web-component/routing.html`.
+- Laufprotokoll und Ausführung (P43, FL-71..FL-73): Plugin `runner` verbindet den Editor mit einer Engine und zeigt den
+  Lauf über das Plugin `status` (Node-/Edge-Status, Meldung, Fortschritt, optional Ausgabewerte als Badge). API `run(inputs?)`,
+  `step()`, `stop()`, `state` (`idle`/`running`/`paused`), `outputs`; Option `lockWhileRunning` (readonly während des Laufs).
+  Transporte `local`, `sse` (mit Rückkanal `control`), `websocket` oder eine eigene Funktion. Events am Flow `runmessage` und
+  `runstatechange` (nicht in `FlowEventMap`). Doku `docs/runner.md`, Demo `examples/runner/`, Rezept (k) im Skill.
+- JS-Referenz-Engine als eigene Datei `dist/plugins/engine.iife.js` (`Flowit.plugins.engine`, nicht im Core):
+  `createEngine({ nodeTypes })`, Node-Typen `run(inputs, ctx)` mit `ctx.signal`, `progress`, `message`, `log`. Dataflow
+  (Node läuft, wenn alle verbundenen Eingänge Werte haben) und Controlflow (Exec-Pins im Blueprint, Daten bei Bedarf gezogen),
+  Fehler mit nachgelagert `skipped`, Abbruch, Einzelschritt, Zyklen werden abgelehnt.
+- Konformitätsfälle `tests/engine-cases/*.json` (13 Fälle) als sprachneutrale Spezifikation, auch für eine Go-Engine;
+  README legt Optionen (`step`, `steps`, `stopAt`), Test-Operationen und Vergleichsregeln fest.
+- `RunMessage` und `RunMessageType` als Typen aus dem Core-Einstieg exportiert.
 
 ### Geändert
-- Größenbudget `flowit.iife.js` (alle Plugins in einer Datei) 75 → 80 kB gzip: mit `subflows` ca. 75,3 kB. Core-, CSS- und
+- Größenbudget `flowit.iife.js` (alle Plugins in einer Datei) 75 → 80 kB gzip: mit `subflows`, `runner` und `engine` ca. 79,6 kB. Core-, CSS- und
   Plugin-Grenzen unverändert.
 
 ### Behoben

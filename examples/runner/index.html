@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Runner</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .rn-canvas { height: max(420px, calc(100vh - 330px)); }
+      .rn-log { max-height: 10rem; overflow: auto; font-size: 0.75rem; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Runner: Blueprint ausführen</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Plugin <code>runner</code> mit der JS-Referenz-Engine (<code>Flowit.plugins.engine</code>, Transport
+          <code>local</code>): Exec-Pins bestimmen die Reihenfolge, Daten-Eingänge werden bei Bedarf gezogen. Der Status
+          kommt aus dem Laufprotokoll und landet im Plugin <code>status</code>. Während eines Laufs ist der Editor
+          gesperrt (<code>lockWhileRunning</code>). <em>Schritt</em> führt einen Node nach dem anderen aus.
+        </p>
+        <div class="btn-list mb-2 align-items-center">
+          <button id="run" class="btn btn-primary" type="button">Ausführen</button>
+          <button id="step" class="btn" type="button">Schritt</button>
+          <button id="stop" class="btn btn-danger" type="button" disabled>Stopp</button>
+          <label class="form-check form-switch m-0 ms-2">
+            <input id="fail" class="form-check-input" type="checkbox" />
+            <span class="form-check-label">Grenze 50 (Fehler in „Prüfen“)</span>
+          </label>
+          <span class="ms-2">Zustand: <code id="state">idle</code></span>
+          <span class="ms-2">Ergebnis: <strong id="result">–</strong></span>
+        </div>
+        <div class="flowit-demo-canvas rn-canvas" id="canvas"></div>
+        <details class="mt-2">
+          <summary class="text-secondary">Laufprotokoll (<span id="count">0</span> Nachrichten)</summary>
+          <pre class="rn-log" id="log"></pre>
+        </details>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow } = window.Flowit;
+      const { blueprint, definePinType } = window.Flowit.plugins.blueprint;
+      const { status } = window.Flowit.plugins.status;
+      const { runner } = window.Flowit.plugins.runner;
+      const { createEngine } = window.Flowit.plugins.engine;
+      const fast = new URLSearchParams(location.search).has('fast');
+
+      const pinTypes = [definePinType({ id: 'exec', label: 'Ausführung' }), definePinType({ id: 'number', label: 'Zahl' })];
+      const inp = (id, dataType, label = '') => ({ id, kind: 'target', side: 'left', dataType, label });
+      const out = (id, dataType, label = '') => ({ id, kind: 'source', side: 'right', dataType, label });
+      const bp = (id, x, y, data) => ({ id, type: 'blueprint', position: { x, y }, data });
+
+      const nodes = [
+        bp('start', 0, 0, { op: 'start', title: 'Bei Start', subtitle: 'Event', color: 'blue', pins: [out('then', 'exec')] }),
+        bp('a', 0, 140, { op: 'const', title: 'Zahl A', color: 'indigo', pins: [inp('value', 'number', 'Wert'), out('out', 'number', 'Zahl')], fields: [{ pin: 'value', kind: 'number' }], values: { value: 6 } }),
+        bp('b', 0, 270, { op: 'const', title: 'Zahl B', color: 'indigo', pins: [inp('value', 'number', 'Wert'), out('out', 'number', 'Zahl')], fields: [{ pin: 'value', kind: 'number' }], values: { value: 7 } }),
+        bp('mul', 260, 180, { op: 'mul', title: 'Multiplizieren', subtitle: 'rein', color: 'cyan', pins: [inp('x', 'number', 'A'), inp('y', 'number', 'B'), out('out', 'number', 'A·B')] }),
+        bp('slow', 520, 0, { op: 'slow', title: 'Verdoppeln', subtitle: 'dauert', color: 'purple', pins: [inp('exec', 'exec'), inp('value', 'number', 'Wert'), out('then', 'exec'), out('out', 'number', 'Doppelt')] }),
+        bp('check', 800, 0, { op: 'check', title: 'Prüfen', subtitle: 'Wert ≤ Grenze', color: 'orange', pins: [inp('exec', 'exec'), inp('value', 'number', 'Wert'), inp('limit', 'number', 'Grenze'), out('then', 'exec'), out('out', 'number', 'Wert')], fields: [{ pin: 'limit', kind: 'number' }], values: { limit: 100 } }),
+        bp('show', 1080, 0, { op: 'show', title: 'Ergebnis', subtitle: 'Ausgabe', color: 'green', pins: [inp('exec', 'exec'), inp('value', 'number', 'Wert'), out('out', 'number', 'Ergebnis')] }),
+      ];
+      const e = (id, source, sourceHandle, target, targetHandle) => ({ id, source, sourceHandle, target, targetHandle });
+      const edges = [
+        e('x1', 'start', 'then', 'slow', 'exec'),
+        e('x2', 'slow', 'then', 'check', 'exec'),
+        e('x3', 'check', 'then', 'show', 'exec'),
+        e('d1', 'a', 'out', 'mul', 'x'),
+        e('d2', 'b', 'out', 'mul', 'y'),
+        e('d3', 'mul', 'out', 'slow', 'value'),
+        e('d4', 'slow', 'out', 'check', 'value'),
+        e('d5', 'check', 'out', 'show', 'value'),
+      ];
+
+      // Node-Typen der Engine (Name = data.op); `ctx.signal` bricht bei Stopp ab.
+      const wait = (ms, signal) =>
+        new Promise((resolve, reject) => {
+          const t = setTimeout(resolve, ms);
+          signal.addEventListener('abort', () => { clearTimeout(t); reject(new Error('abgebrochen')); });
+        });
+      const engine = createEngine({
+        nodeTypes: {
+          start: () => ({}),
+          const: (i) => ({ out: Number(i.value) }),
+          mul: (i) => ({ out: Number(i.x) * Number(i.y) }),
+          slow: async (i, ctx) => {
+            for (let k = 1; k <= 4; k++) {
+              await wait(fast ? 60 : 400, ctx.signal);
+              ctx.progress(k / 4);
+            }
+            return { out: Number(i.value) * 2 };
+          },
+          check: (i) => {
+            if (Number(i.value) > Number(i.limit)) throw new Error(`${i.value} ist größer als ${i.limit}`);
+            return { out: Number(i.value) };
+          },
+          show: (i) => ({ out: i.value }),
+        },
+      });
+
+      const log = document.getElementById('log');
+      const run = runner({
+        engine,
+        lockWhileRunning: true,
+        outputBadge: true,
+        onMessage: (m) => {
+          log.textContent += `${JSON.stringify({ ...m, runId: undefined })}\n`;
+          document.getElementById('count').textContent = String(log.textContent.split('\n').length - 1);
+        },
+      });
+      const canvas = document.getElementById('canvas');
+      const flow = createFlow(canvas, {
+        plugins: [blueprint({ pinTypes }), status(), run],
+        replaceOnMax: true,
+        nodes,
+        edges,
+      });
+      requestAnimationFrame(() => requestAnimationFrame(() => flow.fitView({ padding: 0.08 })));
+
+      const $ = (id) => document.getElementById(id);
+      const inputs = () => ($('fail').checked ? { check: { limit: 50 } } : {});
+      const result = $('result');
+      const done = (r) => {
+        result.textContent = r.ok ? String(r.outputs.show?.out) : `Fehler: ${r.error}`;
+      };
+      const begin = () => {
+        if (run.state === 'idle') {
+          log.textContent = '';
+          result.textContent = '…';
+        }
+      };
+      $('run').addEventListener('click', () => { begin(); run.run(inputs()).then(done); });
+      $('step').addEventListener('click', () => { begin(); run.step(inputs()).then(done); });
+      $('stop').addEventListener('click', () => run.stop());
+      flow.on('runstatechange', ({ state }) => {
+        $('state').textContent = state;
+        $('stop').disabled = state === 'idle';
+        $('fail').disabled = state !== 'idle';
+      });
+      window.flow = flow;
+      window.runner = run;
+    </script>
+  </body>
+</html>

@@ -76,6 +76,11 @@
         <h2 class="h4">(j) Subflows with breadcrumb</h2>
         <p class="text-secondary">Path: <code id="j-log">root</code></p>
         <div class="flowit-demo-canvas mb-4" id="r-j"></div>
+
+        <h2 class="h4">(k) Run the flow on an engine</h2>
+        <div class="btn-list mb-2"><button id="k-run" type="button" class="btn btn-primary">Run</button></div>
+        <p class="text-secondary">Result: <code id="k-log">–</code></p>
+        <div class="flowit-demo-canvas mb-4" id="r-k"></div>
       </div>
     </div>
     <script src="/dist/flowit.iife.js"></script>
@@ -348,6 +353,32 @@
         flow.on('subflowenter', ({ path }) => { document.getElementById('j-log').textContent = path.join(' / '); });
         flow.on('subflowleave', ({ path }) => { document.getElementById('j-log').textContent = path.join(' / '); });
         window.recipes.j = { flow, sf, docs };
+      }
+
+      // (k) Runner: execute the flow with the JS reference engine, show status, read the outputs.
+      {
+        const { createFlow, plugins } = Flowit;
+        const engine = plugins.engine.createEngine({
+          nodeTypes: {
+            const: (inputs) => ({ out: Number(inputs.value) }),           // inputs: data.values, run inputs, edge values
+            add: (inputs) => ({ out: Number(inputs.a) + Number(inputs.b) }),
+          },
+        });
+        const run = plugins.runner.runner({ engine, lockWhileRunning: true, outputBadge: true });
+        const op = (id, x, y, label, op, values) => ({ id, type: 'default', position: { x, y }, data: { label, op, values } });
+        const flow = createFlow(document.getElementById('r-k'), {
+          plugins: [plugins.status.status(), run], fitView: true,
+          nodes: [op('x', 0, 0, 'x = 2', 'const', { value: 2 }), op('y', 0, 120, 'y = 3', 'const', { value: 3 }), op('sum', 260, 60, 'x + y', 'add')],
+          edges: [
+            { id: 'x-sum', source: 'x', sourceHandle: 'out', target: 'sum', targetHandle: 'a' },
+            { id: 'y-sum', source: 'y', sourceHandle: 'out', target: 'sum', targetHandle: 'b' },
+          ],
+        });
+        document.getElementById('k-run').addEventListener('click', async () => {
+          const result = await run.run({ x: { value: 5 } });   // run inputs override data.values
+          document.getElementById('k-log').textContent = result.ok ? `sum = ${result.outputs.sum.out}` : result.error;
+        });
+        window.recipes.k = { flow, run };
       }
     </script>
   </body>

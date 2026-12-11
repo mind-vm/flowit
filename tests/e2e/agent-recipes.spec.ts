@@ -4,7 +4,7 @@ import { docShot, expect, test } from './fixtures';
 test.describe('agent-recipes', () => {
   test('alle Rezepte bauen auf, ohne Konsolenfehler', async ({ page, consoleErrors }) => {
     await page.goto('/examples/agent-recipes/');
-    await expect(page.locator('.flowit')).toHaveCount(10);
+    await expect(page.locator('.flowit')).toHaveCount(11);
     for (const id of [
       '#a-form',
       '#r-b',
@@ -16,6 +16,7 @@ test.describe('agent-recipes', () => {
       '#r-h',
       '#r-i',
       '#r-j',
+      '#r-k',
     ]) {
       await expect(page.locator(`${id} .flowit-node`).first()).toBeVisible();
     }
@@ -133,6 +134,22 @@ test.describe('agent-recipes', () => {
       Object.keys((window as unknown as { recipes: { j: { docs: object } } }).recipes.j.docs),
     );
     expect(saved).toEqual(['check', 'root']);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('k: Runner fuehrt den Flow aus, Status und Ergebnis', async ({ page, consoleErrors }) => {
+    await page.goto('/examples/agent-recipes/');
+    await expect(page.locator('#r-k .flowit-node')).toHaveCount(3);
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
+    await expect(page.locator('#k-log')).toHaveText('sum = 8');
+    await expect(page.locator('#r-k .flowit-node[data-id="sum"]')).toHaveAttribute(
+      'data-flowit-status',
+      'done',
+    );
+    await expect(page.locator('#r-k .flowit-node[data-id="sum"] .flowit-status-badge')).toHaveText(
+      '8',
+    );
+    await expect(page.locator('#r-k .flowit-edge[data-id="x-sum"]')).toHaveClass(/is-status-done/);
     expect(consoleErrors).toEqual([]);
   });
 

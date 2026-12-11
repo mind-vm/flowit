@@ -1,0 +1,340 @@
+{
+  "name": "controlflow: Verzweigung",
+  "description": "Nur der Exec-Ausgang, den die Rückgabe nicht mit false belegt, feuert; der andere Zweig erscheint nicht im Protokoll.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "blueprint",
+        "position": {
+          "x": 9000,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "start",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "c",
+        "type": "blueprint",
+        "position": {
+          "x": 9200,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "title": "c",
+          "pins": [
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "boolean"
+            }
+          ],
+          "values": {
+            "value": false
+          }
+        }
+      },
+      {
+        "id": "br",
+        "type": "blueprint",
+        "position": {
+          "x": 9400,
+          "y": 0
+        },
+        "data": {
+          "op": "branch",
+          "title": "br",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "cond",
+              "kind": "target",
+              "side": "left",
+              "dataType": "boolean"
+            },
+            {
+              "id": "true",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "false",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "yes",
+        "type": "blueprint",
+        "position": {
+          "x": 9600,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "yes",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "string"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "string"
+            }
+          ],
+          "values": {
+            "value": "ja"
+          }
+        }
+      },
+      {
+        "id": "no",
+        "type": "blueprint",
+        "position": {
+          "x": 9800,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "no",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "string"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "string"
+            }
+          ],
+          "values": {
+            "value": "nein"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "start",
+        "sourceHandle": "then",
+        "target": "br",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "c-br",
+        "source": "c",
+        "sourceHandle": "out",
+        "target": "br",
+        "targetHandle": "cond"
+      },
+      {
+        "id": "e-yes",
+        "source": "br",
+        "sourceHandle": "true",
+        "target": "yes",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "e-no",
+        "source": "br",
+        "sourceHandle": "false",
+        "target": "no",
+        "targetHandle": "exec"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "br",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "c",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "c",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "c",
+      "handle": "out",
+      "value": false
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "c",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "c-br",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "br",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "br",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "c-br",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e-no",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "no",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "no",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "no",
+      "handle": "out",
+      "value": "nein"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "no",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e-no",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

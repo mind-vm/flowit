@@ -1,0 +1,260 @@
+{
+  "name": "dataflow: mehrere Ausgänge",
+  "description": "node.output je Ausgang (nach Handle-ID sortiert), Edges je Handle.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "n",
+        "type": "default",
+        "position": {
+          "x": 2800,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 17
+          }
+        }
+      },
+      {
+        "id": "d",
+        "type": "default",
+        "position": {
+          "x": 3000,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 5
+          }
+        }
+      },
+      {
+        "id": "dm",
+        "type": "default",
+        "position": {
+          "x": 3200,
+          "y": 0
+        },
+        "data": {
+          "op": "divmod"
+        }
+      },
+      {
+        "id": "sum",
+        "type": "default",
+        "position": {
+          "x": 3400,
+          "y": 0
+        },
+        "data": {
+          "op": "add"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "n-dm",
+        "source": "n",
+        "sourceHandle": "out",
+        "target": "dm",
+        "targetHandle": "a"
+      },
+      {
+        "id": "d-dm",
+        "source": "d",
+        "sourceHandle": "out",
+        "target": "dm",
+        "targetHandle": "b"
+      },
+      {
+        "id": "q-sum",
+        "source": "dm",
+        "sourceHandle": "q",
+        "target": "sum",
+        "targetHandle": "a"
+      },
+      {
+        "id": "r-sum",
+        "source": "dm",
+        "sourceHandle": "r",
+        "target": "sum",
+        "targetHandle": "b"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "n",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "d",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "n",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "d",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "n",
+      "handle": "out",
+      "value": 17
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "n",
+      "status": "done"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "d",
+      "handle": "out",
+      "value": 5
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "d",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "n-dm",
+      "status": "active"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "d-dm",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "dm",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "dm",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "dm",
+      "handle": "q",
+      "value": 3
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "dm",
+      "handle": "r",
+      "value": 2
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "dm",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "n-dm",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "d-dm",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "q-sum",
+      "status": "active"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "r-sum",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "sum",
+      "handle": "out",
+      "value": 5
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "q-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "r-sum",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

@@ -1,0 +1,259 @@
+{
+  "name": "dataflow: Fehler, nachgelagert skipped",
+  "description": "Fehler am Node; abhängige Nodes skipped, unabhängige laufen weiter; Ende run.error.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "c",
+        "type": "default",
+        "position": {
+          "x": 3600,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 1
+          }
+        }
+      },
+      {
+        "id": "f",
+        "type": "default",
+        "position": {
+          "x": 3800,
+          "y": 0
+        },
+        "data": {
+          "op": "fail",
+          "message": "boom"
+        }
+      },
+      {
+        "id": "d",
+        "type": "default",
+        "position": {
+          "x": 4000,
+          "y": 0
+        },
+        "data": {
+          "op": "add"
+        }
+      },
+      {
+        "id": "s",
+        "type": "default",
+        "position": {
+          "x": 4200,
+          "y": 0
+        },
+        "data": {
+          "op": "sink"
+        }
+      },
+      {
+        "id": "k",
+        "type": "default",
+        "position": {
+          "x": 4400,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 2
+          }
+        }
+      },
+      {
+        "id": "g",
+        "type": "default",
+        "position": {
+          "x": 4600,
+          "y": 0
+        },
+        "data": {
+          "op": "add"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "c-f",
+        "source": "c",
+        "sourceHandle": "out",
+        "target": "f",
+        "targetHandle": "in"
+      },
+      {
+        "id": "f-d",
+        "source": "f",
+        "sourceHandle": "out",
+        "target": "d",
+        "targetHandle": "in"
+      },
+      {
+        "id": "d-s",
+        "source": "d",
+        "sourceHandle": "out",
+        "target": "s",
+        "targetHandle": "in"
+      },
+      {
+        "id": "k-g",
+        "source": "k",
+        "sourceHandle": "out",
+        "target": "g",
+        "targetHandle": "in"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "c",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "k",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "c",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "k",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "c",
+      "handle": "out",
+      "value": 1
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "c",
+      "status": "done"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "k",
+      "handle": "out",
+      "value": 2
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "k",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "c-f",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "f",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "k-g",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "g",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "f",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "f",
+      "status": "error",
+      "message": "boom"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "c-f",
+      "status": "error"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "g",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "d",
+      "status": "skipped"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "skipped"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "g",
+      "handle": "out",
+      "value": 2
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "g",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "k-g",
+      "status": "done"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "failed: f"
+    }
+  ]
+}

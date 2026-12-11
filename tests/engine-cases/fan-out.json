@@ -1,0 +1,182 @@
+{
+  "name": "dataflow: Verzweigung",
+  "description": "Ein Ausgang speist zwei Nodes; beide laufen unabhängig.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "src",
+        "type": "default",
+        "position": {
+          "x": 600,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 4
+          }
+        }
+      },
+      {
+        "id": "inc",
+        "type": "default",
+        "position": {
+          "x": 800,
+          "y": 0
+        },
+        "data": {
+          "op": "add",
+          "values": {
+            "b": 1
+          }
+        }
+      },
+      {
+        "id": "dbl",
+        "type": "default",
+        "position": {
+          "x": 1000,
+          "y": 0
+        },
+        "data": {
+          "op": "mul",
+          "values": {
+            "k": 2
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "src-inc",
+        "source": "src",
+        "sourceHandle": "out",
+        "target": "inc",
+        "targetHandle": "a"
+      },
+      {
+        "id": "src-dbl",
+        "source": "src",
+        "sourceHandle": "out",
+        "target": "dbl",
+        "targetHandle": "a"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "src",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "src",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "src",
+      "handle": "out",
+      "value": 4
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "src",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "src-inc",
+      "status": "active"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "src-dbl",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inc",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "dbl",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inc",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "dbl",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "inc",
+      "handle": "out",
+      "value": 5
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inc",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "src-inc",
+      "status": "done"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "dbl",
+      "handle": "out",
+      "value": 8
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "dbl",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "src-dbl",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

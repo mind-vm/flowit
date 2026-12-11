@@ -45,6 +45,18 @@ const SIDE: Record<Side, number> = { right: 0, bottom: 1, left: 2, top: 3 };
 const uniq = (v: number[]): number[] =>
   [...new Set(v.map((x) => Math.round(x * 100) / 100))].sort((a, b) => a - b);
 
+/** Erster Index mit `v[i] >= k` (aufsteigend sortiert). */
+const lower = (v: number[], k: number): number => {
+  let lo = 0;
+  let hi = v.length;
+  while (lo < hi) {
+    const m = (lo + hi) >> 1;
+    if ((v[m] as number) < k) lo = m + 1;
+    else hi = m;
+  }
+  return lo;
+};
+
 const inside = (r: Rect, x: number, y: number): boolean =>
   x > r.x && x < r.x + r.width && y > r.y && y < r.y + r.height;
 
@@ -147,35 +159,53 @@ export function route(req: RouteRequest): XY[] | null {
   const goal = idx(ys, t1.y) * X + idx(xs, t1.x);
   const enter = (td + 2) % 4; // Bewegungsrichtung in den Ziel-Handle hinein
 
-  // Segment frei? Gitterlinien liegen auf allen Hinderniskanten, also reicht die Segmentmitte.
-  const blocked = new Int8Array(X * ys.length * 2);
-  const free = (p: number, horiz: boolean, mx: number, my: number): boolean => {
-    const k = p * 2 + (horiz ? 0 : 1);
-    if (!blocked[k]) blocked[k] = rects.some((r) => inside(r, mx, my)) ? 2 : 1;
-    return blocked[k] === 1;
-  };
-  /** Aufschlag fuer Strecken auf belegten Segmenten (gleiche Linie, Ueberlappung). */
-  const overlap = (ax: number, ay: number, bx: number, by: number): number => {
-    let c = 0;
-    for (const [x1, y1, x2, y2] of taken) {
-      if (ax === bx && x1 === x2 && x1 === ax) {
-        c += Math.max(
-          0,
-          Math.min(Math.max(ay, by), Math.max(y1, y2)) -
-            Math.max(Math.min(ay, by), Math.min(y1, y2)),
-        );
-      } else if (ay === by && y1 === y2 && y1 === ay) {
-        c += Math.max(
-          0,
-          Math.min(Math.max(ax, bx), Math.max(x1, x2)) -
-            Math.max(Math.min(ax, bx), Math.min(x1, x2)),
-        );
+  // Gesperrte Gitterstrecken vorab je Hindernis eintragen, nur im Rahmen des Hindernisses (statt jede Strecke gegen
+  // alle Hindernisse zu pruefen). Gitterlinien liegen auf allen Hinderniskanten, also reicht die Streckenmitte.
+  // Index: Punkt * 2, `+ 0` Strecke nach rechts, `+ 1` Strecke nach unten.
+  const Y = ys.length;
+  const blocked = new Uint8Array(X * Y * 2);
+  for (const r of rects) {
+    const xe = r.x + r.width;
+    const ye = r.y + r.height;
+    const i0 = lower(xs, r.x);
+    const j0 = lower(ys, r.y);
+    for (let j = Math.max(0, j0 - 1); j < Y && (ys[j] as number) < ye; j++) {
+      for (let i = Math.max(0, i0 - 1); i < X && (xs[i] as number) < xe; i++) {
+        const x = xs[i] as number;
+        const y = ys[j] as number;
+        const k = (j * X + i) * 2;
+        if (i + 1 < X && inside(r, (x + (xs[i + 1] as number)) / 2, y)) blocked[k] = 1;
+        if (j + 1 < Y && inside(r, x, (y + (ys[j + 1] as number)) / 2)) blocked[k + 1] = 1;
       }
     }
+  }
+  // Belegte Segmente je Linie (x senkrecht, y waagrecht) als Paare [von, bis]: Der Aufschlag sieht nur die eigene
+  // Linie an statt aller belegten Segmente je Schritt.
+  const vt = new Map<number, number[]>();
+  const ht = new Map<number, number[]>();
+  const addTo = (m: Map<number, number[]>, at: number, a: number, b: number): void => {
+    const l = m.get(at);
+    if (l) l.push(Math.min(a, b), Math.max(a, b));
+    else m.set(at, [Math.min(a, b), Math.max(a, b)]);
+  };
+  for (const [x1, y1, x2, y2] of taken) {
+    if (x1 === x2) addTo(vt, x1, y1, y2);
+    else if (y1 === y2) addTo(ht, y1, x1, x2);
+  }
+  /** Aufschlag fuer Strecken auf belegten Segmenten (gleiche Linie, Ueberlappung). */
+  const overlap = (ax: number, ay: number, bx: number, by: number): number => {
+    const v = ax === bx;
+    const l = v ? vt.get(ax) : ht.get(ay);
+    if (!l) return 0;
+    const lo = v ? Math.min(ay, by) : Math.min(ax, bx);
+    const hi = v ? Math.max(ay, by) : Math.max(ax, bx);
+    let c = 0;
+    for (let k = 0; k < l.length; k += 2)
+      c += Math.max(0, Math.min(hi, l[k + 1] as number) - Math.max(lo, l[k] as number));
     return c;
   };
 
-  const n = X * ys.length * 4;
+  const n = X * Y * 4;
   const g = new Float64Array(n).fill(Number.POSITIVE_INFINITY);
   const prev = new Int32Array(n).fill(-1);
   const q = heap();
@@ -200,21 +230,12 @@ export function route(req: RouteRequest): XY[] | null {
       if (nd === (d + 2) % 4) continue;
       const ni = i + (DX[nd] as number);
       const nj = j + (DY[nd] as number);
-      if (ni < 0 || nj < 0 || ni >= X || nj >= ys.length) continue;
+      if (ni < 0 || nj < 0 || ni >= X || nj >= Y) continue;
       const ax = xs[i] as number;
       const ay = ys[j] as number;
       const bx = xs[ni] as number;
       const by = ys[nj] as number;
-      const horiz = nd % 2 === 0;
-      if (
-        !free(
-          horiz ? j * X + Math.min(i, ni) : Math.min(j, nj) * X + i,
-          horiz,
-          (ax + bx) / 2,
-          (ay + by) / 2,
-        )
-      )
-        continue;
+      if (blocked[(Math.min(j, nj) * X + Math.min(i, ni)) * 2 + (nd & 1)]) continue;
       const np = nj * X + ni;
       let c = gi + Math.abs(bx - ax) + Math.abs(by - ay) + (nd === d ? 0 : bend);
       if (taken.length) c += overlap(ax, ay, bx, by);

@@ -40,6 +40,13 @@ Etappe 3 (P38: Verträge, P39: Reconnect, P40: Export, P41: Routing), siehe `doc
 - `EdgeState` hält die Endpunkte im Signal `ends`; `source` … `targetHandle` sind nur noch lesbar. Ein Endpunkt-Update
   setzt `store.edgeIds` neu (gleicher Inhalt), damit strukturelle Effects die neuen Enden sehen.
 
+### Behoben
+- Plugin `routing`: keine Long Tasks über 50 ms mehr auf langsameren CPUs (1.000 Edges, `perf-routing`). Einzelne lange
+  Edges kosteten bis zu 25 ms je `route()` (Aufschlag für belegte Segmente prüfte je A*-Schritt alle Segmente, Sperren
+  je Gitterstrecke alle Hindernisse); da das Stückbudget nur zwischen zwei Routings greift, wurden Stücke 70 bis 150 ms
+  lang. Jetzt Sperren vorab je Hindernis und belegte Segmente je Linie (gleiche Pfade, etwa zehnmal schneller im
+  teuersten Fall); sofortiges Routing je Task 4 statt 8 ms.
+
 ## 0.2.1 – 2026-12-11
 
 ### Behoben

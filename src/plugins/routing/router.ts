@@ -70,7 +70,7 @@ export interface Router {
 }
 
 /** Zeitbudget fuer sofortiges Routing je Task (ms). */
-const SYNC_BUDGET = 8;
+const SYNC_BUDGET = 4;
 /** Ungenutzte Eintraege, die als Vorrat bleiben (zusaetzlich zu den genutzten). */
 const SPARE = 2000;
 

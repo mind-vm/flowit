@@ -165,3 +165,75 @@ test('Handy-Viewport: Toolbar und Griffe sichtbar', async ({ page }) => {
   await expect(toolbar(page)).toBeVisible();
   await expect(page.locator('.flowit-resize-handle.is-se')).toBeVisible();
 });
+
+test('Handles und Resize-Griffe sitzen mittig auf der Aussenkante, auch bei breiterem Rahmen', async ({
+  page,
+}) => {
+  await open(page);
+  const check = async () => {
+    const n = await box(node(page, 'c'));
+    const left = await center(node(page, 'c').locator('.flowit-handle[data-side="left"]'));
+    const right = await center(node(page, 'c').locator('.flowit-handle[data-side="right"]'));
+    expect(Math.abs(left.x - n.x)).toBeLessThan(0.75);
+    expect(Math.abs(right.x - (n.x + n.width))).toBeLessThan(0.75);
+    expect(Math.abs(left.y - (n.y + n.height / 2))).toBeLessThan(0.75);
+    const se = await center(handle(page, 'se'));
+    expect(Math.abs(se.x - (n.x + n.width))).toBeLessThan(0.75);
+    expect(Math.abs(se.y - (n.y + n.height))).toBeLessThan(0.75);
+  };
+  await select(page, 'c');
+  await check();
+  await page.evaluate(() =>
+    document.getElementById('canvas')?.style.setProperty('--flowit-node-border-width', '4px'),
+  );
+  await check();
+});
+
+test('Resize mit fitContent: nie kleiner als der Inhalt, Umbruch macht den Node hoeher', async ({
+  page,
+  consoleErrors,
+}) => {
+  await open(page);
+  await page.evaluate(() => {
+    const f = (
+      window as unknown as {
+        flow: {
+          updateNodeData(id: string, d: Record<string, unknown>): void;
+          updateNode(id: string, p: Record<string, unknown>): void;
+          setViewport(v: { x: number; y: number; zoom: number }): void;
+        };
+      }
+    ).flow;
+    f.updateNodeData('c', { label: 'Ein Titel aus mehreren kurzen Woertern zum Umbrechen' });
+    f.updateNode('c', { width: 420, height: 44 });
+    f.setViewport({ x: 0, y: 0, zoom: 1 }); // breiter Node passt sonst nicht ins Bild
+  });
+  await select(page, 'c');
+  // Ueberlauf am Titel messen: die Handles ragen absichtlich ueber den Node hinaus
+  const overflow = () =>
+    node(page, 'c').evaluate((el) => {
+      const t = el.querySelector('.flowit-node-title') as HTMLElement;
+      const n = el.getBoundingClientRect();
+      const r = t.getBoundingClientRect();
+      return { x: t.scrollWidth - t.clientWidth, y: r.bottom - n.bottom };
+    });
+
+  // Breite per Griff rechts stark verkleinern: Mindestbreite ist das laengste Wort, Hoehe waechst mit
+  const h0 = (await box(node(page, 'c'))).height;
+  const e = await center(handle(page, 'e'));
+  await dragBy(page, e.x, e.y, -600, 0);
+  const s = await size(page, 'c');
+  expect(s.w ?? 0).toBeGreaterThan(80); // Inhalt, nicht minWidth, begrenzt
+  expect((await box(node(page, 'c'))).height).toBeGreaterThan(h0);
+  let o = await overflow();
+  expect(o.x).toBeLessThanOrEqual(1);
+  expect(o.y).toBeLessThanOrEqual(1);
+
+  // Ecke nach oben links: auch die Hoehe bleibt ueber der Inhaltshoehe
+  const se = await center(handle(page, 'se'));
+  await dragBy(page, se.x, se.y, -600, -600);
+  o = await overflow();
+  expect(o.x).toBeLessThanOrEqual(1);
+  expect(o.y).toBeLessThanOrEqual(1);
+  expect(consoleErrors).toEqual([]);
+});

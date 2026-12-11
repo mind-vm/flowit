@@ -1,0 +1,144 @@
+{
+  "name": "Abbruch",
+  "description": "stop() während ein Node läuft: laufende und wartende Nodes skipped, aktive Edges error, run.error stopped.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "c",
+        "type": "default",
+        "position": {
+          "x": 5600,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 1
+          }
+        }
+      },
+      {
+        "id": "w",
+        "type": "default",
+        "position": {
+          "x": 5800,
+          "y": 0
+        },
+        "data": {
+          "op": "delay",
+          "ms": 200
+        }
+      },
+      {
+        "id": "a",
+        "type": "default",
+        "position": {
+          "x": 6000,
+          "y": 0
+        },
+        "data": {
+          "op": "add"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "c-w",
+        "source": "c",
+        "sourceHandle": "out",
+        "target": "w",
+        "targetHandle": "in"
+      },
+      {
+        "id": "w-a",
+        "source": "w",
+        "sourceHandle": "out",
+        "target": "a",
+        "targetHandle": "in"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "options": {
+    "stopAt": "w"
+  },
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "c",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "c",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "c",
+      "handle": "out",
+      "value": 1
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "c",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "c-w",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "skipped",
+      "message": "stopped"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "skipped"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "c-w",
+      "status": "error"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "stopped"
+    }
+  ]
+}

@@ -6,7 +6,7 @@
 
 - [Full reference for agents](https://raw.githubusercontent.com/mind-vm/flowit/main/llms-full.txt): loading, createFlow, node types, FlowJSON, events, plugins, web component, theming, performance, common mistakes
 - [Skill: flowit](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/SKILL.md): when to use Flowit, which integration to pick, checklist before handing in
-- [Recipes](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/reference/recipes.md): runnable examples (form + htmx, blueprint, builder + layout, run status, custom node, custom plugin, orthogonal edges, reconnect, download as PNG)
+- [Recipes](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/reference/recipes.md): runnable examples (form + htmx, blueprint, builder + layout, run status, custom node, custom plugin, orthogonal edges, reconnect, download as PNG, run with an engine)
 - [README](https://raw.githubusercontent.com/mind-vm/flowit/main/README.md): overview, quick start, demos
 
 ## Docs
@@ -16,6 +16,7 @@
 - [Format](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/format.md): FlowJSON, JSON Schema, validate, graph builder
 - [Layout](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/layout.md): auto-layout, directions, node hints
 - [Status](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/status.md): show run state on nodes and edges
+- [Runner](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/runner.md): run flows with an engine (JS reference engine or a server over SSE/WebSocket), run protocol, semantics, conformance cases
 - [Routing](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/routing.md): right-angled edges that avoid nodes (plugin routing, edge type orthogonal)
 - [Export](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/export.md): the flow as vector SVG or PNG, custom node drawing with exportSVG
 - [Loading](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/loading.md): one file, core + plugins, dynamic loading, CSP, nonce, SRI

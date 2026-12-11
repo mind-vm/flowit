@@ -3,6 +3,25 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+### Neu
+- Laufprotokoll und Ausführung (P43, FL-71..FL-73): Plugin `runner` verbindet den Editor mit einer Engine und zeigt den
+  Lauf über das Plugin `status` (Node-/Edge-Status, Meldung, Fortschritt, optional Ausgabewerte als Badge). API `run(inputs?)`,
+  `step()`, `stop()`, `state` (`idle`/`running`/`paused`), `outputs`; Option `lockWhileRunning` (readonly während des Laufs).
+  Transporte `local`, `sse` (mit Rückkanal `control`), `websocket` oder eine eigene Funktion. Events am Flow `runmessage` und
+  `runstatechange` (nicht in `FlowEventMap`). Doku `docs/runner.md`, Demo `examples/runner/`, Rezept (k) im Skill.
+- JS-Referenz-Engine als eigene Datei `dist/plugins/engine.iife.js` (`Flowit.plugins.engine`, nicht im Core):
+  `createEngine({ nodeTypes })`, Node-Typen `run(inputs, ctx)` mit `ctx.signal`, `progress`, `message`, `log`. Dataflow
+  (Node läuft, wenn alle verbundenen Eingänge Werte haben) und Controlflow (Exec-Pins im Blueprint, Daten bei Bedarf gezogen),
+  Fehler mit nachgelagert `skipped`, Abbruch, Einzelschritt, Zyklen werden abgelehnt.
+- Konformitätsfälle `tests/engine-cases/*.json` (13 Fälle) als sprachneutrale Spezifikation, auch für eine Go-Engine;
+  README legt Optionen (`step`, `steps`, `stopAt`), Test-Operationen und Vergleichsregeln fest.
+- `RunMessage` und `RunMessageType` als Typen aus dem Core-Einstieg exportiert.
+
+### Geändert
+- Budget „IIFE gesamt“ 75 → 80 kB gzip (Etappe 3 Teil 2: runner, engine, subflows).
+
 ## 0.3.0 – 2026-12-11
 
 Etappe 3, erster Teil (P38: Verträge, P39: Reconnect, P40: Export, P41: Routing), siehe `docs/plan-etappe3.md`.

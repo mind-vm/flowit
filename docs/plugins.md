@@ -19,6 +19,8 @@ benannte Exporte. Die Gesamtdemo (`examples/full/`) nutzt alle zusammen.
 | `lod` | `lod({ simple, far, hysteresis, color })` | Detailstufen nach Zoom: `simple` (< 0,6) nur Titel, `far` (< 0,3) reine Übersicht | `stress` (`?lod=1`), `full` |
 | `routing` | `routing({ padding, radius, bendPenalty, spread, name, maxObstacles })`, API `refresh()` | Edge-Type `orthogonal`: rechtwinklige Pfade, die Nodes ausweichen, siehe [Routing](routing.md) | `routing` |
 | `comment` | `comment({ colors, defaultColor, key })`, API `createAround(ids, data?)` | Kommentar-Rahmen: gruppiert Nodes optisch und bewegt sie mit; Taste `c` legt einen Rahmen um die Auswahl | `blueprint-comfort`, `full` |
+| `runner` | `runner({ transport, engine, url, control, lockWhileRunning, clearOnRun, outputBadge, onMessage })`, API `run`, `step`, `stop`, `state`, `outputs` | Flow ausführen: Laufprotokoll von einer Engine (lokal, SSE, WebSocket) ins Plugin `status`, [Runner](runner.md) | `runner` |
+| `engine` | `createEngine({ nodeTypes, typeOf })` (kein `FlowPlugin`) | JS-Referenz-Engine für `runner`, Dataflow und Controlflow (Exec-Pins), [Runner](runner.md) | `runner` |
 | `export` | `exporter({ area, padding, scale, background, theme, includeStatus })`, API `toSVG`, `toSVGString`, `toPNG`, `download` | Flow als Vektor-SVG (ohne `foreignObject`) oder PNG, [Export](export.md) | `export` |
 
 ### `lod`
@@ -74,6 +76,15 @@ Rechteck mit Titel, Blueprint mit Kopf und Pins), `flow.toPNG(opts)` ein PNG-`Bl
 Bereich (`all`, `viewport`, `selection`), Rand, Maßstab, Hintergrund und Theme (`current`, `light`, `dark`) sind
 Optionen; Farben kommen aus den `--flowit-*`-Tokens. Eigene Node-Typen zeichnen sich mit `exportSVG(node, api)` selbst.
 Die Fabrik heißt `exporter` (`export` ist reserviert). Nur per JavaScript. Details: [export.md](export.md).
+
+### `runner` und `engine`
+
+`runner` führt den Flow über eine Engine aus und zeigt den Lauf an: `run(inputs?)`, `step()`, `stop()`, `state`
+(`idle`/`running`/`paused`), `outputs`. Transport `local` (mit `engine` aus `Flowit.plugins.engine.createEngine`), `sse`
+oder `websocket` (Server-Engine, z. B. Go) oder eine eigene Funktion. Schreibt in das Plugin `status` (Pflicht),
+sperrt mit `lockWhileRunning` das Bearbeiten, Events `runmessage` und `runstatechange`. `engine` ist kein Editor-Plugin,
+sondern eine eigene Datei mit der Referenz-Engine (`createEngine({ nodeTypes })`, Node-Typen `run(inputs, ctx)`).
+Nur per JavaScript. Semantik, Protokoll, Transporte: [runner.md](runner.md).
 
 Optionen im Detail: Typen `ControlsOptions` usw. in `dist/types/` und die Kommentare in
 `src/plugins/<name>/index.ts`.

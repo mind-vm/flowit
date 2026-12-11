@@ -1,0 +1,239 @@
+{
+  "name": "controlflow: Fehler beendet die Kette",
+  "description": "Ein Fehler beendet die Exec-Kette; nicht gelaufene Exec-Nachfolger werden skipped.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "blueprint",
+        "position": {
+          "x": 10000,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "start",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "f",
+        "type": "blueprint",
+        "position": {
+          "x": 10200,
+          "y": 0
+        },
+        "data": {
+          "op": "fail",
+          "title": "f",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ],
+          "message": "kaputt"
+        }
+      },
+      {
+        "id": "p",
+        "type": "blueprint",
+        "position": {
+          "x": 10400,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "p",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "string"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "string"
+            }
+          ],
+          "values": {
+            "value": "a"
+          }
+        }
+      },
+      {
+        "id": "q",
+        "type": "blueprint",
+        "position": {
+          "x": 10600,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "q",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "string"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "string"
+            }
+          ],
+          "values": {
+            "value": "b"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "start",
+        "sourceHandle": "then",
+        "target": "f",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "e2",
+        "source": "f",
+        "sourceHandle": "then",
+        "target": "p",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "e3",
+        "source": "p",
+        "sourceHandle": "then",
+        "target": "q",
+        "targetHandle": "exec"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "f",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "f",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "f",
+      "status": "error",
+      "message": "kaputt"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "error"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p",
+      "status": "skipped"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "q",
+      "status": "skipped"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "failed: f"
+    }
+  ]
+}

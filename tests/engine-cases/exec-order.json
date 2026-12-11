@@ -1,0 +1,612 @@
+{
+  "name": "controlflow: Exec-Reihenfolge",
+  "description": "Blueprint: Sequence führt then0 samt Kette vor then1 aus; reine Nodes werden bei Bedarf gezogen.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "blueprint",
+        "position": {
+          "x": 7400,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "start",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "seq",
+        "type": "blueprint",
+        "position": {
+          "x": 7600,
+          "y": 0
+        },
+        "data": {
+          "op": "sequence",
+          "title": "seq",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "then0",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "then1",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "x",
+        "type": "blueprint",
+        "position": {
+          "x": 7800,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "title": "x",
+          "pins": [
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ],
+          "values": {
+            "value": 2
+          }
+        }
+      },
+      {
+        "id": "y",
+        "type": "blueprint",
+        "position": {
+          "x": 8000,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "title": "y",
+          "pins": [
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ],
+          "values": {
+            "value": 3
+          }
+        }
+      },
+      {
+        "id": "sum",
+        "type": "blueprint",
+        "position": {
+          "x": 8200,
+          "y": 0
+        },
+        "data": {
+          "op": "add",
+          "title": "sum",
+          "pins": [
+            {
+              "id": "a",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number"
+            },
+            {
+              "id": "b",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ]
+        }
+      },
+      {
+        "id": "p1",
+        "type": "blueprint",
+        "position": {
+          "x": 8400,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "p1",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ]
+        }
+      },
+      {
+        "id": "p2",
+        "type": "blueprint",
+        "position": {
+          "x": 8600,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "p2",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ]
+        }
+      },
+      {
+        "id": "p3",
+        "type": "blueprint",
+        "position": {
+          "x": 8800,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "p3",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "string"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "string"
+            }
+          ],
+          "values": {
+            "value": "c"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "start",
+        "sourceHandle": "then",
+        "target": "seq",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "e2",
+        "source": "seq",
+        "sourceHandle": "then0",
+        "target": "p1",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "e3",
+        "source": "p1",
+        "sourceHandle": "then",
+        "target": "p2",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "e4",
+        "source": "seq",
+        "sourceHandle": "then1",
+        "target": "p3",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "x-sum",
+        "source": "x",
+        "sourceHandle": "out",
+        "target": "sum",
+        "targetHandle": "a"
+      },
+      {
+        "id": "y-sum",
+        "source": "y",
+        "sourceHandle": "out",
+        "target": "sum",
+        "targetHandle": "b"
+      },
+      {
+        "id": "sum-p1",
+        "source": "sum",
+        "sourceHandle": "out",
+        "target": "p1",
+        "targetHandle": "value"
+      },
+      {
+        "id": "p1-p2",
+        "source": "p1",
+        "sourceHandle": "out",
+        "target": "p2",
+        "targetHandle": "value"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "seq",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "seq",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "seq",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p1",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "x",
+      "handle": "out",
+      "value": 2
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "x-sum",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "y",
+      "handle": "out",
+      "value": 3
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "y-sum",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "sum",
+      "handle": "out",
+      "value": 5
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "x-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "y-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "sum-p1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p1",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "p1",
+      "handle": "out",
+      "value": 5
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p1",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "sum-p1",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e3",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p2",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "p1-p2",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p2",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "p2",
+      "handle": "out",
+      "value": 5
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p2",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e3",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "p1-p2",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e4",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p3",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p3",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "p3",
+      "handle": "out",
+      "value": "c"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p3",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e4",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

@@ -318,3 +318,39 @@ document.getElementById('i-png').addEventListener('click', () =>
 // As a Blob (upload, preview): const blob = await flow.toPNG({ pixelRatio: window.devicePixelRatio });
 // As markup for a report: const svgText = flow.toSVGString({ background: false });
 ```
+
+## (k) Run the flow on an engine (runner plugin)
+
+The JS reference engine runs in the page (transport `local`); a server engine (for example Go) speaks the same run
+protocol over SSE or WebSocket. The runner writes node and edge status into the `status` plugin and locks editing while
+it runs. Each node names its behavior in `data.op`.
+
+```js
+// (k) Runner: execute the flow with the JS reference engine, show status, read the outputs.
+const { createFlow, plugins } = Flowit;
+const engine = plugins.engine.createEngine({
+  nodeTypes: {
+    const: (inputs) => ({ out: Number(inputs.value) }),           // inputs: data.values, run inputs, edge values
+    add: (inputs) => ({ out: Number(inputs.a) + Number(inputs.b) }),
+  },
+});
+const run = plugins.runner.runner({ engine, lockWhileRunning: true, outputBadge: true });
+const op = (id, x, y, label, op, values) => ({ id, type: 'default', position: { x, y }, data: { label, op, values } });
+const flow = createFlow(document.getElementById('r-k'), {
+  plugins: [plugins.status.status(), run], fitView: true,
+  nodes: [op('x', 0, 0, 'x = 2', 'const', { value: 2 }), op('y', 0, 120, 'y = 3', 'const', { value: 3 }), op('sum', 260, 60, 'x + y', 'add')],
+  edges: [
+    { id: 'x-sum', source: 'x', sourceHandle: 'out', target: 'sum', targetHandle: 'a' },
+    { id: 'y-sum', source: 'y', sourceHandle: 'out', target: 'sum', targetHandle: 'b' },
+  ],
+});
+document.getElementById('k-run').addEventListener('click', async () => {
+  const result = await run.run({ x: { value: 5 } });   // run inputs override data.values
+  document.getElementById('k-log').textContent = result.ok ? `sum = ${result.outputs.sum.out}` : result.error;
+});
+// Server engine instead: plugins.runner.runner({ transport: 'sse', url: (req) => `/runs/start?flow=${encodeURIComponent(JSON.stringify(req.flow))}` })
+// Each SSE `data:` line is one RunMessage, e.g. {"type":"node.status","runId":"r1","id":"sum","status":"running"}.
+```
+
+Default nodes have the handles `out` and `in`; the edges above use `a` and `b` because the engine reads values by target
+handle. For Blueprint nodes the pin IDs are the handles, exec pins set the order (docs/runner.md).

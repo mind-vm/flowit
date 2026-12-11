@@ -1,0 +1,99 @@
+{
+  "name": "Zyklus abgelehnt",
+  "description": "Ein Zyklus wird vor dem Start erkannt: Zyklus-Nodes error, run.error cycle.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "c",
+        "type": "default",
+        "position": {
+          "x": 6800,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 1
+          }
+        }
+      },
+      {
+        "id": "a",
+        "type": "default",
+        "position": {
+          "x": 7000,
+          "y": 0
+        },
+        "data": {
+          "op": "add"
+        }
+      },
+      {
+        "id": "b",
+        "type": "default",
+        "position": {
+          "x": 7200,
+          "y": 0
+        },
+        "data": {
+          "op": "add"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "c-a",
+        "source": "c",
+        "sourceHandle": "out",
+        "target": "a",
+        "targetHandle": "in"
+      },
+      {
+        "id": "a-b",
+        "source": "a",
+        "sourceHandle": "out",
+        "target": "b",
+        "targetHandle": "in"
+      },
+      {
+        "id": "b-a",
+        "source": "b",
+        "sourceHandle": "out",
+        "target": "a",
+        "targetHandle": "x"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "error",
+      "message": "cycle"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "b",
+      "status": "error",
+      "message": "cycle"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "cycle: a, b"
+    }
+  ]
+}

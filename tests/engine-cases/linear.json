@@ -1,0 +1,176 @@
+{
+  "name": "dataflow: linear, Eingabe überschreibt Inline-Wert",
+  "description": "Quelle startet, Werte fließen über Edges; Lauf-Eingabe hat Vorrang vor data.values.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "a",
+        "type": "default",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 1
+          }
+        }
+      },
+      {
+        "id": "m",
+        "type": "default",
+        "position": {
+          "x": 200,
+          "y": 0
+        },
+        "data": {
+          "op": "mul",
+          "values": {
+            "factor": 3
+          }
+        }
+      },
+      {
+        "id": "s",
+        "type": "default",
+        "position": {
+          "x": 400,
+          "y": 0
+        },
+        "data": {
+          "op": "sink"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "a-m",
+        "source": "a",
+        "sourceHandle": "out",
+        "target": "m",
+        "targetHandle": "in"
+      },
+      {
+        "id": "m-s",
+        "source": "m",
+        "sourceHandle": "out",
+        "target": "s",
+        "targetHandle": "in"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {
+    "a": {
+      "value": 2
+    }
+  },
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "a",
+      "handle": "out",
+      "value": 2
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "a-m",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "m",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "m",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "m",
+      "handle": "out",
+      "value": 6
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "m",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "a-m",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "m-s",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "m-s",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

@@ -3,6 +3,7 @@
  * automatisch an `dist/flowit.js` angehaengt und stehen hier nicht.
  */
 
+export type { RunMessage, RunMessageType } from './engine/protocol.ts';
 export { createFlow } from './flow.ts';
 export * from './geometry/bounds.ts';
 export * from './geometry/coords.ts';

@@ -1,0 +1,183 @@
+{
+  "name": "Einzelschritt",
+  "description": "Mit step: true wartet jeder Node vor running auf step(); Reihenfolge nach Bereit-Warteschlange.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "x",
+        "type": "default",
+        "position": {
+          "x": 6200,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 2
+          }
+        }
+      },
+      {
+        "id": "y",
+        "type": "default",
+        "position": {
+          "x": 6400,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 3
+          }
+        }
+      },
+      {
+        "id": "sum",
+        "type": "default",
+        "position": {
+          "x": 6600,
+          "y": 0
+        },
+        "data": {
+          "op": "add"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "x-sum",
+        "source": "x",
+        "sourceHandle": "out",
+        "target": "sum",
+        "targetHandle": "a"
+      },
+      {
+        "id": "y-sum",
+        "source": "y",
+        "sourceHandle": "out",
+        "target": "sum",
+        "targetHandle": "b"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "options": {
+    "step": true,
+    "steps": 3
+  },
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "x",
+      "handle": "out",
+      "value": 2
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "x-sum",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "y",
+      "handle": "out",
+      "value": 3
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "y-sum",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "sum",
+      "handle": "out",
+      "value": 5
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "x-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "y-sum",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

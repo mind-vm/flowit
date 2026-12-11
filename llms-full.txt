@@ -274,7 +274,7 @@ trigger filters in brackets (they need eval); attach a plain `addEventListener` 
 Install: `createFlow(el, { plugins: [p1, p2] })` or `flow.use(p)` (returns uninstall). IIFE: `Flowit.plugins.<camelName>.<factory>()`;
 ESM: named exports. Web component: tokens in `plugins="..."` (kebab-case, options in `<script type="application/json" data-plugin-options>{"minimap":{"position":"top-right"}}</script>`).
 Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout`, plus attribute `blueprint`.
-Not available as token (JS only): `node-toolbar`, `comment`, `export`, custom `items` of `context-menu`, `palette` of blueprint.
+Not available as token (JS only): `node-toolbar`, `comment`, `export`, `runner`, `engine`, custom `items` of `context-menu`, `palette` of blueprint.
 
 - `controls({ position: 'bottom-left', showZoom, showFitView, showLock, orientation: 'vertical'|'horizontal', showLayout, fitViewOptions, labels })`:
   zoom +/-, fit view, lock (toggles `readonly`); `showLayout: true` adds an "Arrange" button (needs `layout`).
@@ -307,6 +307,9 @@ Not available as token (JS only): `node-toolbar`, `comment`, `export`, custom `i
 - `format`: no editor behavior; carries `validate`, `graph`, `layoutGraph` (also on `Flowit.*`).
 - `export`: `exporter({ area, padding, scale, background, theme, includeStatus, pixelRatio, maxPixels })`: adds `flow.toSVG()`,
   `flow.toSVGString()`, `flow.toPNG()`, `flow.download(name)` (section 8.3). The factory is `exporter` (`export` is a reserved word).
+- `runner({ transport, engine, url, control, lockWhileRunning, clearOnRun, outputBadge, onMessage })`: runs the flow on an engine and
+  shows the run through plugin `status` (section 8.4).
+- `engine`: `createEngine({ nodeTypes, typeOf })`, the JS reference engine (not a `FlowPlugin`, own file `plugins/engine.iife.js`; section 8.4).
 
 ### 8.1 Blueprint
 
@@ -385,7 +388,37 @@ await flow.download('flow.png');                                          // nam
 - PNG rasterizes the SVG via `Image` + canvas: no tainting (`getImageData` works). Page-only web fonts fall back to the next font.
 - JS only (no web component token). API also on the plugin object.
 
-### 8.4 Writing a plugin
+### 8.4 Runner and engine (run a flow)
+
+```js
+const { createEngine } = Flowit.plugins.engine;
+const { runner } = Flowit.plugins.runner;
+const engine = createEngine({ nodeTypes: {                 // name = node.data.op, else node.type
+  const: (inputs) => ({ out: inputs.value }),             // inputs: data.values, then run inputs, then edge values
+  add: (inputs) => ({ out: inputs.a + inputs.b }),        // return { handle: value }; other values mean { out: value }
+  fetch: { async run(inputs, ctx) { ctx.progress(0.5); const r = await fetch(inputs.url, { signal: ctx.signal }); return { body: await r.text() }; } },
+} });
+const run = runner({ engine, lockWhileRunning: true, outputBadge: true });
+const flow = createFlow(el, { nodes, edges, plugins: [Flowit.plugins.status.status(), run] });   // status is required
+const result = await run.run({ a: { value: 2 } });       // { runId, ok, error?, outputs: { nodeId: { handle: value } } }
+run.step(); run.stop(); run.state;                       // 'idle' | 'running' | 'paused'
+```
+- Semantics: dataflow (no exec pins) = a node runs when all connected inputs have values, sources start, independent nodes run in
+  parallel; a missing output value skips the targets. Controlflow (any pin with `dataType: 'exec'`) = start nodes (exec output, no exec
+  input) run, exec outputs fire in pin order unless the result sets them `false`, each triggered chain runs to the end first, data inputs
+  are pulled on demand (pure nodes at most once per run). Errors: node `error`, dependents `skipped`, other branches go on; end `run.end`
+  without errors, else `run.error` (`failed: a, b`, `stopped`, `cycle: a, b`). Cycles (data or exec) are rejected before the start.
+- Run protocol (`RunMessage`, type exported from the core): `run.start`, `node.status { id, status, message?, progress? }`,
+  `edge.status { id, status: 'active'|'done'|'error' }`, `node.output { id, handle, value }`, `run.end`, `run.error { message }`;
+  every message has `runId`. `isRunMessage(x)` in `Flowit.plugins.engine`.
+- Transports: `'local'` (needs `engine`), `'sse'` (`url` string or `url(req)`; each SSE `data:` is one RunMessage; `control(cmd, runId)`
+  as back channel for stop/step/resume), `'websocket'` (sends `{ type: 'run', flow, inputs, step }`, then `{ type: 'stop'|'step'|'resume', runId }`),
+  or a function `(req, sink) => ({ stop, step, resume, close })` with `sink.message(m)`, `sink.fail(reason)` (e.g. a Worker).
+- Events on the flow (not in `FlowEventMap`): `runmessage` (each RunMessage), `runstatechange` (`{ state, prev }`).
+- Run state goes to plugin `status` only (not FlowJSON, no undo). A server engine (e.g. Go) follows the same protocol and the
+  conformance cases in `tests/engine-cases/`. Details: docs/runner.md.
+
+### 8.5 Writing a plugin
 
 ```js
 function counter() {
@@ -520,7 +553,7 @@ doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; 
 6. State kept in the DOM of a node: lost when culling unmounts it. Keep it in `node.data` (`ctx.setData`).
 7. `updateNode(id, { data })` replaces the whole `data`; use `updateNodeData(id, patch)` for a merge.
 8. Saving on every `changes` event: drags fire transient sets per frame. Check `!transient` (and `origin === 'user'` if wanted), or use the web component `change` event.
-9. Calling `flow.layout`/`flow.setNodeStatus`/`flow.toPNG` without the plugin: they do not exist. Install `layout()` / `status()` / `exporter()` first (or tokens `layout` / `status`).
+9. Calling `flow.layout`/`flow.setNodeStatus`/`flow.toPNG` (or `runner().run()` without `status`) without the plugin: they do not exist. Install `layout()` / `status()` / `exporter()` first (or tokens `layout` / `status`).
 10. Plugin script before the core, or core and plugin files from different builds: install fails. Core first, same build.
 11. Plugin/web component loaded after the page needs it, without `defer` ordering: use `defer` for all Flowit scripts, in order.
 12. Querying node elements with `querySelector` in big flows: culled nodes are not in the DOM. Use `flow.getNodes()` or `flow.ensureVisible(id)`.
@@ -536,3 +569,4 @@ doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; 
 22. Missing a11y label: set `aria-label` on `<flowit-editor>` or `ariaLabel` in `createFlow`.
 23. Forgetting dark mode: do not hard-code colors; use Tabler classes and `--flowit-*` tokens.
 24. Screenshotting the editor DOM (html2canvas, `foreignObject`) for an image: use plugin `export` (`flow.toPNG()`), it includes culled nodes and keeps the canvas untainted.
+25. Writing your own run loop that calls `setNodeStatus` in order: use `runner` with an engine (`local`, or a server over SSE/WebSocket); it follows the run protocol, handles stop/step and locks editing.

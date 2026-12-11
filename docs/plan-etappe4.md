@@ -93,8 +93,9 @@ Status (Stand 11.12.2026):
 |---|---|---|
 | – | Plan Etappe 4 | #57 |
 | P46 | gemergt | #58 |
-| P47 | in Arbeit (dieser PR) | – |
-| P48..P49 | geplant | – |
+| P47 | gemergt | #59 |
+| P48 | in Arbeit (dieser PR) | – |
+| P49 | geplant | – |
 
 Dateigrenzen:
 
@@ -102,7 +103,7 @@ Dateigrenzen:
 |---|---|
 | P46 | `go/engine/go.mod`, `go/engine/*.go` (Typen, Dataflow), `go/engine/flowjson/**`, `go/engine/conformance_test.go`, `go/engine/testops_test.go`, `package.json` (Skript `check:go`), `.github/workflows/build.yml`, `CLAUDE.md` (Regel und Befehl) |
 | P47 | `go/engine/*.go` (Controlflow, Stop, Step, Zyklen) und Tests |
-| P48 | `go/engine/sse/**`, `go/engine/ws/**` (eigenes `go.mod`), `go/engine/cmd/flowit-run/**`, `tests/e2e/runner-go.spec.ts`, ggf. `playwright.config.ts` (zweiter Webserver) |
+| P48 | `go/engine/sse/**`, `go/engine/ws/**` (eigenes `go.mod`, darin der Beispielserver `cmd/flowit-run`, weil er beide Transporte zeigt), `go.work`, `tests/e2e/runner-go.spec.ts` (startet den Server selbst), `examples/runner/go.html` (+ Link in der Runner-Demo), `scripts/check-go.mjs`, CI |
 | P49 | `docs/**`, `llms-full.txt`, `skills/flowit/**`, `CHANGELOG.md`, `tests/engine-cases/README.md` |
 
 ---

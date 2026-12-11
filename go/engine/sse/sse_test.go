@@ -1,0 +1,353 @@
+package sse_test
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/mind-vm/flowit/go/engine"
+	"github.com/mind-vm/flowit/go/engine/sse"
+)
+
+const chain = `{"version":1,"nodes":[
+  {"id":"a","type":"default","position":{"x":0,"y":0},"data":{"op":"src"}},
+  {"id":"b","type":"default","position":{"x":0,"y":0},"data":{"op":"double"}}
+],"edges":[{"id":"e","source":"a","sourceHandle":"out","target":"b","targetHandle":"in"}]}`
+
+const blocking = `{"version":1,"nodes":[
+  {"id":"w","type":"default","position":{"x":0,"y":0},"data":{"op":"block"}}
+],"edges":[]}`
+
+// started zählt gestartete, aborted abgebrochene block-Nodes.
+type counters struct{ started, aborted atomic.Int32 }
+
+func newEngine(c *counters) *engine.Engine {
+	return engine.New(engine.NodeTypes{
+		"src": func(_ engine.Ctx, in engine.Values) (engine.Values, error) {
+			v, _ := in["value"].(float64)
+			return engine.Values{"out": v}, nil
+		},
+		"double": func(_ engine.Ctx, in engine.Values) (engine.Values, error) {
+			return engine.Values{"out": in["in"].(float64) * 2}, nil
+		},
+		"block": func(ctx engine.Ctx, _ engine.Values) (engine.Values, error) {
+			c.started.Add(1)
+			<-ctx.Context().Done()
+			c.aborted.Add(1)
+			return nil, errors.New("abgebrochen")
+		},
+	})
+}
+
+func streamURL(base string, flow string, extra url.Values) string {
+	q := url.Values{"flow": {flow}}
+	for k, v := range extra {
+		q[k] = v
+	}
+	return base + "/runs/stream?" + q.Encode()
+}
+
+func setup(t *testing.T, opts sse.Options) (*httptest.Server, *sse.Server, *counters) {
+	t.Helper()
+	c := &counters{}
+	srv := sse.New(newEngine(c), opts)
+	mux := http.NewServeMux()
+	mux.Handle("/runs/", http.StripPrefix("/runs", srv))
+	ts := httptest.NewServer(mux)
+	t.Cleanup(ts.Close)
+	return ts, srv, c
+}
+
+// reader liest Ereignisse eines SSE-Stroms.
+type reader struct {
+	resp *http.Response
+	sc   *bufio.Scanner
+}
+
+func open(t *testing.T, ctx context.Context, u string) *reader {
+	t.Helper()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	req.Header.Set("Accept", "text/event-stream")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { resp.Body.Close() })
+	return &reader{resp: resp, sc: bufio.NewScanner(resp.Body)}
+}
+
+// next liefert die nächste Nachricht, ok=false am Ende des Stroms. Mit comments kehrt es auch nach jeder
+// Kommentarzeile zurück (leere Nachricht) und hängt sie an.
+func (r *reader) next(t *testing.T, comments *[]string) (engine.RunMessage, bool) {
+	t.Helper()
+	for r.sc.Scan() {
+		line := r.sc.Text()
+		switch {
+		case strings.HasPrefix(line, ":"):
+			if comments != nil {
+				*comments = append(*comments, line)
+				return engine.RunMessage{}, true
+			}
+		case strings.HasPrefix(line, "data: "):
+			var m engine.RunMessage
+			if err := json.Unmarshal([]byte(line[6:]), &m); err != nil {
+				t.Fatalf("%q: %v", line, err)
+			}
+			if err := m.Valid(); err != nil {
+				t.Fatalf("%q: %v", line, err)
+			}
+			return m, true
+		case line == "":
+		default:
+			t.Fatalf("unerwartete Zeile %q", line)
+		}
+	}
+	return engine.RunMessage{}, false
+}
+
+func (r *reader) all(t *testing.T) []engine.RunMessage {
+	t.Helper()
+	var out []engine.RunMessage
+	for {
+		m, ok := r.next(t, nil)
+		if !ok {
+			return out
+		}
+		out = append(out, m)
+	}
+}
+
+func (r *reader) until(t *testing.T, pred func(engine.RunMessage) bool) engine.RunMessage {
+	t.Helper()
+	for {
+		m, ok := r.next(t, nil)
+		if !ok {
+			t.Fatal("Strom endete vorzeitig")
+		}
+		if pred(m) {
+			return m
+		}
+	}
+}
+
+func post(t *testing.T, u string) int {
+	t.Helper()
+	resp, err := http.Post(u, "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.StatusCode
+}
+
+func TestStreamRun(t *testing.T) {
+	ts, srv, _ := setup(t, sse.Options{})
+	r := open(t, context.Background(), streamURL(ts.URL, chain, url.Values{
+		"inputs": {`{"a":{"value":21}}`}, "runId": {"r-1"},
+	}))
+	if ct := r.resp.Header.Get("Content-Type"); ct != "text/event-stream" {
+		t.Fatalf("Content-Type %q", ct)
+	}
+	if cc := r.resp.Header.Get("Cache-Control"); cc != "no-cache" {
+		t.Fatalf("Cache-Control %q", cc)
+	}
+	msgs := r.all(t)
+	if len(msgs) < 3 || msgs[0].Type != engine.TypeRunStart || msgs[len(msgs)-1].Type != engine.TypeRunEnd {
+		t.Fatalf("Nachrichten %+v", msgs)
+	}
+	var out any
+	for _, m := range msgs {
+		if m.RunID != "r-1" {
+			t.Fatalf("runId %q", m.RunID)
+		}
+		if m.Type == engine.TypeNodeOutput && m.ID == "b" {
+			out = m.Value
+		}
+	}
+	if out != 42.0 {
+		t.Fatalf("Ausgabe b = %v", out)
+	}
+	waitFor(t, func() bool { return srv.Registry().Len() == 0 })
+}
+
+func TestStreamGeneratesRunID(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{})
+	msgs := open(t, context.Background(), streamURL(ts.URL, chain, nil)).all(t)
+	if len(msgs) == 0 || !strings.HasPrefix(msgs[0].RunID, "run-") {
+		t.Fatalf("%+v", msgs)
+	}
+}
+
+func TestInvalidRequests(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{})
+	cases := map[string]string{
+		"ohne flow":     ts.URL + "/runs/stream",
+		"flow kaputt":   streamURL(ts.URL, `{"nodes":`, nil),
+		"inputs kaputt": streamURL(ts.URL, chain, url.Values{"inputs": {"[1"}}),
+		"step kaputt":   streamURL(ts.URL, chain, url.Values{"step": {"ja"}}),
+		"runId kaputt":  streamURL(ts.URL, chain, url.Values{"runId": {"a b"}}),
+	}
+	for name, u := range cases {
+		resp, err := http.Get(u)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: Status %d (%s)", name, resp.StatusCode, body)
+		}
+	}
+	resp, _ := http.Post(ts.URL+"/runs/stream", "", nil)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("POST /stream: %d", resp.StatusCode)
+	}
+}
+
+func TestCustomSource(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{Source: func(r *http.Request) (sse.Request, error) {
+		return sse.Request{}, &sse.HTTPError{Status: http.StatusNotFound, Err: errors.New("no such flow")}
+	}})
+	resp, err := http.Get(ts.URL + "/runs/stream?id=x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("Status %d", resp.StatusCode)
+	}
+}
+
+func TestDuplicateRunID(t *testing.T) {
+	ts, srv, _ := setup(t, sse.Options{})
+	r := open(t, context.Background(), streamURL(ts.URL, blocking, url.Values{"runId": {"dup"}}))
+	r.until(t, func(m engine.RunMessage) bool { return m.Status == engine.StatusRunning })
+	resp, err := http.Get(streamURL(ts.URL, chain, url.Values{"runId": {"dup"}}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusConflict {
+		t.Fatalf("Status %d", resp.StatusCode)
+	}
+	if code := post(t, ts.URL+"/runs/dup/stop"); code != http.StatusNoContent {
+		t.Fatalf("stop: %d", code)
+	}
+	last := r.all(t)
+	if m := last[len(last)-1]; m.Type != engine.TypeRunError || m.Message != "stopped" {
+		t.Fatalf("Ende %+v", m)
+	}
+	waitFor(t, func() bool { return srv.Registry().Len() == 0 })
+}
+
+func TestControlStepBeforeStream(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{})
+	// Der Runner ruft `control('step')` direkt nach dem Start auf, oft bevor der Strom steht.
+	stepped := make(chan int, 1)
+	go func() { stepped <- post(t, ts.URL+"/runs/s-1/step") }()
+	time.Sleep(50 * time.Millisecond)
+	r := open(t, context.Background(), streamURL(ts.URL, chain, url.Values{
+		"inputs": {`{"a":{"value":1}}`}, "runId": {"s-1"}, "step": {"1"},
+	}))
+	if code := <-stepped; code != http.StatusNoContent {
+		t.Fatalf("step: %d", code)
+	}
+	r.until(t, func(m engine.RunMessage) bool { return m.ID == "a" && m.Status == engine.StatusDone })
+	// b wartet auf den nächsten Schritt
+	if code := post(t, ts.URL+"/runs/s-1/resume"); code != http.StatusNoContent {
+		t.Fatalf("resume: %d", code)
+	}
+	msgs := r.all(t)
+	if m := msgs[len(msgs)-1]; m.Type != engine.TypeRunEnd {
+		t.Fatalf("Ende %+v", m)
+	}
+}
+
+func TestControlErrors(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{ControlWait: 20 * time.Millisecond})
+	if code := post(t, ts.URL+"/runs/nope/stop"); code != http.StatusNotFound {
+		t.Errorf("unbekannter Lauf: %d", code)
+	}
+	if code := post(t, ts.URL+"/runs/nope/jump"); code != http.StatusBadRequest {
+		t.Errorf("unbekannter Befehl: %d", code)
+	}
+	resp, _ := http.Get(ts.URL + "/runs/nope/stop")
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Errorf("GET auf Steuerung: %d", resp.StatusCode)
+	}
+}
+
+func TestClientAbortStopsRun(t *testing.T) {
+	var run atomic.Pointer[engine.Run]
+	ts, srv, c := setup(t, sse.Options{OnStart: func(_ *http.Request, r *engine.Run) { run.Store(r) }})
+	ctx, cancel := context.WithCancel(context.Background())
+	r := open(t, ctx, streamURL(ts.URL, blocking, nil))
+	r.until(t, func(m engine.RunMessage) bool { return m.Status == engine.StatusRunning })
+	cancel()
+	waitFor(t, func() bool { return c.aborted.Load() == 1 && srv.Registry().Len() == 0 })
+	last, err := run.Load().Wait()
+	if err == nil || last.Message != "stopped" {
+		t.Fatalf("Ende %+v, %v", last, err)
+	}
+}
+
+func TestHeartbeat(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{Heartbeat: 10 * time.Millisecond})
+	r := open(t, context.Background(), streamURL(ts.URL, blocking, url.Values{"runId": {"hb"}}))
+	var comments []string
+	for len(comments) < 2 {
+		if _, ok := r.next(t, &comments); !ok {
+			t.Fatal("Strom endete")
+		}
+	}
+	if comments[0] != ": ping" {
+		t.Fatalf("%q", comments)
+	}
+	post(t, ts.URL+"/runs/hb/stop")
+	r.all(t)
+}
+
+func TestHeartbeatOffAndNoWait(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{Heartbeat: -1, ControlWait: -1})
+	start := time.Now()
+	if code := post(t, ts.URL+"/runs/x/stop"); code != http.StatusNotFound {
+		t.Fatalf("%d", code)
+	}
+	if time.Since(start) > time.Second {
+		t.Fatal("ControlWait < 0 soll nicht warten")
+	}
+	msgs := open(t, context.Background(), streamURL(ts.URL, chain, nil)).all(t)
+	if msgs[len(msgs)-1].Type != engine.TypeRunEnd {
+		t.Fatal(msgs)
+	}
+}
+
+func TestValidRunID(t *testing.T) {
+	for id, want := range map[string]bool{"a": true, "run-1.2:x_y": true, "": false, "a/b": false, strings.Repeat("x", 129): false} {
+		if sse.ValidRunID(id) != want {
+			t.Errorf("%q", id)
+		}
+	}
+}
+
+func waitFor(t *testing.T, cond func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for !cond() {
+		if time.Now().After(deadline) {
+			t.Fatal("Bedingung nicht erreicht")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}

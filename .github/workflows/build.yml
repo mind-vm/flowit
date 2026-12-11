@@ -17,6 +17,8 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go/engine/go.mod
-          cache: false # nur Standardbibliothek, kein go.sum
+          cache: false # Kern nur Standardbibliothek; ws laedt nur github.com/coder/websocket
       - run: go build ./...
         working-directory: go/engine
+      - run: go build ./...
+        working-directory: go/engine/ws # eigenes Modul (go.work im Repo-Wurzelverzeichnis verbindet es mit go/engine)

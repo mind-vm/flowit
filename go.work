@@ -1,0 +1,8 @@
+// Go-Workspace (P48): Im Repository nutzt das Modul go/engine/ws das Modul go/engine aus dem Arbeitsbaum statt der
+// Version aus go/engine/ws/go.mod. Ein `replace` in go.mod würde `go install …@version` brechen.
+go 1.24
+
+use (
+	./go/engine
+	./go/engine/ws
+)

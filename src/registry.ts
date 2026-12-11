@@ -2,6 +2,7 @@
  * Node- und Edge-Type-Registry (plan 1.2). DOM-frei bis auf den Default-Node-Renderer.
  */
 
+import { signal } from '@preact/signals-core';
 import { bezierPath, smoothStepPath, stepPath, straightPath } from './geometry/paths.ts';
 import { h } from './render/dom.ts';
 import type { EdgeType, FlowNode, FlowOptions, HandleDef, NodeType } from './types.ts';
@@ -40,7 +41,9 @@ export interface Registry {
   registerNodeType(name: string, t: NodeType<any>): void;
   /** Unbekannte Typen fallen auf den Default-Node zurueck (mit Warnung). */
   nodeType(name: string): NodeType<any>;
-  /** Edge-Typ nach Name; `undefined` = `defaultEdgeType`; unbekannt = bezier. */
+  /** Registriert einen Edge-Typ (ersetzt einen vorhandenen); Pfade, die `edgeType` gelesen haben, rechnen neu. */
+  registerEdgeType(name: string, t: EdgeType): void;
+  /** Edge-Typ nach Name; `undefined` = `defaultEdgeType`; unbekannt = bezier. Reaktiv auf `registerEdgeType`. */
   edgeType(name: string | undefined): EdgeType;
   handlesOf(node: FlowNode): HandleDef[];
   /** Beobachter fuer nachtraeglich registrierte Node-Typen. */
@@ -56,6 +59,8 @@ export function createRegistry(options: FlowOptions = {}): Registry {
   const listeners = new Set<(name: string) => void>();
   const warned = new Set<string>();
   const bezier: EdgeType = { path: bezierPath };
+  // Zaehlt Registrierungen; der Pfad-Computed jeder Edge liest ihn mit (nachtraeglich registrierte Typen greifen).
+  const edgeVersion = signal(0);
 
   const nodeType = (name: string): NodeType<any> => {
     const t = nodeTypes.get(name);
@@ -74,7 +79,12 @@ export function createRegistry(options: FlowOptions = {}): Registry {
       for (const cb of [...listeners]) cb(name);
     },
     nodeType,
+    registerEdgeType(name, t) {
+      edgeTypes.set(name, t);
+      edgeVersion.value++;
+    },
     edgeType(name) {
+      edgeVersion.value;
       return edgeTypes.get(name ?? defaultEdge) ?? edgeTypes.get(defaultEdge) ?? bezier;
     },
     handlesOf(node) {

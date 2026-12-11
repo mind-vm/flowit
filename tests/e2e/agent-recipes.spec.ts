@@ -4,8 +4,8 @@ import { docShot, expect, test } from './fixtures';
 test.describe('agent-recipes', () => {
   test('alle Rezepte bauen auf, ohne Konsolenfehler', async ({ page, consoleErrors }) => {
     await page.goto('/examples/agent-recipes/');
-    await expect(page.locator('.flowit')).toHaveCount(6);
-    for (const id of ['#a-form', '#r-b', '#r-c', '#r-d', '#r-e', '#r-f']) {
+    await expect(page.locator('.flowit')).toHaveCount(7);
+    for (const id of ['#a-form', '#r-b', '#r-c', '#r-d', '#r-e', '#r-f', '#r-g']) {
       await expect(page.locator(`${id} .flowit-node`).first()).toBeVisible();
     }
     expect(consoleErrors).toEqual([]);

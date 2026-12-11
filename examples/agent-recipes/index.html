@@ -60,6 +60,9 @@
 
         <h2 class="h4">(f) Custom plugin</h2>
         <div class="flowit-demo-canvas mb-4" id="r-f"></div>
+
+        <h2 class="h4">(g) Right-angled edges that avoid nodes</h2>
+        <div class="flowit-demo-canvas mb-4" id="r-g"></div>
       </div>
     </div>
     <script src="/dist/flowit.iife.js"></script>
@@ -234,6 +237,23 @@
           ],
         });
         window.recipes.f = flow;
+      }
+
+      {
+        // (g) Right-angled edges that avoid nodes: plugin routing registers the edge type 'orthogonal'.
+        const { createFlow, plugins } = Flowit;
+        const flow = createFlow(document.getElementById('r-g'), {
+          defaultEdgeType: 'orthogonal', // or type: 'orthogonal' on single edges
+          plugins: [plugins.routing.routing({ padding: 16, radius: 8 })], // radius: 0 = sharp corners
+          fitView: true,
+          nodes: [
+            { id: 'in', type: 'default', position: { x: 0, y: 60 }, data: { label: 'Input' } },
+            { id: 'mid', type: 'default', position: { x: 220, y: 50 }, data: { label: 'In the way' } },
+            { id: 'out', type: 'default', position: { x: 440, y: 60 }, data: { label: 'Output' } },
+          ],
+          edges: [{ id: 'e1', source: 'in', sourceHandle: 'out', target: 'out', targetHandle: 'in', label: 'around' }],
+        });
+        window.recipes.g = flow;
       }
     </script>
   </body>

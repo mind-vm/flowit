@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Orthogonales Routing</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit – Orthogonales Routing</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Plugin <code>routing</code>: Edge-Type <code>orthogonal</code> mit rechtwinkligen Pfaden, die Nodes
+          ausweichen. Ziehe „Hindernis“ zwischen die Nodes: Nach dem Loslassen werden die betroffenen Edges neu
+          geroutet. Parallele Edges werden aufgefächert (<code>spread</code>). Weit herausgezoomt (LOD
+          <code>far</code>) gilt <code>smoothstep</code>. Lastprobe: <a href="?edges=1000">1.000 Edges</a>.
+        </p>
+        <div class="btn-list mb-2">
+          <label class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" id="rounded" checked />
+            <span class="form-check-label">Abgerundete Ecken</span>
+          </label>
+        </div>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const q = new URLSearchParams(location.search);
+      const many = Number(q.get('edges') ?? 0);
+      const n = (id, x, y, label) => ({ id, position: { x, y }, data: { label } });
+      const e = (id, source, target, extra) => ({
+        id, source, sourceHandle: 'out', target, targetHandle: 'in', ...extra,
+      });
+
+      let nodes;
+      let edges;
+      if (many) {
+        // Raster: jede Edge springt ueber den Node der Nachbarspalte (Hindernis) zur uebernaechsten Spalte.
+        const rows = 25;
+        const cols = Math.ceil(many / rows) + 2;
+        nodes = [];
+        edges = [];
+        for (let c = 0; c < cols; c++)
+          for (let r = 0; r < rows; r++) nodes.push(n(`n${c}_${r}`, c * 220, r * 110, `${c}/${r}`));
+        for (let c = 0; c + 2 < cols && edges.length < many; c++)
+          for (let r = 0; r < rows && edges.length < many; r++)
+            edges.push(e(`e${c}_${r}`, `n${c}_${r}`, `n${c + 2}_${(r + 1) % rows}`));
+      } else {
+        nodes = [
+          n('a', 0, 120, 'Quelle'),
+          n('b', 520, 120, 'Ziel'),
+          n('x', 250, 100, 'Hindernis'),
+          n('c', 0, 320, 'Quelle 2'),
+          n('d', 520, 280, 'Ziel 2'),
+          n('f', 520, 380, 'Ziel 3'),
+          n('y', 260, 300, 'Block'),
+        ];
+        edges = [
+          e('e1', 'a', 'b', { label: 'weicht aus', markerEnd: 'arrow-closed' }),
+          e('e2', 'c', 'd', { markerEnd: 'arrow-closed' }),
+          e('e3', 'c', 'f', { markerEnd: 'arrow-closed' }),
+          e('e4', 'a', 'f', { markerEnd: 'arrow-closed' }),
+        ];
+      }
+
+      window.flow = createFlow(document.getElementById('canvas'), {
+        fitView: true,
+        defaultEdgeType: 'orthogonal',
+        culling: many ? false : 'auto',
+        nodes,
+        edges,
+        plugins: [
+          ...(many ? [] : [plugins.lod.lod()]),
+          // Fuer Tests: Kontext (Store) unter window.flowCtx.
+          { name: 'demo-ctx', install(_f, ctx) { window.flowCtx = ctx; } },
+        ],
+      });
+      // `routing` per `use`: Optionen gelten je Installation, zum Umschalten neu installieren. Vorhandene Edges
+      // zeichnen beim Registrieren des Edge-Types neu. `?manual=1` (Lasttest): der Test installiert selbst.
+      const install = (radius) => {
+        window.routing = plugins.routing.routing({ radius });
+        return window.flow.use(window.routing);
+      };
+      let uninstall = q.get('manual') ? () => {} : install(8);
+      document.getElementById('rounded').addEventListener('change', (ev) => {
+        uninstall();
+        uninstall = install(ev.target.checked ? 8 : 0);
+      });
+    </script>
+  </body>
+</html>

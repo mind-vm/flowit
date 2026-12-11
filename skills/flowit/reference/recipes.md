@@ -242,3 +242,25 @@ const flow = createFlow(document.getElementById('r-f'), {
   ],
 });
 ```
+
+## (g) Right-angled edges that avoid nodes
+
+Plugin `routing` (IIFE `Flowit.plugins.routing`, ESM `routing`). Install it before or together with the content; a later
+`flow.use(routing())` also works and redraws existing edges. Dragging a node reroutes its own edges at once; other edges
+that the moved node now blocks reroute after release. Details: `docs/routing.md`.
+
+```js
+// (g) Right-angled edges that avoid nodes: plugin routing registers the edge type 'orthogonal'.
+const { createFlow, plugins } = Flowit;
+const flow = createFlow(document.getElementById('r-g'), {
+  defaultEdgeType: 'orthogonal', // or type: 'orthogonal' on single edges
+  plugins: [plugins.routing.routing({ padding: 16, radius: 8 })], // radius: 0 = sharp corners
+  fitView: true,
+  nodes: [
+    { id: 'in', type: 'default', position: { x: 0, y: 60 }, data: { label: 'Input' } },
+    { id: 'mid', type: 'default', position: { x: 220, y: 50 }, data: { label: 'In the way' } },
+    { id: 'out', type: 'default', position: { x: 440, y: 60 }, data: { label: 'Output' } },
+  ],
+  edges: [{ id: 'e1', source: 'in', sourceHandle: 'out', target: 'out', targetHandle: 'in', label: 'around' }],
+});
+```

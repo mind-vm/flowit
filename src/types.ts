@@ -992,6 +992,12 @@ export interface FlowContext {
    * `exportSVG`, `handles` und `className`.
    */
   nodeType(name: string): NodeType<any> | undefined;
+  /**
+   * Registrierter Edge-Typ nach Name (eingebaute, `options.edgeTypes`, `flow.registerEdgeType`, auch spaeter
+   * registrierte), sonst `undefined` (kein Fallback, nicht reaktiv). Plugin `export` rechnet damit Pfade von Edges,
+   * deren Endpunkte nie gemessen wurden (Culling).
+   */
+  edgeType(name: string): EdgeType | undefined;
 }
 
 /** Erweitert die Drag-Menge: bekommt die IDs (Selektion bzw. gegriffener Node), liefert die zu ziehenden IDs. */

@@ -203,10 +203,8 @@ export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement
       const a = end(e.source, e.sourceHandle, 'source');
       const b = end(e.target, e.targetHandle, 'target');
       const name = st.props.peek().type ?? options.defaultEdgeType ?? 'bezier';
-      const t =
-        options.edgeTypes?.[name] ??
-        builtinEdgeTypes[name] ??
-        (builtinEdgeTypes.bezier as EdgeType);
+      // Auch per `flow.registerEdgeType` registrierte Typen (z. B. `orthogonal` aus `routing`).
+      const t = ctx.edgeType(name) ?? (builtinEdgeTypes.bezier as EdgeType);
       return a && b
         ? t.path(
             {

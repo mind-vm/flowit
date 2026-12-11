@@ -20,7 +20,7 @@ import { clampZoom, zoomAt } from './geometry/coords.ts';
 import { createSpatialIndex } from './geometry/spatial.ts';
 import { CORE, localeOf, translator } from './i18n.ts';
 import { checkConnection } from './interaction/connect.ts';
-import { registryOf } from './registry.ts';
+import type { Registry } from './registry.ts';
 import { setEdgeEndsCheck } from './store/changes.ts';
 import { nodeRectOf, resolveEstimate } from './store/spatial.ts';
 import { setRoutingContext } from './store/store.ts';
@@ -48,6 +48,8 @@ export interface ContextDeps {
   emitter: Emitter<FlowEventMap>;
   pointer: PointerApi;
   measureNode: (id: string) => void;
+  /** Registry der Node- und Edge-Typen (`ctx.nodeType`, `ctx.edgeType`); fehlt sie, liefern beide `undefined`. */
+  registry?: Registry;
 }
 
 const FORM = 'input, textarea, select, [contenteditable]';
@@ -254,8 +256,7 @@ export function createContext(deps: ContextDeps): ContextHandle {
   let ready = false;
   const locale = localeOf(layers.root, deps.options.locale);
   const t = translator(CORE, { locale, messages: deps.options.messages });
-  // Registry desselben `createFlow`-Aufrufs (vor dem Kontext angelegt); ohne sie (Tests mit eigenem Kontext) leer.
-  const registry = registryOf(deps.options);
+  const registry = deps.registry;
 
   const ctx: FlowContext = {
     store: deps.store,
@@ -303,6 +304,7 @@ export function createContext(deps: ContextDeps): ContextHandle {
     viewportApi: defaultViewportApi(() => ctx),
     routing: createRouting(() => ctx),
     nodeType: (name) => registry?.getNodeType(name),
+    edgeType: (name) => registry?.getEdgeType(name),
     measureNode: deps.measureNode,
     locale,
     t,

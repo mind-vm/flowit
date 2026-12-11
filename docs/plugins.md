@@ -117,6 +117,7 @@ dort ein, statt den Kern zu ändern:
 | `ctx.measureNode(id)` | Node nach Layoutänderung neu vermessen |
 | `ctx.culling` | Geometrie und Mount-Zustand: `nodeRect(id)`, Indizes `nodes`/`edges` (`query(rect)`), `mounted`, `active`, `pin(id)` (Node gemountet halten), `onMount(cb)`/`onUnmount(cb)` (Elemente nachträglich dekorieren), `suppress` (nur `lod`). Geometrie nie über das DOM abfragen: gecullte Nodes haben kein Element |
 | `ctx.nodeType(name)` | Registrierter Node-Typ (aus `nodeTypes` oder `flow.registerNodeType`, auch später registriert) oder `undefined`; kein Fallback auf `default`, keine Warnung. Der Export liest daraus `exportSVG`, `handles`, `className` |
+| `ctx.edgeType(name)` | Registrierter Edge-Typ (eingebaut, aus `edgeTypes` oder `flow.registerEdgeType`) oder `undefined`; nicht reaktiv. Der Export rechnet damit Pfade gecullter Edges (z. B. `orthogonal` aus `routing`) |
 | `ctx.dragExpanders` | Funktionen `(ids, ctx) => ids`, die die Menge der gezogenen Nodes erweitern (der Kommentar-Rahmen nimmt so seinen Inhalt mit) |
 
 Regeln für Plugins im Repo: Ordner `src/plugins/<name>/index.ts` (der Build findet ihn selbst), Styles in

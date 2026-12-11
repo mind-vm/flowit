@@ -186,6 +186,7 @@ export function createFlow(container: HTMLElement, options: FlowOptions = {}): F
     emitter,
     pointer: pointer.api,
     measureNode: (id) => nodeLayer?.measure(id),
+    registry,
   });
   const ctx = handle.ctx;
 

@@ -43,6 +43,8 @@ export interface Registry {
   nodeType(name: string): NodeType<any>;
   /** Registrierter Node-Typ oder `undefined` (ohne Fallback, ohne Warnung); Grundlage von `ctx.nodeType`. */
   getNodeType(name: string): NodeType<any> | undefined;
+  /** Registrierter Edge-Typ oder `undefined` (ohne Fallback, nicht reaktiv); Grundlage von `ctx.edgeType`. */
+  getEdgeType(name: string): EdgeType | undefined;
   /** Registriert einen Edge-Typ (ersetzt einen vorhandenen); Pfade, die `edgeType` gelesen haben, rechnen neu. */
   registerEdgeType(name: string, t: EdgeType): void;
   /** Edge-Typ nach Name; `undefined` = `defaultEdgeType`; unbekannt = bezier. Reaktiv auf `registerEdgeType`. */
@@ -51,15 +53,6 @@ export interface Registry {
   /** Beobachter fuer nachtraeglich registrierte Node-Typen. */
   onNodeTypeChange(cb: (name: string) => void): () => void;
 }
-
-/**
- * Registry je Options-Objekt, damit `createContext` (gleicher `createFlow`-Aufruf, direkt danach) sie ohne neuen
- * Parameter findet. Gelesen wird sofort beim Aufbau; ein zweiter Flow mit denselben Options ueberschreibt erst danach.
- */
-const byOptions = new WeakMap<object, Registry>();
-
-/** Registry des zuletzt mit diesen Options gebauten Flows (fuer `context.ts`). */
-export const registryOf = (options: object): Registry | undefined => byOptions.get(options);
 
 export function createRegistry(options: FlowOptions = {}): Registry {
   const nodeTypes = new Map<string, NodeType<any>>([[DEFAULT_NODE_TYPE, defaultNodeType]]);
@@ -85,6 +78,7 @@ export function createRegistry(options: FlowOptions = {}): Registry {
 
   const registry: Registry = {
     getNodeType: (name) => nodeTypes.get(name),
+    getEdgeType: (name) => edgeTypes.get(name),
     registerNodeType(name, t) {
       nodeTypes.set(name, t);
       warned.delete(name);
@@ -108,6 +102,5 @@ export function createRegistry(options: FlowOptions = {}): Registry {
       return () => listeners.delete(cb);
     },
   };
-  byOptions.set(options, registry);
   return registry;
 }

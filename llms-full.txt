@@ -410,7 +410,7 @@ A plugin is `{ name, install(flow, ctx) }`; `install` may return a cleanup funct
 `edgeDecorators`, `handleDecorators`, `keymap.register(key, handler)` (`'Mod+c'`, `'Shift+ArrowLeft'`, `'Escape'`; return `true` = handled; only with
 focus in the editor and not in inputs), `viewportApi`, `layers` (`root`, `bg`, `viewport`, `edges`, `nodes`, `edgeLabels`, `overlay`, `ui`, `live`),
 `emit`, `announce(text)`, `measureNode(id)`, `locale`, `t(key)`, `dragExpanders`, `culling`, `nodeType(name)` (registered node type or
-`undefined`, also types registered later; no fallback, no warning).
+`undefined`, also types registered later; no fallback, no warning), `edgeType(name)` (same for edge types, built-in, `edgeTypes` or `registerEdgeType`).
 `ctx.culling`: `nodeRect(id)`, indexes `nodes`/`edges` with `query(rect)`, `mounted`, `active`, `pin(id)` (keep mounted), `onMount(cb)`/`onUnmount(cb)`
 (decorate elements that mount later), `suppress` (lod only).
 Rules: ask geometry from `ctx.culling`, never from the DOM (culled nodes have no element). Change the document only with changes

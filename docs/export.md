@@ -59,7 +59,8 @@ das Theme `color-mix()` oder `light-dark()` verwendet.
 
 **Culling:** Auch nicht gemountete Nodes kommen mit. Daten und Größen stammen aus dem Store (gemessen, sonst
 `width`/`height`, sonst `estimatedNodeSize`); Handles eines nie gemessenen Nodes werden geschätzt (Seitenmitte bzw.
-Blueprint-Pinzeilen).
+Blueprint-Pinzeilen); deren Pfad rechnet der Export mit dem Edge-Typ aus `ctx.edgeType` (auch per
+`flow.registerEdgeType` registrierte, z. B. `orthogonal` aus `routing`).
 
 ## Eigene Node-Typen: `exportSVG`
 

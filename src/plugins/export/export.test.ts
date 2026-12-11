@@ -219,6 +219,26 @@ describe('toSVG', () => {
     expect(flow.container.querySelector('.flowit-node[data-id="l"]')).not.toBeNull();
   });
 
+  it('ctx.edgeType: per registerEdgeType registrierter Typ rechnet Pfade ohne fertigen Pfad im Store', () => {
+    const { flow } = make();
+    const path = vi.fn((p: { sourceX: number; targetX: number }) => ({
+      d: `M${p.sourceX} 0 H${p.targetX}`,
+      labelX: 0,
+      labelY: 0,
+    }));
+    flow.registerEdgeType('ortho', { path });
+    flow.updateEdge('bc', { type: 'ortho' });
+    const el = flow.toSVG();
+    // Handles ungemessen (happy-dom): Export schaetzt die Enden und fragt den registrierten Typ
+    expect(path).toHaveBeenCalled();
+    expect(el.querySelector('[data-edge="bc"]')?.getAttribute('d')).toBe('M450 0 H600');
+    // Unbekannter Typ faellt auf bezier zurueck
+    flow.updateEdge('bc', { type: 'unbekannt' });
+    expect(flow.toSVG().querySelector('[data-edge="bc"]')?.getAttribute('d')).toMatch(
+      /^M 450,120 C/,
+    );
+  });
+
   it('Blueprint-Pins, Kommentar-Rahmen und Reroute (Typen vor dem Export registriert)', () => {
     const host = document.createElement('div');
     document.body.append(host);

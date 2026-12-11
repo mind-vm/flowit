@@ -31,7 +31,7 @@ Umfang nach Benutzerwunsch (11.12.2026):
 
 ---
 
-## 2. Entscheidungen FL-61..FL-75
+## 2. Entscheidungen FL-61..FL-76
 
 | Nr. | Entscheidung |
 |---|---|
@@ -50,6 +50,7 @@ Umfang nach Benutzerwunsch (11.12.2026):
 | FL-73 | **Referenz-Engine in JS** (`src/engine/`, als eigene Datei `dist/plugins/engine.iife.js`, nicht im Core): kleine, testbare Umsetzung der Semantik aus FL-71 für Demos, Tests und reine Browser-Fälle; Node-Typen liefern `run(inputs, ctx)`. Eine Go-Engine ist ein eigenes Repository und folgt demselben Protokoll und denselben Konformitätstests (JSON-Fälle unter `tests/engine-cases/`). |
 | FL-74 | **Core-Budget 30 kB gzip** (Core-ESM und Core-IIFE, vorher 28 kB, FL-28/FL-56): P38 bringt den Core-IIFE auf 28,5 kB (Endpunkt-Updates im Store, Prüfung, Routing-Kontext, Events), P39 (Reconnect, FL-62) gehört ebenfalls in den Core. IIFE gesamt (70 kB), CSS (7 kB) und Plugin-Grenzen bleiben. Teamlead, 11.12.2026. |
 | FL-75 | **Core-Budget 31 kB gzip** (Core-ESM und Core-IIFE, vorher 30 kB, FL-74): P39 (Reconnect) und P41 (`registerEdgeType`) bringen den Core über 30 kB; P40 ergänzt `ctx.nodeType`. IIFE gesamt, CSS und Plugin-Grenzen bleiben. Benutzer, 11.12.2026. |
+| FL-76 | **Budget IIFE gesamt 75 kB gzip** (vorher 70 kB): `flowit.iife.js` bündelt alle Plugins; mit `export` (P40) liegt es bei ca. 71,6 kB. Wer klein laden will, nutzt Core-IIFE und einzelne Plugin-Dateien (P37). Core-, CSS- und Plugin-Grenzen bleiben. Teamlead, 11.12.2026. |
 
 ---
 

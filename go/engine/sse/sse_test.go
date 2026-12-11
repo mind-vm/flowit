@@ -351,3 +351,201 @@ func waitFor(t *testing.T, cond func() bool) {
 		time.Sleep(5 * time.Millisecond)
 	}
 }
+
+// create legt einen Lauf per `POST /runs/` an und liefert Status und Body.
+func create(t *testing.T, base, body string) (int, string) {
+	t.Helper()
+	resp, err := http.Post(base+"/runs/", "application/json", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b)
+}
+
+func get(t *testing.T, u string) int {
+	t.Helper()
+	resp, err := http.Get(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	return resp.StatusCode
+}
+
+func TestPostStart(t *testing.T) {
+	var started atomic.Int32
+	ts, srv, _ := setup(t, sse.Options{OnStart: func(*http.Request, *engine.Run) { started.Add(1) }})
+	code, body := create(t, ts.URL, `{"runId":"p-1","flow":`+chain+`,"inputs":{"a":{"value":4}},"step":false}`)
+	if code != http.StatusCreated || strings.TrimSpace(body) != `{"runId":"p-1"}` {
+		t.Fatalf("POST: %d %s", code, body)
+	}
+	if srv.Pending() != 1 || started.Load() != 0 {
+		t.Fatalf("angelegt, aber nicht gestartet: pending %d, started %d", srv.Pending(), started.Load())
+	}
+	msgs := open(t, context.Background(), ts.URL+"/runs/stream?runId=p-1").all(t)
+	if srv.Pending() != 0 {
+		t.Fatal("nicht abgeholt")
+	}
+	var out any
+	for _, m := range msgs {
+		if m.RunID != "p-1" {
+			t.Fatalf("runId %q", m.RunID)
+		}
+		if m.Type == engine.TypeNodeOutput && m.ID == "b" {
+			out = m.Value
+		}
+	}
+	if out != 8.0 || msgs[len(msgs)-1].Type != engine.TypeRunEnd {
+		t.Fatalf("%+v", msgs)
+	}
+	// Einmal abgeholt ist abgeholt: ein zweiter Strom kennt den Lauf nicht mehr.
+	if code := get(t, ts.URL+"/runs/stream?runId=p-1"); code != http.StatusNotFound {
+		t.Fatalf("zweiter Strom: %d", code)
+	}
+}
+
+func TestPostStartGeneratesRunID(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{})
+	code, body := create(t, ts.URL, `{"flow":`+chain+`}`)
+	var res struct{ RunID string }
+	if err := json.Unmarshal([]byte(body), &res); err != nil || code != http.StatusCreated || !strings.HasPrefix(res.RunID, "run-") {
+		t.Fatalf("%d %s", code, body)
+	}
+	msgs := open(t, context.Background(), ts.URL+"/runs/stream?runId="+res.RunID).all(t)
+	if msgs[0].RunID != res.RunID {
+		t.Fatalf("%+v", msgs[0])
+	}
+}
+
+func TestPostStartStepBeforeStream(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{})
+	// Reihenfolge des Runners mit startUrl: POST läuft, `control('step')` kommt sofort, der Strom erst danach.
+	stepped := make(chan int, 1)
+	go func() { stepped <- post(t, ts.URL+"/runs/ps-1/step") }()
+	if code, body := create(t, ts.URL, `{"runId":"ps-1","flow":`+chain+`,"step":true}`); code != http.StatusCreated {
+		t.Fatalf("POST: %d %s", code, body)
+	}
+	time.Sleep(30 * time.Millisecond)
+	r := open(t, context.Background(), ts.URL+"/runs/stream?runId=ps-1")
+	if code := <-stepped; code != http.StatusNoContent {
+		t.Fatalf("step: %d", code)
+	}
+	r.until(t, func(m engine.RunMessage) bool { return m.ID == "a" && m.Status == engine.StatusDone })
+	if code := post(t, ts.URL+"/runs/ps-1/resume"); code != http.StatusNoContent {
+		t.Fatalf("resume: %d", code)
+	}
+	msgs := r.all(t)
+	if m := msgs[len(msgs)-1]; m.Type != engine.TypeRunEnd {
+		t.Fatalf("Ende %+v", m)
+	}
+}
+
+func TestPostStartExpires(t *testing.T) {
+	var started atomic.Int32
+	ts, srv, _ := setup(t, sse.Options{
+		ClaimTimeout: 30 * time.Millisecond,
+		ControlWait:  -1,
+		OnStart:      func(*http.Request, *engine.Run) { started.Add(1) },
+	})
+	if code, _ := create(t, ts.URL, `{"runId":"exp","flow":`+chain+`}`); code != http.StatusCreated {
+		t.Fatal(code)
+	}
+	// Angelegt, aber noch kein Strom: Steuerung kennt den Lauf nicht (er läuft ja nicht).
+	if code := post(t, ts.URL+"/runs/exp/stop"); code != http.StatusNotFound {
+		t.Fatalf("stop vor dem Strom: %d", code)
+	}
+	waitFor(t, func() bool { return srv.Pending() == 0 })
+	if code := get(t, ts.URL+"/runs/stream?runId=exp"); code != http.StatusNotFound {
+		t.Fatalf("Strom nach Verfall: %d", code)
+	}
+	if started.Load() != 0 {
+		t.Fatal("verfallener Lauf wurde gestartet")
+	}
+	// Die ID ist danach wieder frei.
+	if code, _ := create(t, ts.URL, `{"runId":"exp","flow":`+chain+`}`); code != http.StatusCreated {
+		t.Fatalf("erneut anlegen: %d", code)
+	}
+}
+
+func TestStreamWithoutPost(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{})
+	if code := get(t, ts.URL+"/runs/stream?runId=never"); code != http.StatusNotFound {
+		t.Fatalf("%d", code)
+	}
+}
+
+func TestPostStartCollision(t *testing.T) {
+	ts, srv, _ := setup(t, sse.Options{})
+	if code, _ := create(t, ts.URL, `{"runId":"c-1","flow":`+blocking+`}`); code != http.StatusCreated {
+		t.Fatal(code)
+	}
+	if code, _ := create(t, ts.URL, `{"runId":"c-1","flow":`+chain+`}`); code != http.StatusConflict {
+		t.Fatalf("doppelt angelegt: %d", code)
+	}
+	r := open(t, context.Background(), ts.URL+"/runs/stream?runId=c-1")
+	r.until(t, func(m engine.RunMessage) bool { return m.Status == engine.StatusRunning })
+	if code, _ := create(t, ts.URL, `{"runId":"c-1","flow":`+chain+`}`); code != http.StatusConflict {
+		t.Fatalf("ID in Lauf: %d", code)
+	}
+	if code := post(t, ts.URL+"/runs/c-1/stop"); code != http.StatusNoContent {
+		t.Fatalf("stop: %d", code)
+	}
+	r.all(t)
+	waitFor(t, func() bool { return srv.Registry().Len() == 0 })
+	if code, _ := create(t, ts.URL, `{"runId":"c-1","flow":`+chain+`}`); code != http.StatusCreated {
+		t.Fatalf("nach dem Ende: %d", code)
+	}
+}
+
+func TestPostStartInvalid(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{MaxBody: 4096})
+	cases := map[string]struct {
+		body string
+		want int
+	}{
+		"kein JSON":    {`{"flow":`, http.StatusBadRequest},
+		"ohne flow":    {`{"runId":"x"}`, http.StatusBadRequest},
+		"flow null":    {`{"flow":null}`, http.StatusBadRequest},
+		"flow kaputt":  {`{"flow":{"nodes":1}}`, http.StatusBadRequest},
+		"runId kaputt": {`{"runId":"a b","flow":` + chain + `}`, http.StatusBadRequest},
+		"zu groß":      {`{"flow":` + chain + `,"inputs":{"a":{"value":"` + strings.Repeat("x", 5000) + `"}}}`, http.StatusRequestEntityTooLarge},
+	}
+	for name, c := range cases {
+		if code, body := create(t, ts.URL, c.body); code != c.want {
+			t.Errorf("%s: %d (%s)", name, code, body)
+		}
+	}
+}
+
+func TestPostStartPrepareAndOff(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{Prepare: func(_ *http.Request, req *sse.Request) error {
+		if req.RunID == "deny" {
+			return &sse.HTTPError{Status: http.StatusForbidden, Err: errors.New("forbidden")}
+		}
+		req.Inputs = map[string]engine.Values{"a": {"value": 21.0}}
+		return nil
+	}})
+	if code, _ := create(t, ts.URL, `{"runId":"deny","flow":`+chain+`}`); code != http.StatusForbidden {
+		t.Fatalf("Prepare: %d", code)
+	}
+	if code, _ := create(t, ts.URL, `{"runId":"prep","flow":`+chain+`}`); code != http.StatusCreated {
+		t.Fatal(code)
+	}
+	msgs := open(t, context.Background(), ts.URL+"/runs/stream?runId=prep").all(t)
+	found := false
+	for _, m := range msgs {
+		if m.Type == engine.TypeNodeOutput && m.ID == "b" && m.Value == 42.0 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("Prepare-Eingaben nicht genutzt: %+v", msgs)
+	}
+
+	ts2, _, _ := setup(t, sse.Options{ClaimTimeout: -1})
+	if code, _ := create(t, ts2.URL, `{"flow":`+chain+`}`); code != http.StatusNotFound {
+		t.Fatalf("abgeschaltet: %d", code)
+	}
+}

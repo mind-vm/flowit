@@ -110,6 +110,7 @@ entscheidet der Benutzer. `npm run build` erzeugt `dist/flowit.js` (ESM), `dist/
 | Sicherheit: XSS bei Render-Funktionen, CSP | [`docs/security.md`](docs/security.md) |
 | Laden: eine Datei, Core + Plugins, dynamisch (CSP, SRI) | [`docs/loading.md`](docs/loading.md) |
 | Einbindung in Go/templ-Apps mit tabler-templ | [`docs/templ.md`](docs/templ.md) |
+| Flows ausführen: Runner, Laufprotokoll, Go-Engine auf dem Server | [`docs/runner.md`](docs/runner.md), [`docs/go-engine.md`](docs/go-engine.md) |
 | Konzept und Plan | [`docs/fachkonzept.md`](docs/fachkonzept.md), [`docs/plan.md`](docs/plan.md) |
 | Agenten: Referenz und Skill | [`llms.txt`](llms.txt), [`llms-full.txt`](llms-full.txt), [`skills/flowit/`](skills/flowit/SKILL.md) |
 | Änderungen | [`CHANGELOG.md`](CHANGELOG.md) |

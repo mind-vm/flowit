@@ -26,6 +26,37 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   Beispielserver `go/engine/ws/cmd/flowit-run` mit den Node-Typen der Runner-Demo (SSE + WebSocket, CORS per
   `-allow-origin`); Demo `examples/runner/go.html`. `go.work` im Wurzelverzeichnis verbindet beide Module; CI baut auch
   `go/engine/ws`.
+- Runner (P49): Der Runner vergibt die Lauf-ID selbst (`crypto.randomUUID()`, außerhalb sicherer Kontexte Zeit +
+  Zufall); `RunRequest` hat das Feld `runId`, alle Transporte reichen es weiter (`local`: an `engine.start`, `sse`: als
+  Query-Parameter `runId`, falls die URL ihn nicht schon hat, bzw. im POST-Body, `websocket`: im Startbefehl
+  `{ type: 'run', runId, … }` und in Befehlen vor dem Öffnen). `control(cmd, runId)` und `step()` direkt nach dem Start
+  tragen damit schon vor `run.start` eine gültige ID; `runstatechange` mit `running` trägt sie ebenfalls. Antwortet ein
+  Server mit eigener ID, gilt die aus seiner ersten Nachricht (rückwärtskompatibel).
+- Runner, Transport `sse`: neue Option `startUrl` legt den Lauf vorher per `fetch` POST an (`{ runId, flow, inputs,
+  step }` als JSON) und öffnet den Strom erst nach einer 2xx-Antwort (`url` mit `?runId=…`); für Flows, die nicht in
+  eine URL passen. Abgelehnter POST: `run.error` `start failed: HTTP <status>`. Ohne `startUrl` bleibt der Start per
+  GET wie bisher. Auch per `data-plugin-options` der Web Component.
+- Go-Engine, Paket `sse` (P49): `POST /` legt einen Lauf an (201 `{"runId"}`, 409 bei belegter ID, 413 zu groß),
+  `GET /stream?runId=…` startet und streamt ihn; ein angelegter, nie abgeholter Lauf verfällt nach
+  `Options.ClaimTimeout` (30 s); Strom für eine unbekannte ID ohne `flow`: 404. Neue Optionen `ClaimTimeout`,
+  `MaxBody`, `Prepare`; `Server.Pending()`. Beispielserver `flowit-run` und Demo `examples/runner/go.html` (Transport
+  `sse-post`) nutzen es; die Demo vergibt keine eigene Lauf-ID mehr.
+- Doku: `docs/go-engine.md` (Anleitung Go-Engine), Rezept (m) „Runner against a Go server over SSE“, `go/engine/README.md`
+  verweist darauf.
+
+## go/engine v0.1.0 – Datum offen
+
+Erstes Release der Go-Module (Tags `go/engine/v0.1.0` und `go/engine/ws/v0.1.0`, FL-82; unabhängig von den
+npm-Versionen). Anleitung: `docs/go-engine.md`.
+
+- `github.com/mind-vm/flowit/go/engine` v0.1.0 (nur Standardbibliothek, Go ≥ 1.24): Ausführungs-Engine für FlowJSON mit
+  Dataflow und Controlflow (Exec-Pins im Blueprint und an Subflow-Ports), Stop, Einzelschritt (`Step`/`Resume`),
+  Zyklen-Prüfung, vorgegebene Lauf-ID; Laufprotokoll `RunMessage` wie `src/engine/protocol.ts`; FlowJSON-Typen in
+  `flowjson`. Alle 14 Konformitätsfälle aus `tests/engine-cases/` grün. SSE-Transport im Paket `sse` (Start per GET
+  oder POST, Rückkanal `POST /{runId}/{cmd}`, Heartbeat).
+- `github.com/mind-vm/flowit/go/engine/ws` v0.1.0 (`github.com/coder/websocket`): WebSocket-Transport mit dem
+  Befehlssatz des Runners, Origin-Prüfung; Beispielserver `cmd/flowit-run` (SSE + WebSocket, CORS per `-allow-origin`,
+  `go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@v0.1.0`).
 
 ## 0.4.0 – 2026-12-11
 

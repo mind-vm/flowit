@@ -72,7 +72,8 @@ const node = (page: Page, id: string) => page.locator(`#canvas .flowit-node[data
 const edge = (page: Page, id: string) => page.locator(`#canvas .flowit-edge[data-id="${id}"]`);
 const root = (page: Page) => page.locator('#canvas .flowit');
 
-for (const transport of ['sse', 'websocket'] as const) {
+// `sse`: Flow als Query; `sse-post`: Lauf vorher per POST anlegen (Runner-Option `startUrl`, P49).
+for (const transport of ['sse', 'sse-post', 'websocket'] as const) {
   test(`${transport}: Lauf mit denselben Status wie local`, async ({ page, consoleErrors }) => {
     await open(page, transport);
     await expect(page.locator('#health')).toHaveText('flowit-run (sse, websocket)');
@@ -92,9 +93,10 @@ for (const transport of ['sse', 'websocket'] as const) {
       await expect(node(page, id)).toHaveAttribute('data-flowit-status', 'done');
     await expect(edge(page, 'x3')).toHaveClass(/is-status-done/);
     await expect(node(page, 'show').locator('.flowit-status-badge')).toHaveText('84');
+    // Die Lauf-ID vergibt der Runner (UUID), der Server übernimmt sie (eigene wären `run-…`).
     expect(
       await page.evaluate(() => (window as unknown as { runner: { runId?: string } }).runner.runId),
-    ).toMatch(/^run-/);
+    ).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(consoleErrors).toEqual([]);
   });
 
@@ -129,6 +131,12 @@ for (const transport of ['sse', 'websocket'] as const) {
 
   test(`${transport}: Einzelschritt und frei weiterlaufen`, async ({ page, consoleErrors }) => {
     await open(page, transport);
+    // Der erste Schritt geht sofort nach dem Start an den Server, vor `run.start`: mit der Lauf-ID des Runners.
+    const controls: string[] = [];
+    page.on('request', (r) => {
+      if (r.method() === 'POST' && /\/runs\/[^/]+\/(step|resume|stop)$/.test(r.url()))
+        controls.push(r.url());
+    });
     await page.click('#step');
     await expect(node(page, 'start')).toHaveAttribute('data-flowit-status', 'done');
     await expect(page.locator('#state')).toHaveText('paused');
@@ -140,9 +148,42 @@ for (const transport of ['sse', 'websocket'] as const) {
     await page.click('#run');
     await expect(page.locator('#result')).toHaveText('84', { timeout: 10_000 });
     await expect(page.locator('#state')).toHaveText('idle');
+    const runId = await page.evaluate(
+      () => (window as unknown as { runner: { runId?: string } }).runner.runId,
+    );
+    if (transport !== 'websocket') {
+      expect(controls.length).toBeGreaterThanOrEqual(3); // step, step, resume
+      for (const u of controls) expect(u).toContain(`/runs/${runId}/`);
+    }
     expect(consoleErrors).toEqual([]);
   });
 }
+
+test('sse-post: großer Flow geht per POST, der Strom trägt nur die runId', async ({ page }) => {
+  await open(page, 'sse-post');
+  const reqs: { method: string; url: string; body: string | null }[] = [];
+  page.on('request', (r) => {
+    if (r.url().startsWith(`${server}/runs/`) && r.method() !== 'OPTIONS')
+      reqs.push({ method: r.method(), url: r.url(), body: r.postData() });
+  });
+  // Viel Ballast im Dokument: als Query wäre die URL zu lang (Go: 1 MiB Header), per POST kein Problem.
+  await page.evaluate(() => {
+    const f = (window as unknown as { flow: { updateNodeData(id: string, d: object): void } }).flow;
+    f.updateNodeData('show', { note: 'x'.repeat(1_200_000) });
+  });
+  await page.click('#run');
+  await expect(page.locator('#result')).toHaveText('84', { timeout: 10_000 });
+  const runId = await page.evaluate(
+    () => (window as unknown as { runner: { runId?: string } }).runner.runId,
+  );
+  const create = reqs.find((r) => r.method === 'POST' && r.url === `${server}/runs/`);
+  expect(create).toBeTruthy();
+  const body = JSON.parse(create?.body ?? '{}');
+  expect(body).toMatchObject({ runId, step: false, inputs: {} });
+  expect(body.flow.nodes).toHaveLength(7);
+  const stream = reqs.find((r) => r.method === 'GET' && r.url.includes('/runs/stream'));
+  expect(stream?.url).toBe(`${server}/runs/stream?runId=${runId}`);
+});
 
 test('Server nicht erreichbar: Lauf endet mit Verbindungsfehler', async ({ page }) => {
   await open(page, 'sse', 'http://127.0.0.1:1');
@@ -150,6 +191,9 @@ test('Server nicht erreichbar: Lauf endet mit Verbindungsfehler', async ({ page 
   await page.click('#run');
   await expect(page.locator('#result')).toHaveText('Fehler: connection lost');
   await expect(page.locator('#state')).toHaveText('idle');
+  await open(page, 'sse-post', 'http://127.0.0.1:1');
+  await page.click('#run');
+  await expect(page.locator('#result')).toHaveText('Fehler: connection lost');
   await open(page, 'websocket', 'http://127.0.0.1:1');
   await page.click('#run');
   await expect(page.locator('#result')).toHaveText('Fehler: connection closed');

@@ -10,6 +10,11 @@ import type { FlowJSON } from '../../types.ts';
 
 /** Was ein Lauf an die Engine schickt. */
 export interface RunRequest {
+  /**
+   * Lauf-ID, vom Runner vor dem Start vergeben (P49): Server und Engine uebernehmen sie, damit Steuerbefehle schon vor
+   * `run.start` die richtige ID tragen. Antwortet ein Server mit einer eigenen ID, gilt die aus der ersten Nachricht.
+   */
+  runId: string;
   flow: FlowJSON;
   inputs: EngineInputs;
   /** Im Einzelschritt starten (vor jedem Node auf `step` warten). */
@@ -47,6 +52,7 @@ export const localTransport =
   (engine: LocalEngine): RunnerTransport =>
   (req, sink) => {
     const r = engine.start(req.flow, {
+      runId: req.runId,
       inputs: req.inputs,
       step: req.step,
       onMessage: (m: RunMessage) => sink.message(m),
@@ -64,7 +70,7 @@ const parse = (s: unknown): unknown => {
 
 export type Url = string | ((req: RunRequest) => string);
 /** Rueckkanal fuer SSE (z. B. `fetch` an den Server): `stop`, `step`, `resume`. */
-export type Control = (cmd: 'stop' | 'step' | 'resume', runId: string | undefined) => void;
+export type Control = (cmd: 'stop' | 'step' | 'resume', runId: string) => void;
 
 const urlOf = (url: Url | undefined, req: RunRequest): string => {
   const u = typeof url === 'function' ? url(req) : url;
@@ -72,43 +78,65 @@ const urlOf = (url: Url | undefined, req: RunRequest): string => {
   return u;
 };
 
+/** Haengt `runId` als Query-Parameter an, falls die URL ihn nicht schon hat. */
+const withRunId = (u: string, id: string): string =>
+  /[?&]runId=/.test(u) ? u : `${u}${u.includes('?') ? '&' : '?'}runId=${encodeURIComponent(id)}`;
+
 /**
  * Server-Sent Events: `new EventSource(url)`, jede `message` ist eine `RunMessage` als JSON. Die URL baut der Host
- * (`url(req)`), er uebergibt dort Flow und Eingaben (oder hat den Lauf schon angelegt). Ohne `control` beendet
- * `stop()` den Lauf lokal; mit `control` meldet der Server das Ende.
+ * (Text oder `url(req)`); der Transport haengt `runId` als Query-Parameter an, falls sie fehlt. Mit `startUrl` legt er
+ * den Lauf vorher per `fetch` POST an (Body `{ runId, flow, inputs, step }` als JSON, fuer grosse Flows) und oeffnet den
+ * Strom erst nach einer 2xx-Antwort. Ohne `control` beendet `stop()` den Lauf lokal; mit `control` meldet der Server das
+ * Ende.
  */
 export const sseTransport =
   (
     url: Url | undefined,
     control: Control | undefined,
     runId: () => string | undefined,
+    startUrl?: Url,
   ): RunnerTransport =>
   (req, sink) => {
-    const es = new EventSource(urlOf(url, req));
+    const src = withRunId(urlOf(url, req), req.runId);
+    const post = startUrl === undefined ? undefined : urlOf(startUrl, req);
+    let es: EventSource | undefined;
     let open = true;
     const close = () => {
       open = false;
-      es.close();
+      es?.close();
     };
-    es.onmessage = (ev) => sink.message(parse(ev.data));
-    es.onerror = () => {
+    const lost = (reason: string) => {
       if (open) {
         close();
-        sink.fail('connection lost');
+        sink.fail(reason);
       }
     };
+    const connect = () => {
+      if (!open) return;
+      es = new EventSource(src);
+      es.onmessage = (ev) => sink.message(parse(ev.data));
+      es.onerror = () => lost('connection lost');
+    };
+    if (post === undefined) connect();
+    else
+      fetch(post, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(req),
+      }).then(
+        (r) => (r.ok ? connect() : lost(`start failed: HTTP ${r.status}`)),
+        () => lost('connection lost'),
+      );
     const cmd = (c: 'stop' | 'step' | 'resume') => {
-      if (control) control(c, runId());
-      else if (c === 'stop') {
-        close();
-        sink.fail('stopped');
-      } else throw new Error(`[flowit] runner: "${c}" over SSE needs \`control\``);
+      if (control) control(c, runId() ?? req.runId);
+      else if (c === 'stop') lost('stopped');
+      else throw new Error(`[flowit] runner: "${c}" over SSE needs \`control\``);
     };
     return { stop: () => cmd('stop'), step: () => cmd('step'), resume: () => cmd('resume'), close };
   };
 
 /**
- * WebSocket: nach dem Oeffnen `{ type: 'run', flow, inputs, step }`, danach Befehle `{ type: 'stop' | 'step' |
+ * WebSocket: nach dem Oeffnen `{ type: 'run', runId, flow, inputs, step }`, danach Befehle `{ type: 'stop' | 'step' |
  * 'resume', runId }`; eingehend je Frame eine `RunMessage` als JSON. Befehle vor dem Oeffnen werden nachgereicht.
  */
 export const wsTransport =
@@ -131,7 +159,7 @@ export const wsTransport =
         sink.fail('connection closed');
       }
     };
-    const cmd = (type: string) => () => send(JSON.stringify({ type, runId: runId() }));
+    const cmd = (type: string) => () => send(JSON.stringify({ type, runId: runId() ?? req.runId }));
     return {
       stop: cmd('stop'),
       step: cmd('step'),

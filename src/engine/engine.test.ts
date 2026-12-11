@@ -55,6 +55,27 @@ describe('Engine', () => {
     expect(logs).toEqual(['w', 'hallo', 1]);
   });
 
+  it('vorgegebene runId (Runner, P49) steht in jeder Nachricht und im Kontext', async () => {
+    const seen: string[] = [];
+    const engine = createEngine({
+      nodeTypes: {
+        c: (_i, ctx) => {
+          seen.push(ctx.runId);
+          return 1;
+        },
+      },
+    });
+    const run = engine.start({ nodes: [N('x', 'c')], edges: [] }, { runId: 'client-1' });
+    expect(run.runId).toBe('client-1');
+    await run.done;
+    const msgs = await engine.run({ nodes: [N('x', 'c')], edges: [] }, { runId: 'client-2' });
+    expect(msgs.length).toBeGreaterThan(2);
+    expect(msgs.every((m) => m.runId === 'client-2')).toBe(true);
+    expect(seen).toEqual(['client-1', 'client-2']);
+    const own = await engine.run({ nodes: [N('x', 'c')], edges: [] });
+    expect(own[0]?.runId).not.toMatch(/^client-/);
+  });
+
   it('unbekannter Typ ist ein Node-Fehler; typeOf ist einstellbar', async () => {
     const a = await createEngine({ nodeTypes: {} }).run({ nodes: [N('x', 'nope')], edges: [] });
     expect(a.at(-2)).toMatchObject({ status: 'error', message: 'unknown node type "nope"' });

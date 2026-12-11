@@ -22,14 +22,17 @@
         <p class="text-secondary">
           Derselbe Blueprint wie in der <a href="./">Runner-Demo</a>, ausgeführt von der Go-Engine
           (<code>go/engine</code>) im Beispielserver <code>flowit-run</code>. Transport <code>sse</code>: Der Flow geht als
-          Query an <code>GET /runs/stream</code>, Stopp/Schritt/Weiter per <code>POST /runs/{runId}/{cmd}</code>
-          (Rückkanal <code>control</code>); Transport <code>websocket</code>: <code>/ws</code>. Server starten:
+          Query an <code>GET /runs/stream</code> oder wird vorher per <code>POST /runs/</code> angelegt (Option
+          <code>startUrl</code>, für große Flows); Stopp/Schritt/Weiter per <code>POST /runs/{runId}/{cmd}</code>
+          (Rückkanal <code>control</code>). Transport <code>websocket</code>: <code>/ws</code>. Die Lauf-ID vergibt der
+          Runner. Server starten:
           <code>go run ./go/engine/ws/cmd/flowit-run -allow-origin <span id="origin"></span></code>
         </p>
         <div class="row g-2 mb-2 align-items-center">
           <div class="col-auto">
             <select id="transport" class="form-select form-select-sm" aria-label="Transport">
-              <option value="sse">sse</option>
+              <option value="sse">sse (Query)</option>
+              <option value="sse-post">sse (POST)</option>
               <option value="websocket">websocket</option>
             </select>
           </div>
@@ -91,7 +94,7 @@
       // Transport und Server aus der Query (?transport=sse|websocket&server=http://host:port); die Node-Typen
       // (start, const, mul, slow, check, show) baut flowit-run in Go nach.
       const params = new URLSearchParams(location.search);
-      const kind = params.get('transport') === 'websocket' ? 'websocket' : 'sse';
+      const kind = ['websocket', 'sse-post'].includes(params.get('transport')) ? params.get('transport') : 'sse';
       const server = (params.get('server') || 'http://localhost:8787').replace(/\/$/, '');
       document.getElementById('transport').value = kind;
       document.getElementById('server').value = server;
@@ -105,27 +108,19 @@
         .then((h) => { document.getElementById('health').textContent = `${h.service} (${h.transports.join(', ')})`; })
         .catch(() => { document.getElementById('health').textContent = 'nicht erreichbar'; });
 
-      // SSE: Die Lauf-ID vergibt die Seite, damit der Rückkanal sie schon vor `run.start` kennt (Einzelschritt).
-      let key = '';
+      // SSE: Die Lauf-ID vergibt der Runner (req.runId, als `runId` an die Stream-URL gehängt); `control` bekommt sie.
+      // `sse`: Flow als Query; `sse-post`: Lauf vorher per POST anlegen (`startUrl`), dann nur `?runId=…` im Strom.
+      const control = (cmd, runId) => {
+        fetch(`${server}/runs/${encodeURIComponent(runId)}/${cmd}`, { method: 'POST' }).catch(() => {});
+      };
+      const query = (req) =>
+        new URLSearchParams({ flow: JSON.stringify(req.flow), inputs: JSON.stringify(req.inputs), step: req.step ? '1' : '0' });
       const transport =
-        kind === 'sse'
-          ? {
-              transport: 'sse',
-              url: (req) => {
-                key = `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-                const q = new URLSearchParams({
-                  flow: JSON.stringify(req.flow),
-                  inputs: JSON.stringify(req.inputs),
-                  step: req.step ? '1' : '0',
-                  runId: key,
-                });
-                return `${server}/runs/stream?${q}`;
-              },
-              control: (cmd) => {
-                fetch(`${server}/runs/${encodeURIComponent(key)}/${cmd}`, { method: 'POST' }).catch(() => {});
-              },
-            }
-          : { transport: 'websocket', url: `${server.replace(/^http/, 'ws')}/ws` };
+        kind === 'websocket'
+          ? { transport: 'websocket', url: `${server.replace(/^http/, 'ws')}/ws` }
+          : kind === 'sse-post'
+            ? { transport: 'sse', startUrl: `${server}/runs/`, url: `${server}/runs/stream`, control }
+            : { transport: 'sse', url: (req) => `${server}/runs/stream?${query(req)}`, control };
 
       const log = document.getElementById('log');
       const run = runner({

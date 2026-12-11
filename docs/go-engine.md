@@ -1,0 +1,234 @@
+# Go-Engine
+
+Flows auf dem Server ausführen: Die Go-Engine führt FlowJSON-Dokumente nach der Semantik aus [`runner.md`](runner.md)
+aus und meldet den Lauf im Laufprotokoll (`RunMessage`), das das Plugin `runner` im Editor versteht. Sie ist das
+Gegenstück zur JS-Referenz-Engine (`Flowit.plugins.engine`) und prüft sich gegen dieselben Konformitätsfälle
+(`tests/engine-cases/`). Entscheidungen: FL-81..FL-86 in [`plan-etappe4.md`](plan-etappe4.md).
+
+Wann die Go-Engine, wann die JS-Engine:
+
+| Lage | Engine |
+|---|---|
+| Node-Typen brauchen Server-Ressourcen (Datenbank, Dateien, Geheimnisse, lange Laufzeit), mehrere Nutzer, Läufe müssen das Schließen des Browsers überleben können | Go-Engine hinter `sse` oder `websocket` |
+| Demo, Prototyp, reine Rechnung im Browser, offline | JS-Engine mit Transport `local` |
+
+## Module und Importpfade
+
+| Importpfad | Inhalt | Abhängigkeiten |
+|---|---|---|
+| `github.com/mind-vm/flowit/go/engine` | Engine (`New`, `Start`, `Run`), `RunMessage`, `NodeType`, `Ctx` | nur Standardbibliothek |
+| `github.com/mind-vm/flowit/go/engine/flowjson` | FlowJSON-Typen, `Parse` (unbekannte Felder bleiben erhalten) | – (gleiches Modul) |
+| `github.com/mind-vm/flowit/go/engine/sse` | Server-Seite des Transports `sse` (`http.Handler`) | – (gleiches Modul) |
+| `github.com/mind-vm/flowit/go/engine/ws` | Server-Seite des Transports `websocket` (`http.Handler`), **eigenes Modul** | `github.com/coder/websocket` |
+| `github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run` | Beispielserver mit beiden Transporten | – (im Modul `ws`) |
+
+`engine`, `flowjson` und `sse` sind ein Modul ohne Abhängigkeiten; WebSocket liegt in einem eigenen Modul, weil die
+Standardbibliothek keinen WebSocket-Server hat. Go ≥ 1.24.
+
+## Installation
+
+```
+go get github.com/mind-vm/flowit/go/engine@v0.1.0      # Engine, flowjson, sse
+go get github.com/mind-vm/flowit/go/engine/ws@v0.1.0   # nur für WebSocket (zieht engine mit)
+```
+
+Das npm-Paket enthält `go/` nicht; JS-Nutzer merken von der Go-Engine nichts.
+
+## Node-Typen und ein Lauf
+
+Ein Node-Typ ist eine Funktion: Eingänge nach Handle-ID rein, Ausgänge nach Handle-ID raus. Welcher Typ zu einem Node
+gehört, steht in `data.op` (sonst `node.type`; eigene Zuordnung mit `engine.WithTypeOf`). Ein Fehler macht den Node
+`error` (Meldung = `err.Error()`, ein `panic` ebenso); nachgelagerte Nodes werden `skipped`.
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/mind-vm/flowit/go/engine"
+	"github.com/mind-vm/flowit/go/engine/flowjson"
+)
+
+func main() {
+	e := engine.New(engine.NodeTypes{
+		"const": func(_ engine.Ctx, in engine.Values) (engine.Values, error) {
+			return engine.Values{"out": in["value"]}, nil
+		},
+		"add": func(_ engine.Ctx, in engine.Values) (engine.Values, error) {
+			a, _ := in["a"].(float64) // JSON-Zahlen sind float64
+			b, _ := in["b"].(float64)
+			return engine.Values{"out": a + b}, nil
+		},
+		"fetch": func(ctx engine.Ctx, in engine.Values) (engine.Values, error) {
+			ctx.Progress(0.1)         // node.status running, progress 0.1
+			ctx.Message("verbinde …") // Meldung am laufenden Node
+			select {                  // auf Stop hören
+			case <-ctx.Context().Done():
+				return nil, ctx.Context().Err()
+			default:
+			}
+			return engine.Values{"body": "…"}, nil
+		},
+	})
+
+	data, _ := os.ReadFile("flow.json") // FlowJSON, z. B. aus flow.toJSON()
+	flow, err := flowjson.Parse(data)
+	if err != nil {
+		panic(err)
+	}
+
+	// Alles auf einmal: Nachrichten des ganzen Laufs, *engine.RunError bei run.error.
+	msgs, err := e.Run(context.Background(), flow, engine.RunOptions{
+		Inputs: map[string]engine.Values{"x": {"value": 5.0}}, // überschreiben data.values
+	})
+	fmt.Println(len(msgs), err)
+
+	// Oder gestartet und gesteuert.
+	run := e.Start(context.Background(), flow, engine.RunOptions{Step: true, RunID: "eigene-id"})
+	go func() {
+		for m := range run.Messages() { // von Anfang an, beliebig viele Leser
+			fmt.Println(m.Type, m.ID, m.Status)
+		}
+	}()
+	run.Step()   // nächster Node (Einzelschritt)
+	run.Resume() // frei weiterlaufen
+	last, err := run.Wait()
+	fmt.Println(last.Type, err)
+}
+```
+
+`Ctx`: `Context()` (endet bei Stop oder Abbruch des Start-Kontexts), `Node()`, `NodeID()`, `RunID()`, `Progress(0..1)`,
+`Message(text)`, `Log(...)` (an `RunOptions.OnLog`). `RunOptions`: `Inputs`, `Step`, `RunID` (vorgegebene Lauf-ID; leer:
+zufällig), `OnMessage` (Callback in Protokollreihenfolge statt Kanal), `OnLog`. `Run`: `ID()`, `Messages()`,
+`History()`, `State()` (`idle`, `running`, `paused`), `Stop()`, `Step()`, `Resume()`, `Done()`, `Wait()`.
+
+Unabhängige Nodes und Ketten laufen parallel (eine Goroutine je Aufruf); die Reihenfolge der Nachrichten ist so streng,
+wie die Semantik und die Konformitätsfälle es verlangen. Controlflow (Exec-Pins im Blueprint und an Subflow-Ports),
+Zyklen-Prüfung vor dem Start, Stop und Einzelschritt gelten wie in [`runner.md`](runner.md#semantik).
+
+## SSE-Handler einhängen
+
+```go
+import "github.com/mind-vm/flowit/go/engine/sse"
+
+srv := sse.New(e, sse.Options{})
+mux.Handle("/runs/", http.StripPrefix("/runs", srv))
+```
+
+| Route (unter `/runs/`) | Wirkung |
+|---|---|
+| `POST /runs/` | Lauf anlegen: Body `{"runId":"…","flow":{…},"inputs":{…},"step":false}` (JSON, `runId` optional). 201 `{"runId":"…"}`; 400 ungültig, 409 ID angelegt oder in Lauf, 413 zu groß. Der Lauf startet erst mit dem Strom. |
+| `GET /runs/stream?runId=…` | Angelegten Lauf starten und streamen (einmalig); 404, wenn er nie angelegt wurde, verfallen oder schon abgeholt ist. |
+| `GET /runs/stream?flow=…&inputs=…&step=1&runId=…` | Lauf aus der Query starten und streamen (`runId` optional); 400 ungültig, 409 ID in Lauf. |
+| `POST /runs/{runId}/{stop\|step\|resume}` | Rückkanal `control`: 204; 404 kein Lauf mit der ID; 400 unbekannter Befehl. |
+
+Der Strom ist `text/event-stream`: je `RunMessage` eine Zeile `data: {...}` mit Flush, `: ping` als Heartbeat, Ende
+nach `run.end`/`run.error`. Schließt der Client den Strom, stoppt der Lauf.
+
+Im Editor (Runner seit P49, der die Lauf-ID selbst vergibt):
+
+```js
+runner({
+  transport: 'sse',
+  startUrl: '/runs/',              // POST { runId, flow, inputs, step }
+  url: '/runs/stream',             // der Runner hängt ?runId=… an
+  control: (cmd, runId) => fetch(`/runs/${encodeURIComponent(runId)}/${cmd}`, { method: 'POST' }),
+});
+```
+
+Ohne `startUrl` baut `url(req)` die Query selbst (`flow`, `inputs` als JSON, `step` als `1`/`0`); das reicht für
+kleine Flows, die Query begrenzt die Größe (Go-Server 1 MiB Header, Proxys oft weniger).
+
+| Option | Default | Bedeutung |
+|---|---|---|
+| `Source` | `QuerySource` | liest Flow, Eingaben, Einzelschritt und `runId` aus dem GET (z. B. gespeicherten Flow per ID aus der Datenbank; `*sse.HTTPError` für eigenen Status) |
+| `Prepare` | – | prüft oder ändert einen per POST angelegten Lauf (Berechtigung, Flow aus eigener Quelle); Fehler: 400 bzw. Status des `*sse.HTTPError` |
+| `ClaimTimeout` | 30 s | Frist, in der ein angelegter Lauf abgeholt werden muss; negativ: `POST /` abgeschaltet (404) |
+| `MaxBody` | 8 MiB | größter Body beim Anlegen |
+| `ControlWait` | 5 s | so lange wartet ein Steuerbefehl auf einen Lauf, dessen Strom noch nicht steht (der Runner schickt `step` direkt nach dem Start); negativ: nicht warten |
+| `Heartbeat` | 15 s | Abstand der `: ping`-Zeilen; negativ: aus |
+| `OnStart` | – | wird mit jedem gestarteten Lauf aufgerufen (Logging) |
+
+`srv.Registry()` liefert die laufenden Läufe (`Get(id)`, `Len()`), `srv.Pending()` die Zahl der angelegten, noch nicht
+abgeholten.
+
+## WebSocket-Handler einhängen
+
+```go
+import "github.com/mind-vm/flowit/go/engine/ws"
+
+mux.Handle("GET /ws", ws.New(e, ws.Options{OriginPatterns: []string{"localhost:5173"}}))
+```
+
+Eine Verbindung je Lauf: zuerst `{"type":"run","runId":"…","flow":…,"inputs":…,"step":false}`, danach
+`{"type":"stop"|"step"|"resume","runId":"…"}` (fremde `runId` werden verworfen). Jede `RunMessage` geht als
+Text-Frame; nach dem Ende schließt der Server mit 1000. Ein ungültiger Startbefehl (oder ein Fehler aus
+`Options.Prepare`) kommt als `run.error` mit `runId` `rejected` und Close 1008 zurück. Weitere Optionen: `ReadLimit`
+(8 MiB), `StartTimeout` (30 s), `WriteTimeout` (10 s), `OnStart`. Im Editor: `runner({ transport: 'websocket', url:
+'wss://…/ws' })`.
+
+## Steuerung
+
+| Runner | SSE | WebSocket | Go |
+|---|---|---|---|
+| `stop()` | `POST /runs/{runId}/stop` (über `control`) | `{"type":"stop"}` | `Run.Stop()`: Ende `run.error` `stopped`, Kontext der Nodes beendet |
+| `step()` | `POST /runs/{runId}/step` | `{"type":"step"}` | `Run.Step()`: genau ein bereiter Node startet |
+| `run()` im Einzelschritt | `POST /runs/{runId}/resume` | `{"type":"resume"}` | `Run.Resume()` |
+| Verbindung zu | – | – | Lauf wird gestoppt |
+
+## Origin, CORS, Berechtigung
+
+- **WebSocket:** Browser-Verbindungen nur von der eigenen Origin (Schutz vor Cross-Site-WebSocket-Hijacking); weitere
+  per `OriginPatterns`. Anfragen ohne `Origin` (keine Browser) sind erlaubt.
+- **SSE:** Die Handler prüfen weder Origin noch Berechtigung. Liegen Editor und Server auf verschiedenen Origins, braucht
+  es CORS für `GET` (EventSource), `POST` mit `Content-Type: application/json` (Preflight `OPTIONS`) und den
+  Steuer-Endpunkt. Authentifizierung, CSRF-Schutz für die POST-Routen und Begrenzung der angelegten Läufe gehören in
+  die Middleware des Hosts (`Prepare` hilft beim Prüfen je Lauf).
+- Lauf-IDs: 1..128 Zeichen aus `A-Za-z0-9_.:-` (`sse.ValidRunID`). Der Runner vergibt UUIDs; wer die ID kennt, kann den
+  Lauf steuern, also Steuer-Endpunkte wie die übrigen Routen schützen.
+
+## Beispielserver `flowit-run`
+
+```
+go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@v0.1.0
+flowit-run -allow-origin http://localhost:5317
+# im Repository: go run ./go/engine/ws/cmd/flowit-run -allow-origin http://localhost:5317
+# Seite: http://localhost:5317/examples/runner/go.html?transport=sse-post&server=http://localhost:8787
+```
+
+Führt die Node-Typen der Runner-Demo aus (`start`, `const`, `mul`, `slow`, `check`, `show`) und bedient
+`GET /healthz`, `POST /runs/`, `GET /runs/stream`, `POST /runs/{runId}/{cmd}` und `GET /ws`. Flags (Umgebungsvariable):
+`-addr` (`FLOWIT_RUN_ADDR`, Default `127.0.0.1:8787`, Port 0 = frei), `-allow-origin` (`FLOWIT_RUN_ALLOW_ORIGIN`,
+Komma-getrennt, `*` nur zum Entwickeln; gilt für CORS und WebSocket), `-slow` (`FLOWIT_RUN_SLOW`, Default `400ms`).
+Erste Zeile auf stdout: `flowit-run: listening on http://HOST:PORT`. Der Quelltext (`main.go`, `demo.go`) ist die
+Vorlage für einen eigenen Server.
+
+## Konformität (FL-83)
+
+Die Go-Tests lesen `tests/engine-cases/*.json` direkt (kein Kopieren) und bilden die Test-Operationen aus dem
+[README der Fälle](../tests/engine-cases/README.md) nach; die JS-Engine läuft gegen dieselben Dateien. Alle 14 Fälle sind
+für beide Engines grün. Regel: Wer Semantik oder Protokoll ändert, ändert README, mindestens einen Fall, JS-Engine und
+Go-Engine im selben PR. Prüfen im Repository: `npm run check:go` (`go vet` und `go test` in allen Go-Modulen unter
+`go/`, Teil von `npm run check`).
+
+## Versionierung (FL-82)
+
+Tags mit Modulpräfix, unabhängig von den npm-Versionen: `go/engine/vX.Y.Z` für Engine, `flowjson` und `sse`,
+`go/engine/ws/vX.Y.Z` für WebSocket und `flowit-run`. Beim Release wird zuerst `go/engine` getaggt, dann die Anforderung
+in `go/engine/ws/go.mod` auf diese Version gehoben und `go/engine/ws` getaggt. Im Repository verbindet `go.work` beide
+Module (`ws` nutzt `engine` aus dem Arbeitsbaum); `GOWORK=off` baut gegen die veröffentlichten Versionen. Vor 1.0 können
+sich APIs mit Minor-Versionen ändern; der CHANGELOG hat je Go-Release einen eigenen Abschnitt.
+
+## Grenzen
+
+- Keine Persistenz: Läufe leben im Speicher des Prozesses; ein Neustart oder das Schließen der Verbindung beendet sie.
+  Ein Lauf ist an genau einen Strom bzw. eine Verbindung gebunden (kein Wiederverbinden, kein zweiter Zuschauer).
+- Keine Subflow-Auflösung in der Engine: `subflow`-Nodes führt ein eigener Node-Typ aus (z. B. mit einer zweiten
+  Engine-Instanz), wie in `examples/pipeline/`. Keine Exec-Schleifen, kein Endstatus `warning` aus Node-Typen (Ausblick
+  in `plan-etappe4.md`, Kap. 5).
+- Kein Scheduling, keine Mandanten, keine Begrenzung paralleler Läufe; das bleibt beim Host.
+- Ein Steuerbefehl kann vor dem Strom kommen und wartet höchstens `ControlWait`; ein angelegter Lauf verfällt nach
+  `ClaimTimeout`, wenn der Strom nicht kommt.

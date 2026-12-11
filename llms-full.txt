@@ -1,6 +1,6 @@
 # Flowit (full reference for coding agents)
 
-Flowit 0.2.0: framework-free node/graph editor for the web (React-Flow-like, plus a Blueprint mode with exec and typed
+Flowit 0.2.1: framework-free node/graph editor for the web (React-Flow-like, plus a Blueprint mode with exec and typed
 data pins). Matches Tabler UI (CSS variables `--tblr-*`, light/dark) but works without it. Nodes are HTML elements,
 edges are SVG. Single runtime dependency: `@preact/signals-core`. License MIT. Repo: https://github.com/mind-vm/flowit
 

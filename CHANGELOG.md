@@ -3,12 +3,14 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
-## Unveröffentlicht
+## 0.2.1 – 2026-12-11
 
 ### Behoben
 - Handles sitzen mittig auf der Außenkante des Nodes, Resize-Griffe auf der Außenkante des Auswahlrahmens. Vorher
   lagen beide um die jeweilige Rahmenbreite innen und waren bei Zoom gegeneinander versetzt.
 - `nodeResizer`: Nodes lassen sich nicht mehr kleiner ziehen als ihr Inhalt (neue Option `fitContent`, Default `true`).
+- Entwicklung: `npm run dev`, `build` und `release:pack` laufen unter Windows (`.cmd`-Starter, Pfadtrenner, LF per
+  `.gitattributes`); der Dev-Server liefert nach einem Watch-Build die aktuelle `dist/flowit.css` aus.
 
 ### Neu
 - Token `--flowit-node-border-width` (Default `1px`).

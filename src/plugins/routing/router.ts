@@ -111,12 +111,15 @@ export function createRouter(options: RouterOptions, deps: RouterDeps): Router {
 
   const fallback = (p: EdgePathInput): PathResult => smoothStepPath({ ...p, borderRadius: radius });
 
-  /** Belegte Segmente genutzter Eintraege im Bereich (ohne den eigenen). */
+  /**
+   * Belegte Segmente genutzter Eintraege im Bereich, nur von Eintraegen mit kleinerem Schluessel: Die Reihenfolge
+   * ist fest, `work` rechnet sortiert, also ist das Auffaechern nach einem Durchlauf stabil (kein Hin und Her).
+   */
   const takenIn = (area: Rect, self: Entry): Segment[] => {
     const out: Segment[] = [];
     if (spread <= 0) return out;
     for (const e of entries.values()) {
-      if (e === self || !e.live || !e.pts || !e.box || !hit(e.box, area)) continue;
+      if (e.key >= self.key || !e.live || !e.pts || !e.box || !hit(e.box, area)) continue;
       out.push(...segmentsOf(e.pts));
       if (out.length > 200) break;
     }
@@ -275,7 +278,7 @@ export function createRouter(options: RouterOptions, deps: RouterDeps): Router {
     work(budget) {
       const t0 = deps.now();
       const done: Entry[] = [];
-      for (const e of queue) {
+      for (const e of [...queue].sort((a, b) => (a.key < b.key ? -1 : 1))) {
         if (deps.now() - t0 >= budget) break;
         queue.delete(e);
         e.dirty = false;

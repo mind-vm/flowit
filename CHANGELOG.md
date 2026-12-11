@@ -3,6 +3,18 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+### Neu
+- Web Component: Plugin-Tokens `routing` und `export` im Attribut `plugins` (mit der Core-Datei nachgeladen), neues
+  Attribut `default-edge-type` (Option `defaultEdgeType`, z. B. `orthogonal`). Mit `export` stehen `toSVG()`,
+  `toSVGString()`, `toPNG()` und `download(name)` am Element. Demo `examples/web-component/routing.html`.
+
+### Behoben
+- Reconnect per Tastatur (`R`/`Shift+R`, Pfeile/Tab): Nodes, die das Culling nie gemountet hat, fehlten als Kandidaten.
+  Ihre Handles werden jetzt aus den Deklarationen des Node-Typs (`handles`, Seite) und der Node-Größe geschätzt; der
+  angesteuerte Node wird über `ensureVisible` gemountet, die Markierung folgt nach dem Mounten.
+
 ## 0.3.0 – 2026-12-11
 
 Etappe 3, erster Teil (P38: Verträge, P39: Reconnect, P40: Export, P41: Routing), siehe `docs/plan-etappe3.md`.

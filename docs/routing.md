@@ -30,6 +30,23 @@ ohne dass ein Change lief; `pending` ist die Zahl wartender Neuberechnungen.
 Optionen gelten je Installation. Zum Umschalten das Plugin deinstallieren (Rückgabe von `flow.use`) und neu installieren;
 vorhandene Edges zeichnen beim Registrieren sofort neu. Nach dem Deinstallieren zeichnet `orthogonal` wie `smoothstep`.
 
+## Web Component
+
+Token `routing` im Attribut `plugins`, dazu `default-edge-type="orthogonal"` (oder `"type": "orthogonal"` je Edge im
+JSON). Optionen per `data-plugin-options`. Die Reihenfolge ist egal: Das Plugin registriert den Edge-Type beim Aufbau,
+vorhandene Edges zeichnen dann neu; mit der Core-Datei lädt das Element `plugins/routing.iife.js` vorher nach.
+
+```html
+<flowit-editor plugins="controls routing" default-edge-type="orthogonal">
+  <script type="application/json">{ "version": 1, "nodes": [], "edges": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } }</script>
+  <script type="application/json" data-plugin-options>{ "routing": { "radius": 0, "padding": 20 } }</script>
+</flowit-editor>
+```
+
+Die Plugin-API (`refresh()`, `pending`) steht am Element nicht bereit; wer sie braucht, legt das Plugin per JavaScript an
+(`el.flow.use(routing())`, nach jedem Neuaufbau des Elements erneut) statt über das Token. Demo:
+`examples/web-component/routing.html`.
+
 ## Verhalten
 
 - **Weg:** Die Hindernisse (alle Nodes im Suchbereich um Quelle und Ziel, auch die beiden eigenen) werden um `padding`

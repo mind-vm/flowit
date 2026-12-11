@@ -61,9 +61,17 @@
         <h2 class="h4">(f) Custom plugin</h2>
         <div class="flowit-demo-canvas mb-4" id="r-f"></div>
 
-        <h2 class="h4">(g) Download the flow as PNG</h2>
-        <div class="btn-list mb-2"><button id="g-png" type="button" class="btn btn-primary">Download PNG</button></div>
+        <h2 class="h4">(g) Right-angled edges that avoid nodes</h2>
         <div class="flowit-demo-canvas mb-4" id="r-g"></div>
+
+        <h2 class="h4">(h) Edge umhängen (reconnect)</h2>
+        <p class="text-secondary">Last result: <code id="h-log">–</code></p>
+        <div class="flowit-demo-canvas mb-4" id="r-h"></div>
+
+        <h2 class="h4">(i) Download the flow as PNG</h2>
+        <div class="btn-list mb-2"><button id="i-png" type="button" class="btn btn-primary">Download PNG</button></div>
+        <p class="text-secondary">Last export: <code id="i-log">–</code></p>
+        <div class="flowit-demo-canvas mb-4" id="r-i"></div>
       </div>
     </div>
     <script src="/dist/flowit.iife.js"></script>
@@ -240,10 +248,51 @@
         window.recipes.f = flow;
       }
 
-      // (g) Export: download the flow as PNG (or SVG), choose area, theme and scale.
       {
+        // (g) Right-angled edges that avoid nodes: plugin routing registers the edge type 'orthogonal'.
         const { createFlow, plugins } = Flowit;
         const flow = createFlow(document.getElementById('r-g'), {
+          defaultEdgeType: 'orthogonal', // or type: 'orthogonal' on single edges
+          plugins: [plugins.routing.routing({ padding: 16, radius: 8 })], // radius: 0 = sharp corners
+          fitView: true,
+          nodes: [
+            { id: 'in', type: 'default', position: { x: 0, y: 60 }, data: { label: 'Input' } },
+            { id: 'mid', type: 'default', position: { x: 220, y: 50 }, data: { label: 'In the way' } },
+            { id: 'out', type: 'default', position: { x: 440, y: 60 }, data: { label: 'Output' } },
+          ],
+          edges: [{ id: 'e1', source: 'in', sourceHandle: 'out', target: 'out', targetHandle: 'in', label: 'around' }],
+        });
+        window.recipes.g = flow;
+      }
+
+      {
+        // (h) Edge umhängen (reconnect): users drag the grips of a selected edge; the edge keeps its ID.
+        const { createFlow, plugins } = Flowit;
+        const flow = createFlow(document.getElementById('r-h'), {
+          plugins: [plugins.history.history()], fitView: true,
+          reconnectToEmpty: 'cancel', // dropped in empty space: 'cancel' keeps the edge, 'delete' removes it
+          nodes: [
+            { id: 'src', type: 'default', position: { x: 0, y: 60 }, data: { label: 'Source' } },
+            { id: 'a', type: 'default', position: { x: 280, y: 0 }, data: { label: 'Step A' } },
+            { id: 'b', type: 'default', position: { x: 560, y: 60 }, data: { label: 'Step B' } },
+          ],
+          edges: [
+            { id: 'e1', source: 'src', sourceHandle: 'out', target: 'a', targetHandle: 'in', data: { weight: 2 } },
+            { id: 'fixed', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in', reconnectable: false },
+          ],
+        });
+        // One `edge.update` per move (ID, data and undo step stay); persist via `changes` as usual.
+        flow.on('reconnectend', ({ edge, result }) => {
+          document.getElementById('h-log').textContent = `${edge.id}: ${result} -> ${edge.target}`;
+        });
+        // The same move from code: flow.updateEdge('e1', { target: 'b', targetHandle: 'in' });
+        window.recipes.h = flow;
+      }
+
+      // (i) Export: download the flow as PNG (or SVG), choose area, theme and scale.
+      {
+        const { createFlow, plugins } = Flowit;
+        const flow = createFlow(document.getElementById('r-i'), {
           plugins: [plugins.export.exporter({ padding: 24 })], fitView: true,
           nodes: [
             { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Request' } },
@@ -251,12 +300,17 @@
           ],
           edges: [{ id: 'ab', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in', markerEnd: 'arrow-closed' }],
         });
-        document.getElementById('g-png').addEventListener('click', () =>
+        document.getElementById('i-png').addEventListener('click', () =>
           flow.download('flow.png', { scale: 2, theme: 'light' }), // area: 'selection' exports only the selected nodes
         );
         // As a Blob (upload, preview): const blob = await flow.toPNG({ pixelRatio: window.devicePixelRatio });
         // As markup for a report: const svgText = flow.toSVGString({ background: false });
-        window.recipes.g = flow;
+        // Demo only: show what was exported (toPNG gives the Blob and its size).
+        document.getElementById('i-png').addEventListener('click', async () => {
+          const blob = await flow.toPNG({ scale: 2, theme: 'light' });
+          document.getElementById('i-log').textContent = `flow.png, ${blob.size} bytes`;
+        });
+        window.recipes.i = flow;
       }
     </script>
   </body>

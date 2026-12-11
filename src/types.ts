@@ -135,8 +135,8 @@ export interface FlowEdge<T = unknown> {
   /** Beliebige Nutzdaten, JSON-serialisierbar. */
   data?: T;
   /**
-   * `false` verbietet das Umhaengen der Enden per Bedienung (Reconnect, FL-62). Default: `true`.
-   * Wirkt erst mit der Reconnect-Bedienung (P39); `edge.update` per API ist davon nicht betroffen.
+   * `false` verbietet das Umhaengen der Enden per Bedienung (Reconnect-Griffe und Tastatur, FL-62). Default: `true`.
+   * `edge.update` per API ist davon nicht betroffen.
    */
   reconnectable?: boolean;
 }
@@ -351,7 +351,7 @@ export interface FlowEventMap {
   /** Plugin `status` (P36): Klick auf die Meldung eines Nodes. */
   statusclick: { id: string; kind: 'node'; status: string; message?: string; event: MouseEvent };
   /**
-   * Reconnect (FL-62, ausgeloest ab P39): ein Ende einer bestehenden Edge wird gegriffen. `end` ist das gezogene Ende.
+   * Reconnect (FL-62): ein Ende einer bestehenden Edge wird gegriffen (Griff oder `R`/`Shift+R`). `end` ist das gezogene Ende.
    */
   reconnectstart: { edge: FlowEdge; end: 'source' | 'target' };
   /** Reconnect (FL-62): gueltiges neues Ende, vor dem `edge.update`. `prev`/`next` sind die Endpunkte. */
@@ -550,6 +550,13 @@ export interface FlowOptions {
   connectionRadius?: number;
   /** Beim Ziehen auf ein belegtes Handle mit `maxConnections` 1 die alte Edge ersetzen (P7). */
   replaceOnMax?: boolean;
+  /** Griffe zum Umhaengen an der ausgewaehlten Edge (FL-62). `false` schaltet die Bedienung ab. Default: `true`. */
+  edgesReconnectable?: boolean;
+  /**
+   * Reconnect ins Leere (FL-62): `'cancel'` (Edge bleibt, Default), `'delete'` (Edge loeschen, mit `beforedelete`) oder
+   * `'palette'` (Blueprint: Such-/Erstellmenue, der neue Node bekommt das gezogene Ende; ohne Palette wie `'cancel'`).
+   */
+  reconnectToEmpty?: 'cancel' | 'delete' | 'palette';
   /**
    * Viewport-Culling (Etappe 2, FL-31). Default `'auto'`: aktiv ab `threshold` (1.000) Nodes; `false` = aus,
    * `true` = immer an, oder `CullingOptions`. Wirkt erst ab P23; bis dahin sind immer alle Nodes gemountet.
@@ -647,6 +654,11 @@ export interface Flow {
   /** Installiert ein Plugin; Rueckgabe deinstalliert es. */
   use(plugin: FlowPlugin): () => void;
   registerNodeType(name: string, t: NodeType<any>): void;
+  /**
+   * Registriert einen Edge-Type (ersetzt einen vorhandenen; Etappe 3, P41), z. B. `orthogonal` aus dem Plugin
+   * `routing`. Gilt fuer Edges mit `type: name` und fuer `defaultEdgeType`; vorhandene Edges zeichnen neu.
+   */
+  registerEdgeType(name: string, t: EdgeType): void;
   setReadonly(on: boolean): void;
   /**
    * Auto-Layout (P33): nur vorhanden, wenn das Plugin `layout` installiert ist. Ein ChangeSet (ein Undo-Schritt).
@@ -974,6 +986,12 @@ export interface FlowContext {
   dragExpanders: DragExpander[];
   /** Text des Cores nach Schluessel (nur `CORE` aus `i18n.ts`); Plugins bauen sich `translator()` mit eigenen Tabellen. */
   t(key: string, params?: Record<string, string | number>): string;
+  /**
+   * Registrierter Node-Typ nach Name (aus `options.nodeTypes` oder `flow.registerNodeType`, auch spaeter registrierte),
+   * sonst `undefined` (kein Fallback auf `default`, keine Warnung). Etappe 3 (P40): Plugin `export` liest daraus
+   * `exportSVG`, `handles` und `className`.
+   */
+  nodeType(name: string): NodeType<any> | undefined;
 }
 
 /** Erweitert die Drag-Menge: bekommt die IDs (Selektion bzw. gegriffener Node), liefert die zu ziehenden IDs. */

@@ -17,7 +17,6 @@ import type {
   FlowNode,
   HandleDef,
   HandleInfo,
-  NodeType,
   PathResult,
   Rect,
   SvgAttrs,
@@ -71,17 +70,6 @@ interface Box {
   tw: string;
 }
 
-/** Klassen der eingebauten Typen (falls sie vor dem Plugin registriert wurden und darum unbekannt sind). */
-const CLS: Record<string, string> = {
-  blueprint: 'flowit-bp',
-  comment: 'flowit-comment',
-};
-
-const DEFAULT_HANDLES: HandleDef[] = [
-  { id: 'in', kind: 'target', side: 'left' },
-  { id: 'out', kind: 'source', side: 'right' },
-];
-
 let seq = 0;
 
 /** SVG-Farbattribut: `fill`/`stroke` plus Deckkraft; durchsichtig = `none`. */
@@ -96,12 +84,8 @@ const css = (el: Element) => {
   return getComputedStyle(el);
 };
 
-/** Baut das SVG. `types` = bekannte Node-Typen (fuer `exportSVG`, `handles`, `className`). */
-export function buildSVG(
-  ctx: FlowContext,
-  types: ReadonlyMap<string, NodeType<any>>,
-  o: ExportOptions = {},
-): SVGSVGElement {
+/** Baut das SVG. Node-Typen (`exportSVG`, `handles`, `className`) kommen aus `ctx.nodeType`. */
+export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement {
   const { store, culling, options } = ctx;
   const getStatus = (ctx.flow as { getStatus?: (id: string) => { status: string } }).getStatus;
   let ids = store.nodeIds.peek();
@@ -171,13 +155,10 @@ export function buildSVG(
       });
 
     // Nodes: Daten und Groesse aus dem Store; Handles gemessen, sonst geschaetzt (Culling).
+    // Wie `registry.handlesOf`: unbekannte Typen verhalten sich wie `default`.
     const defsOf = (n: FlowNode): HandleDef[] => {
-      const hs = types.get(n.type)?.handles;
-      if (hs) return typeof hs === 'function' ? hs(n) : hs;
-      const pins = (n.data as Partial<BlueprintNodeData> | null)?.pins;
-      return Array.isArray(pins)
-        ? pins.map((q) => ({ ...q, side: q.kind === 'target' ? 'left' : 'right' }))
-        : DEFAULT_HANDLES;
+      const hs = (ctx.nodeType(n.type) ?? ctx.nodeType('default'))?.handles;
+      return (typeof hs === 'function' ? hs(n) : hs) ?? [];
     };
     const info = (id: string) =>
       memo(`i${id}`, () => {
@@ -329,8 +310,8 @@ export function buildSVG(
         'data-node': id,
         transform: `translate(${node.position.x} ${node.position.y})`,
       });
-      const type = types.get(node.type);
-      const cls = type?.className ?? CLS[node.type] ?? '';
+      const type = ctx.nodeType(node.type);
+      const cls = type?.className ?? '';
       const d = node.data as BlueprintNodeData & { label?: unknown; color?: string };
       let b = box(cls, sa);
       let handles = true;

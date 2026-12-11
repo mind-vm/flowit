@@ -8,12 +8,12 @@
  * - PNG rastert dieses SVG ueber `Image` + `canvas`; ohne `foreignObject` bleibt das Canvas sauber (kein Tainting).
  * - API am Plugin und (nach `install`) additiv am Flow: `flow.toSVG(...)` usw.
  *
- * Node-Typen: Der Kontext gibt die Registry nicht heraus; das Plugin kennt `options.nodeTypes` und alles, was nach
- * der Installation ueber `flow.registerNodeType` dazukommt. Blueprint, Reroute und Kommentar zeichnet es selbst.
+ * Node-Typen (`exportSVG`, `handles`, `className`) kommen aus `ctx.nodeType`, also auch vor oder nach dem Plugin
+ * registrierte. Blueprint, Reroute und Kommentar zeichnet es selbst.
  */
 
 import { h } from '../../render/dom.ts';
-import type { Flow, FlowContext, FlowPlugin, NodeType } from '../../types.ts';
+import type { Flow, FlowContext, FlowPlugin } from '../../types.ts';
 import { checkCanvas } from './model.ts';
 import { buildSVG, type ExportOptions } from './svg.ts';
 
@@ -40,10 +40,9 @@ const SVG_TYPE = { type: 'image/svg+xml' };
 /** Legt das Plugin an; `defaults` gelten fuer jeden Aufruf (einzelne Optionen ueberschreiben sie). */
 export function exporter(defaults: ExportOptions = {}): ExportPlugin {
   let ctx: FlowContext | null = null;
-  const types = new Map<string, NodeType<any>>();
   const toSVG = (o?: ExportOptions) => {
     if (!ctx) throw new Error('[flowit] export: nicht installiert');
-    return buildSVG(ctx, types, { ...defaults, ...o });
+    return buildSVG(ctx, { ...defaults, ...o });
   };
   const ser = (el: Element) => new XMLSerializer().serializeToString(el);
   const toSVGString = (o?: ExportOptions) => ser(toSVG(o));
@@ -87,15 +86,8 @@ export function exporter(defaults: ExportOptions = {}): ExportPlugin {
     ...api,
     install(flow, c) {
       ctx = c;
-      for (const [k, t] of Object.entries(c.options.nodeTypes ?? {})) types.set(k, t);
-      const register = flow.registerNodeType;
-      flow.registerNodeType = (name, t) => {
-        types.set(name, t);
-        register(name, t);
-      };
       Object.assign(flow, api);
       return () => {
-        flow.registerNodeType = register;
         for (const k in api) delete (flow as unknown as Record<string, unknown>)[k];
         ctx = null;
       };

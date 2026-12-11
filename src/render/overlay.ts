@@ -4,12 +4,16 @@
  *
  * Der Pfad folgt dem Edge-Typ (`defaultEdgeType`) und der Seite des Start-Handles; bei Rueckwaerts-Drag
  * (Start am Ziel-Handle) wird er wie die spaetere Edge von Zeiger (Quelle) zum Handle (Ziel) gerechnet.
+ *
+ * Reconnect (P39, FL-62): Griffe an beiden Enden der einzigen ausgewaehlten Edge (`.flowit-reconnect`, `data-id`),
+ * unabhaengig von der Edge-Schicht und damit vom Culling. Die Geste dazu steht in `interaction/reconnect.ts`.
  */
 
 import { effect } from '@preact/signals-core';
 import { flowToScreen } from '../geometry/coords.ts';
+import { canReconnect, fixedEnd, handleAt } from '../interaction/reconnect.ts';
 import { builtinEdgeTypes } from '../registry.ts';
-import type { FlowContext, HandleBounds, HandleRef, Side, XY } from '../types.ts';
+import type { FlowContext, HandleRef, Side } from '../types.ts';
 import { setClass, svg } from './dom.ts';
 
 const OPPOSITE: Record<Side, Side> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
@@ -22,18 +26,7 @@ export function mountOverlay(ctx: FlowContext): () => void {
   line.style.display = 'none';
   layers.overlay.append(line);
 
-  const bounds = (ref: HandleRef): { p: XY; side: Side } | null => {
-    const n = store.nodes.get(ref.nodeId);
-    const hb: HandleBounds | undefined = n?.handles.value.find(
-      (b) => b.id === ref.handleId && b.kind === ref.kind,
-    );
-    if (!n || !hb) return null;
-    const pos = n.position.value;
-    return {
-      p: { x: pos.x + hb.x + hb.width / 2, y: pos.y + hb.y + hb.height / 2 },
-      side: hb.side,
-    };
-  };
+  const bounds = (ref: HandleRef) => handleAt(store, ref);
 
   const edgeType = () => {
     const name = options.defaultEdgeType ?? 'bezier';
@@ -50,9 +43,9 @@ export function mountOverlay(ctx: FlowContext): () => void {
       setClass(line, 'is-invalid', false);
       return;
     }
-    const to = (d.target ? bounds(d.target) : null) ?? { p: d.pointer, side: OPPOSITE[from.side] };
-    const a = flowToScreen(from.p, vp);
-    const b = flowToScreen(to.p, vp);
+    const to = (d.target ? bounds(d.target) : null) ?? { ...d.pointer, side: OPPOSITE[from.side] };
+    const a = flowToScreen(from, vp);
+    const b = flowToScreen(to, vp);
     const forward = d.from.kind === 'source';
     const [s, t] = forward ? [a, b] : [b, a];
     const [sp, tp] = forward ? [from.side, to.side] : [to.side, from.side];
@@ -72,8 +65,38 @@ export function mountOverlay(ctx: FlowContext): () => void {
     line.style.display = '';
   });
 
+  // Reconnect-Griffe: Trefferkreis (Touch) und sichtbarer Punkt; versteckt waehrend jeder Verbindungsgeste.
+  const [gs, gt] = (['source', 'target'] as const).map((end) =>
+    svg(
+      'g',
+      { class: 'flowit-reconnect-grip', 'data-end': end },
+      svg('circle', { class: 'flowit-reconnect-hit', r: 14 }),
+      svg('circle', { class: 'flowit-reconnect-dot', r: 5 }),
+    ),
+  ) as [SVGGElement, SVGGElement];
+  const grips = svg('g', { class: 'flowit-reconnect' }, gs, gt);
+  layers.overlay.append(grips);
+  const stopGrips = effect(() => {
+    const ids = store.selectedEdgeIds.value;
+    const e = ids.length === 1 ? store.edges.get(ids[0] as string) : undefined;
+    const c = e && !store.connection.value && canReconnect(ctx, e.id) ? e.ends.value : null;
+    let n = 0;
+    for (const g of [gs, gt]) {
+      // `fixedEnd(c, 'target')` ist das Quell-Ende und umgekehrt.
+      const p = c && bounds(fixedEnd(c, g === gs ? 'target' : 'source'));
+      if (!p) continue;
+      n++;
+      const q = flowToScreen(p, store.viewport.value);
+      g.setAttribute('transform', `translate(${q.x} ${q.y})`);
+    }
+    grips.style.display = n === 2 ? '' : 'none';
+    if (e) grips.dataset.id = e.id;
+  });
+
   return () => {
     stop();
+    stopGrips();
     line.remove();
+    grips.remove();
   };
 }

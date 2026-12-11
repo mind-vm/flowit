@@ -71,14 +71,16 @@ title from `data.label`, handles `in` left and `out` right); `edgeTypes`, `defau
 `isValidConnection(connection, flow)`; `filterChanges(changes)` (veto/rewrite; `[]` drops all); `deleteKeys`
 (Backspace, Delete); `readonly`; `generateId`; `plugins`; `ariaLabel`, `nodeAriaLabel(node)`; `locale` (`'en'|'de'`,
 default from `lang` of an ancestor, else English); `messages` (override UI texts); `panOnScroll`; `connectionRadius` (20);
-`replaceOnMax` (dropping on an occupied single-connection input replaces the old edge); `onBeforeDelete(event)`;
+`replaceOnMax` (dropping on an occupied single-connection input replaces the old edge); `edgesReconnectable` (default
+`true`; `false` hides the reconnect grips); `reconnectToEmpty` (`'cancel'` default, `'delete'`, `'palette'`; see section 4);
+`onBeforeDelete(event)`;
 `acceptDrop`; `estimatedNodeSize` (`{ width, height }` or a function; default 150x40, set it for large flows with other
 sizes); `culling` (section 13).
 
 Handle IDs: a default node has `out` (source, right) and `in` (target, left). An edge always runs from a `source` handle to a
 `target` handle and must name both handles: `{ id, source, sourceHandle, target, targetHandle }`.
 Optional edge fields: `type`, `label`, `animated`, `markerEnd` (`'arrow' | 'arrow-closed' | 'none'`), `data`,
-`reconnectable` (`false` forbids moving the ends by dragging; the drag UI comes in a later release, the API is unaffected).
+`reconnectable` (`false` forbids moving the ends by dragging; the API `updateEdge` is unaffected).
 Custom edge types: `edgeTypes: { name: { path(p, ctx?) { return { d, labelX, labelY }; } } }`; the optional `ctx` is a
 routing context with `obstacles(rect)` (`[{ id, rect }]` of nodes intersecting the rect) and `nodeRect(id)`.
 
@@ -95,11 +97,18 @@ Reconnect an edge: `updateEdge(id, { target, targetHandle })` (also `source`, `s
 label, selection and status; undo is one step. Invalid ends are rejected with a console warning and nothing changes:
 missing node or handle, wrong direction, self-loop, `connectable: false`, duplicate, `maxConnections`, connection
 validators, `isValidConnection`, Blueprint pin types. Do not use remove + add to reconnect.
+Reconnect by the user (built in): the single selected edge shows grips at both ends; dragging a grip onto another handle moves
+that end (same snapping and rules as connecting, one ChangeSet `edge.update`, with `replaceOnMax` the replaced edges are
+removed in the same ChangeSet). Invalid handle: `connectreject`, edge unchanged. Dropped in empty space: option
+`reconnectToEmpty` (`'cancel'` keeps the edge, `'delete'` deletes it via `beforedelete`, `'palette'` opens the Blueprint search
+menu and the new node gets the dragged end). Escape cancels. Keyboard: select one edge, `R` grabs the target end, `Shift+R` the
+source end, arrow keys / Tab pick the next valid handle (announced), Enter confirms, Escape cancels. No grips when `readonly`,
+`edgesReconnectable: false` or the edge has `reconnectable: false`. Events `reconnectstart`, `reconnect`, `reconnectend` (section 6).
 Viewport: `setViewport(v, { duration })`, `zoomIn()`, `zoomOut()`, `zoomTo(z)`, `fitView(opts)`,
 `ensureVisible(id, { focus, padding, duration })` (pans minimally, mounts the node when culled), `screenToFlow(p)`,
 `flowToScreen(p)` (container-relative coordinates; use for drag and drop from outside).
 Serialize: `toJSON()`, `fromJSON(json)` (rejects other versions; drops edges to missing nodes/handles with a console warning).
-Lifecycle: `use(plugin)` (returns uninstall), `registerNodeType(name, type)`, `on(name, cb)` (returns unsubscribe), `off`, `destroy()`.
+Lifecycle: `use(plugin)` (returns uninstall), `registerNodeType(name, type)`, `registerEdgeType(name, type)` (replaces an existing type; existing edges of that type, also via `defaultEdgeType`, redraw at once), `on(name, cb)` (returns unsubscribe), `off`, `destroy()`.
 Added by plugins: `flow.layout(opts)` (plugin layout), `flow.setNodeStatus(...)` etc. (plugin status), `flow.toSVG()`, `flow.toPNG()`,
 `flow.download(name)` (plugin export). They do not exist without the plugin.
 
@@ -248,9 +257,10 @@ Lifecycle: `init` (Flow), `rendered` `{ mounted, total }` (mount queue empty), `
 
 Plugin status: `statuschange` `{ id, kind: 'node'|'edge', status, prev }`, `statusclick` `{ id, kind: 'node', status, message?, event }`.
 
-Reserved (types exist, not fired yet): `reconnectstart` `{ edge, end: 'source'|'target' }`, `reconnect` `{ edge, prev, next }`
-(`Connection`s), `reconnectend` `{ edge, end, result: 'reconnected'|'cancelled'|'deleted'|'palette' }` (reconnect by drag);
-`subflowenter` / `subflowleave` `{ flowId, path }` (subflow navigation).
+Reconnect: `reconnectstart` `{ edge, end: 'source'|'target' }` (`end` = dragged end), `reconnect` `{ edge, prev, next }`
+(`Connection`s, valid, before the `edge.update`), `reconnectend` `{ edge, end, result: 'reconnected'|'cancelled'|'deleted'|'palette' }`.
+An invalid target also fires `connectreject`; `connectstart`/`connectend` are not fired while reconnecting.
+Reserved (types exist, not fired yet): `subflowenter` / `subflowleave` `{ flowId, path }` (subflow navigation).
 
 Web component extras: native `change` (CustomEvent, `detail` = ChangeSet, bubbles) after every non-transient change, hidden field already
 updated; `flowit:error` `{ message, error }` for invalid JSON, unknown/unloaded plugin, invalid `height`.
@@ -287,6 +297,13 @@ Not available as token (JS only): `node-toolbar`, `comment`, `export`, custom `i
   Use with large flows and keep culling on.
 - `layout({ direction, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l' })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.
 - `status({ edgesFollowNodes: false, announce: true, announceMs: 600 })`: run state on nodes/edges (section 8.2).
+- `routing({ padding: 16, radius: 8, bendPenalty: 24, spread: 6, name: 'orthogonal', maxObstacles: 150 })`: registers the edge type
+  `orthogonal`: right-angled paths that go around nodes (A* on a sparse grid; cost = length + `bendPenalty` per bend). Use per edge
+  `type: 'orthogonal'` or `defaultEdgeType: 'orthogonal'`. `radius: 0` = sharp corners; `spread` fans out parallel edges in the same
+  channel; label at the middle of the longest segment. API `refresh()` (reroute all, e.g. after node content grew without a change), `pending`.
+  While dragging, only the edges of the dragged nodes reroute; edges blocked by a moved node reroute after release, in idle chunks.
+  At `lod` level `far`, without a route, or with more than `maxObstacles` nodes in the search area it draws `smoothstep`. Paths are
+  runtime state, never in FlowJSON. JS only (no web component token). Details: docs/routing.md.
 - `format`: no editor behavior; carries `validate`, `graph`, `layoutGraph` (also on `Flowit.*`).
 - `export`: `exporter({ area, padding, scale, background, theme, includeStatus, pixelRatio, maxPixels })`: adds `flow.toSVG()`,
   `flow.toSVGString()`, `flow.toPNG()`, `flow.download(name)` (section 8.3). The factory is `exporter` (`export` is a reserved word).
@@ -316,6 +333,8 @@ createFlow(el, { plugins: [blueprint({ pinTypes, palette })], replaceOnMax: true
 - Palette (search menu): `palette: [{ id, title, category?, keywords?, type?, data }]`. Dragging a pin into empty space or pressing Space opens it;
   it lists only templates with a compatible pin. Enter creates the node and connects it (one undo step). Without `palette` there is no menu.
   `openPalette(at, from?)` on the plugin object opens it from code. Titles come from the host (localize them).
+  With `reconnectToEmpty: 'palette'` (createFlow option) dropping a reconnect grip in empty space opens it too; the picked node
+  gets the dragged end of the existing edge (`node.add` + `edge.update`, one ChangeSet, the edge keeps its ID).
 - Reroute: double-click an edge inserts a `bp-reroute` node (pins `in`/`out` of the source pin type); `insertReroute(flow, edgeId, at)`; `reroute: false` disables.
 - Pure helpers: `checkPins(registry, source, target)`, `needsConversion`, `wouldCycle`.
 - Web component: attribute `blueprint` and pin types as `<script type="application/json" data-pin-types>[{ "id": "exec" }, { "id": "string" }]</script>`;
@@ -362,7 +381,7 @@ await flow.download('flow.png');                                          // nam
   Culled (unmounted) nodes are exported too (store data, estimated handles).
 - Custom drawing: `NodeType.exportSVG(node, api)` returns an SVG element in node-local coordinates. `api.el(tag, attrs, ...children)`,
   `api.text(x, y, content, attrs?)`, `api.token('--flowit-node-bg')` (computed value in the export theme), `api.rect`. The plugin
-  sees types from `createFlow({ nodeTypes })` and from `flow.registerNodeType` after it is installed; handles are still drawn by the export.
+  finds every registered type through `ctx.nodeType` (`nodeTypes` option or `flow.registerNodeType`, before or after install); handles are still drawn by the export.
 - PNG rasterizes the SVG via `Image` + canvas: no tainting (`getImageData` works). Page-only web fonts fall back to the next font.
 - JS only (no web component token). API also on the plugin object.
 
@@ -390,7 +409,8 @@ A plugin is `{ name, install(flow, ctx) }`; `install` may return a cleanup funct
 `dragModifiers` (alter the target position while dragging), `connectionValidators` (`boolean | { ok, reason, code }`),
 `edgeDecorators`, `handleDecorators`, `keymap.register(key, handler)` (`'Mod+c'`, `'Shift+ArrowLeft'`, `'Escape'`; return `true` = handled; only with
 focus in the editor and not in inputs), `viewportApi`, `layers` (`root`, `bg`, `viewport`, `edges`, `nodes`, `edgeLabels`, `overlay`, `ui`, `live`),
-`emit`, `announce(text)`, `measureNode(id)`, `locale`, `t(key)`, `dragExpanders`, `culling`.
+`emit`, `announce(text)`, `measureNode(id)`, `locale`, `t(key)`, `dragExpanders`, `culling`, `nodeType(name)` (registered node type or
+`undefined`, also types registered later; no fallback, no warning).
 `ctx.culling`: `nodeRect(id)`, indexes `nodes`/`edges` with `query(rect)`, `mounted`, `active`, `pin(id)` (keep mounted), `onMount(cb)`/`onUnmount(cb)`
 (decorate elements that mount later), `suppress` (lod only).
 Rules: ask geometry from `ctx.culling`, never from the DOM (culled nodes have no element). Change the document only with changes
@@ -414,6 +434,7 @@ Attributes:
 - `readonly`, `fit-view`: boolean flags (`="false"` turns off).
 - `blueprint`: blueprint mode; pin types in a child script with `data-pin-types`.
 - `replace-on-max`: replace the old edge on occupied inputs (implied by `blueprint`, `="false"` disables).
+- `reconnect-to-empty`: `cancel` (default), `delete` or `palette` (option `reconnectToEmpty`).
 - `plugins`: space/comma list of tokens (section 8). Unknown tokens and unloaded plugins fire `flowit:error`.
 - `height`: CSS length (`480px`, `60vh`, `calc(100vh - 8rem)`); set via CSSOM as `--flowit-wc-height`, so it works under a strict CSP. Default 400px.
 - `name`: form field name of the hidden input holding the current FlowJSON.
@@ -486,6 +507,7 @@ doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; 
   2,000 nodes). Put state on the overlay, a node or an edge. Read the transform with `flow.getViewport()`, not `viewport.style.transform`.
 - Everything that touches all mounted nodes at once costs time: `lod` level switch without culling (2,000 nodes: 226-647 ms once), box-select of more than 1,000 nodes
   (about 80 ms once), `setStatuses` on 1,000 visible nodes without culling (500-700 ms paint once).
+- `routing` with 1,000 edges: routing runs in chunks of about 8 ms (idle time), first `smoothstep`, then the routed path; no long task > 50 ms.
 - Targets (10,000 nodes / 10,000 edges): first render < 2 s, no long task > 50 ms in pan/zoom/drag, hover <= 5 ms.
 
 ## 14. Common mistakes
@@ -510,6 +532,7 @@ doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; 
 18. Forgetting the `version: 1` field in a hand-written document.
 19. Using `status` as persistent data: it is runtime state, not in `toJSON()`, and not undoable.
 20. Expecting drag or connect in `lod` level `far` (zoom < 0.3): it is an overview only; zoom in.
-21. Missing a11y label: set `aria-label` on `<flowit-editor>` or `ariaLabel` in `createFlow`.
-22. Forgetting dark mode: do not hard-code colors; use Tabler classes and `--flowit-*` tokens.
-23. Screenshotting the editor DOM (html2canvas, `foreignObject`) for an image: use plugin `export` (`flow.toPNG()`), it includes culled nodes and keeps the canvas untainted.
+21. Setting `defaultEdgeType: 'orthogonal'` without installing `routing()`: the type is unknown and edges fall back to `bezier`. Also: edges routed around a node do not move away while that node is being dragged; they reroute after release (by design, FL-67).
+22. Missing a11y label: set `aria-label` on `<flowit-editor>` or `ariaLabel` in `createFlow`.
+23. Forgetting dark mode: do not hard-code colors; use Tabler classes and `--flowit-*` tokens.
+24. Screenshotting the editor DOM (html2canvas, `foreignObject`) for an image: use plugin `export` (`flow.toPNG()`), it includes culled nodes and keeps the canvas untainted.

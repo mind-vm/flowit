@@ -196,13 +196,26 @@ describe('toSVG', () => {
     expect(g?.querySelector('.own text')?.textContent).toBe('v=7');
   });
 
-  it('nach der Installation registrierte Typen werden erkannt (registerNodeType)', () => {
-    const { flow } = make();
-    const exportSVG = vi.fn((_n, api) => api.el('g'));
-    flow.registerNodeType('late', { render: () => {}, exportSVG });
-    flow.addNodes({ id: 'l', type: 'late', position: { x: 0, y: 0 }, data: {} });
-    flow.toSVG();
-    expect(exportSVG).toHaveBeenCalledTimes(1);
+  it('ctx.nodeType: per registerNodeType vor und nach der Installation registrierte Typen zeichnen selbst', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const flow = createFlow(host, {}) as FlowWithExport;
+    const early = vi.fn((_n, api) => api.el('g', { class: 'early' }));
+    const late = vi.fn((_n, api) => api.el('g', { class: 'late' }));
+    flow.registerNodeType('early', { render: () => {}, exportSVG: early });
+    const register = flow.registerNodeType;
+    flow.use(exporter());
+    expect(flow.registerNodeType).toBe(register); // nicht ueberschrieben
+    flow.registerNodeType('late', { render: () => {}, exportSVG: late });
+    flow.addNodes([
+      { id: 'e', type: 'early', position: { x: 0, y: 0 }, data: {} },
+      { id: 'l', type: 'late', position: { x: 200, y: 0 }, data: {} },
+    ]);
+    const el = flow.toSVG();
+    expect(early).toHaveBeenCalledTimes(1);
+    expect(late).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('[data-node="e"] .early')).not.toBeNull();
+    expect(el.querySelector('[data-node="l"] .late')).not.toBeNull();
     expect(flow.container.querySelector('.flowit-node[data-id="l"]')).not.toBeNull();
   });
 
@@ -274,12 +287,10 @@ describe('toSVG', () => {
     const plugin = exporter();
     const flow = createFlow(host, { nodes }) as FlowWithExport;
     expect(() => plugin.toSVG()).toThrow(/nicht installiert/);
-    const register = flow.registerNodeType;
     const off = flow.use(plugin);
     expect(typeof flow.toPNG).toBe('function');
     expect(plugin.toSVG().querySelectorAll('[data-node]').length).toBe(3);
     off();
     expect((flow as Partial<FlowWithExport>).toSVG).toBeUndefined();
-    expect(flow.registerNodeType).toBe(register);
   });
 });

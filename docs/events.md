@@ -56,6 +56,17 @@ Drag-Zwischenstände lösen sie nicht aus; am Ende des Drags kommt ein `nodeupda
 | `connectend` | Handle-Drag endet | `{ connection \| null, from?, position?, event? }` | nein | nein |
 | `connectreject` | beim Loslassen auf einem Handle, das `checkConnection`, ein Validator oder das Blueprint ablehnt | `{ connection, reason, code }` | nein | nein |
 
+### Umhängen (Reconnect, seit Etappe 3)
+
+| Name | Wann | Nutzlast | Transient | Abbrechbar |
+|---|---|---|---|---|
+| `reconnectstart` | Griff an einer ausgewählten Edge wird gezogen bzw. `R`/`Shift+R` | `{ edge, end }` (`end` = gezogenes Ende) | nein | nein |
+| `reconnect` | gültiges neues Ende, vor dem `edge.update` | `{ edge, prev, next }` (Endpunkte als `Connection`) | nein | nein |
+| `reconnectend` | Ende der Geste | `{ edge, end, result }`, `result`: `reconnected`, `cancelled`, `deleted`, `palette` | nein | nein |
+
+Ein ungültiges Ziel löst wie beim Verbinden `connectreject` aus (`result: 'cancelled'`); `connectstart`/`connectend`
+kommen beim Umhängen nicht. Das Umhängen selbst ist ein `edge.update` (`edgeupdate`, `changes`).
+
 `reason` ist lokalisiert (Anzeige), `code` stabil (Auswertung): `node-missing`, `direction`, `self`,
 `not-connectable`, `exists`, `validator`, `validator-error`, `custom` (`isValidConnection`), `max`. Ein Validator kann
 über `{ ok: false, reason, code }` einen eigenen Code liefern. Auf die Fläche losgelassen ist keine Ablehnung

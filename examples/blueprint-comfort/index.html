@@ -33,7 +33,8 @@
         </div>
         <p class="text-secondary">
           Gemeinsame Demo für Etappe 2: Such-/Erstellmenü (Pin ins Leere ziehen oder Leertaste), Reroute-Knoten
-          (Doppelklick auf eine Verbindung), Kommentar-Rahmen, Verlauf (Undo/Redo), Kontextmenü und MiniMap.
+          (Doppelklick auf eine Verbindung), Edge-Ende umhängen (Verbindung wählen, Griff ziehen; ins Leere
+          öffnet das Suchmenü), Kommentar-Rahmen, Verlauf (Undo/Redo), Kontextmenü und MiniMap.
           Plugins, die noch fehlen, werden übersprungen. Sprache: <code>?lang=en</code>.
           Verbindungen: <code id="count">0</code>
         </p>
@@ -186,6 +187,7 @@
       const flow = createFlow(canvas, {
         plugins,
         replaceOnMax: true,
+        reconnectToEmpty: 'palette',
         defaultEdgeType: 'bezier',
         nodes,
         edges,

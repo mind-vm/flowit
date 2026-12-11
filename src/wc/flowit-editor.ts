@@ -110,6 +110,7 @@ const OBSERVED = [
   'plugins',
   'height',
   'replace-on-max',
+  'reconnect-to-empty',
   'culling',
   'layout-direction',
 ];
@@ -397,6 +398,9 @@ export class FlowitEditorElement extends HTMLElement {
     if (culling === 'on') opts.culling = true;
     else if (culling === 'off') opts.culling = false;
     if (this.hasAttribute('replace-on-max')) opts.replaceOnMax = flag(this, 'replace-on-max');
+    // `reconnect-to-empty="cancel|delete|palette"` (P39); andere Werte = Default `cancel`.
+    const rte = this.getAttribute('reconnect-to-empty');
+    if (rte === 'delete' || rte === 'palette') opts.reconnectToEmpty = rte;
     if (this.#messages) opts.messages = this.#messages;
     const plugins = this.#plugins();
 

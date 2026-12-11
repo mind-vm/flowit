@@ -89,9 +89,8 @@ const nodeTypes = {
   CSS-Wert; unbekannte Tokens `''`).
 - `api.rect`: Rechteck des Nodes in Flow-Koordinaten.
 
-Kein `foreignObject`, kein `innerHTML`. Das Plugin findet den Hook bei Typen aus `createFlow({ nodeTypes })` und bei
-allen, die nach der Installation per `flow.registerNodeType` dazukommen. Wer Typen vorher per `registerNodeType`
-anmeldet, installiert `exporter()` zuerst.
+Kein `foreignObject`, kein `innerHTML`. Das Plugin findet den Hook über `ctx.nodeType(name)` bei allen registrierten
+Typen, egal ob aus `createFlow({ nodeTypes })` oder per `flow.registerNodeType` vor oder nach der Installation.
 
 ## PNG
 

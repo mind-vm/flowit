@@ -2,6 +2,7 @@
  * Node- und Edge-Type-Registry (plan 1.2). DOM-frei bis auf den Default-Node-Renderer.
  */
 
+import { signal } from '@preact/signals-core';
 import { bezierPath, smoothStepPath, stepPath, straightPath } from './geometry/paths.ts';
 import { h } from './render/dom.ts';
 import type { EdgeType, FlowNode, FlowOptions, HandleDef, NodeType } from './types.ts';
@@ -40,12 +41,25 @@ export interface Registry {
   registerNodeType(name: string, t: NodeType<any>): void;
   /** Unbekannte Typen fallen auf den Default-Node zurueck (mit Warnung). */
   nodeType(name: string): NodeType<any>;
-  /** Edge-Typ nach Name; `undefined` = `defaultEdgeType`; unbekannt = bezier. */
+  /** Registrierter Node-Typ oder `undefined` (ohne Fallback, ohne Warnung); Grundlage von `ctx.nodeType`. */
+  getNodeType(name: string): NodeType<any> | undefined;
+  /** Registriert einen Edge-Typ (ersetzt einen vorhandenen); Pfade, die `edgeType` gelesen haben, rechnen neu. */
+  registerEdgeType(name: string, t: EdgeType): void;
+  /** Edge-Typ nach Name; `undefined` = `defaultEdgeType`; unbekannt = bezier. Reaktiv auf `registerEdgeType`. */
   edgeType(name: string | undefined): EdgeType;
   handlesOf(node: FlowNode): HandleDef[];
   /** Beobachter fuer nachtraeglich registrierte Node-Typen. */
   onNodeTypeChange(cb: (name: string) => void): () => void;
 }
+
+/**
+ * Registry je Options-Objekt, damit `createContext` (gleicher `createFlow`-Aufruf, direkt danach) sie ohne neuen
+ * Parameter findet. Gelesen wird sofort beim Aufbau; ein zweiter Flow mit denselben Options ueberschreibt erst danach.
+ */
+const byOptions = new WeakMap<object, Registry>();
+
+/** Registry des zuletzt mit diesen Options gebauten Flows (fuer `context.ts`). */
+export const registryOf = (options: object): Registry | undefined => byOptions.get(options);
 
 export function createRegistry(options: FlowOptions = {}): Registry {
   const nodeTypes = new Map<string, NodeType<any>>([[DEFAULT_NODE_TYPE, defaultNodeType]]);
@@ -56,6 +70,8 @@ export function createRegistry(options: FlowOptions = {}): Registry {
   const listeners = new Set<(name: string) => void>();
   const warned = new Set<string>();
   const bezier: EdgeType = { path: bezierPath };
+  // Zaehlt Registrierungen; der Pfad-Computed jeder Edge liest ihn mit (nachtraeglich registrierte Typen greifen).
+  const edgeVersion = signal(0);
 
   const nodeType = (name: string): NodeType<any> => {
     const t = nodeTypes.get(name);
@@ -67,14 +83,20 @@ export function createRegistry(options: FlowOptions = {}): Registry {
     return defaultNodeType;
   };
 
-  return {
+  const registry: Registry = {
+    getNodeType: (name) => nodeTypes.get(name),
     registerNodeType(name, t) {
       nodeTypes.set(name, t);
       warned.delete(name);
       for (const cb of [...listeners]) cb(name);
     },
     nodeType,
+    registerEdgeType(name, t) {
+      edgeTypes.set(name, t);
+      edgeVersion.value++;
+    },
     edgeType(name) {
+      edgeVersion.value;
       return edgeTypes.get(name ?? defaultEdge) ?? edgeTypes.get(defaultEdge) ?? bezier;
     },
     handlesOf(node) {
@@ -86,4 +108,6 @@ export function createRegistry(options: FlowOptions = {}): Registry {
       return () => listeners.delete(cb);
     },
   };
+  byOptions.set(options, registry);
+  return registry;
 }

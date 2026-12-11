@@ -1,0 +1,21 @@
+/* flowit: reconnect (P39) – Griffe an den Enden der ausgewaehlten Edge, Zustand der umgehaengten Edge */
+.flowit-reconnect-grip {
+  cursor: move;
+}
+.flowit-reconnect-grip circle {
+  pointer-events: all;
+}
+.flowit-reconnect-hit {
+  fill: transparent;
+}
+.flowit-reconnect-dot {
+  fill: var(--flowit-handle-bg);
+  stroke: var(--flowit-accent);
+  stroke-width: 2px;
+}
+.flowit-reconnect-grip:hover .flowit-reconnect-dot {
+  fill: var(--flowit-accent);
+}
+.flowit-edge.is-reconnecting {
+  opacity: 0.3;
+}

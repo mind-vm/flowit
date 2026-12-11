@@ -7,6 +7,8 @@
  *
  * Erweiterung (P8): `ctx.connectionValidators` (Kette, `boolean | {ok, reason}`), `options.isValidConnection`,
  * `ctx.handleDecorators` (erhalten `maxConnections`/`dataType` der HandleDef). `checkConnection` ist exportiert.
+ *
+ * Reconnect (P39, `reconnect.ts`) nutzt `findTarget`, `handleEl`, `toConnection` und wird hier mit installiert.
  */
 
 import { effect, untracked } from '@preact/signals-core';
@@ -22,9 +24,10 @@ import type {
   PointerTarget,
   XY,
 } from '../types.ts';
+import { reconnect } from './reconnect.ts';
 
 const DEFAULT_RADIUS = 20;
-const START_SLOP = 3;
+export const START_SLOP = 3;
 /** Handles ragen so weit (Flow-px) ueber die Node-Box hinaus, dass die Index-Abfrage Reserve braucht. */
 const HANDLE_OVERHANG = 24;
 const candidates: string[] = [];
@@ -125,8 +128,10 @@ export function checkConnection(
   return { ok: true, replace: [...new Set(replace)] };
 }
 
-/** Maximaler Abstand bis zum Treffer: Handle unter dem Zeiger, sonst naechster passender im Radius. */
-function findTarget(
+/**
+ * Treffer zu `from`: Handle unter dem Zeiger, sonst naechster passender im Fangradius (Index). Auch fuer Reconnect.
+ */
+export function findTarget(
   ctx: FlowContext,
   from: HandleRef,
   e: PointerEvent,
@@ -172,7 +177,7 @@ function findTarget(
 }
 
 /** Handle-Element direkt per `data-id` (kein Durchlaufen aller Nodes). */
-const handleEl = (ctx: FlowContext, r: HandleRef): HTMLElement | null => {
+export const handleEl = (ctx: FlowContext, r: HandleRef): HTMLElement | null => {
   const node = ctx.layers.nodes.querySelector<HTMLElement>(
     `.flowit-node[data-id="${CSS.escape(r.nodeId)}"]`,
   );
@@ -182,7 +187,7 @@ const handleEl = (ctx: FlowContext, r: HandleRef): HTMLElement | null => {
   return null;
 };
 
-const toConnection = (a: HandleRef, b: HandleRef): Connection => {
+export const toConnection = (a: HandleRef, b: HandleRef): Connection => {
   const [s, t] = a.kind === 'source' ? [a, b] : [b, a];
   return {
     source: s.nodeId,
@@ -191,6 +196,82 @@ const toConnection = (a: HandleRef, b: HandleRef): Connection => {
     targetHandle: t.handleId,
   };
 };
+
+/** Zeigerposition in Flow-Koordinaten. */
+export const toFlowAt = (ctx: FlowContext, e: PointerEvent): XY => {
+  const r = ctx.layers.root.getBoundingClientRect();
+  return ctx.flow.screenToFlow({ x: e.clientX - r.left, y: e.clientY - r.top });
+};
+
+/** Vorschau einer Verbindungsgeste (Connect und Reconnect, P39). */
+export interface Draft {
+  target: HandleRef | null;
+  res: ConnectionResult | null;
+  /** Ziel (`null` = keins) und Zeiger (Flow): prueft, setzt `store.connection`, markiert das Ziel-Handle. */
+  set(target: HandleRef | null, pointer: XY): ConnectionResult | null;
+  /**
+   * Raeumt auf. `drop` mit gueltigem Ziel: Verbindung und die `edge.remove` der Ersetzungen (replaceOnMax);
+   * ungueltiges Ziel: `connectreject`, `null`.
+   */
+  end(drop: boolean): { c: Connection; changes: FlowChange[] } | null;
+}
+
+/** Startet die Vorschau ab `from`; `edgeId` = umgehaengte Edge (Reconnect, zaehlt nicht als Dublette). */
+export function createDraft(ctx: FlowContext, from: HandleRef, edgeId?: string): Draft {
+  const { store } = ctx;
+  let marked: HTMLElement | null = null;
+  const mark = (el: HTMLElement | null, ok: boolean | null) => {
+    for (const m of [marked, el]) {
+      if (!m) continue;
+      setClass(m, 'is-valid', m === el && ok === true);
+      setClass(m, 'is-invalid', m === el && ok === false);
+    }
+    marked = el;
+  };
+  store.interaction.value = 'connect';
+  const d: Draft = {
+    target: null,
+    res: null,
+    set(t, pointer) {
+      const res = t ? checkConnection(ctx, toConnection(from, t), { edgeId }) : null;
+      d.target = t;
+      d.res = res;
+      store.connection.value = {
+        from,
+        pointer,
+        target: t,
+        valid: res ? res.ok : null,
+        ...(res && !res.ok && res.reason ? { reason: res.reason } : {}),
+      };
+      mark(t ? handleEl(ctx, t) : null, res ? res.ok : null);
+      return res;
+    },
+    end(drop) {
+      mark(null, null);
+      store.connection.value = null;
+      store.interaction.value = 'idle';
+      const { target, res } = d;
+      if (!drop || !target || !res) return null;
+      const c = toConnection(from, target);
+      if (!res.ok) {
+        ctx.emit('connectreject', {
+          connection: c,
+          reason: res.reason ?? '',
+          code: res.code ?? 'validator',
+        });
+        return null;
+      }
+      return {
+        c,
+        changes: res.replace.flatMap((id): FlowChange[] => {
+          const prev = ctx.flow.getEdge(id);
+          return prev ? [{ type: 'edge.remove', id, prev }] : [];
+        }),
+      };
+    },
+  };
+  return d;
+}
 
 export const connect: Interaction = (ctx) => {
   const { store, layers } = ctx;
@@ -212,10 +293,7 @@ export const connect: Interaction = (ctx) => {
 
   let active: PaneGestureSession | null = null;
 
-  const toFlow = (e: PointerEvent): XY => {
-    const r = layers.root.getBoundingClientRect();
-    return ctx.flow.screenToFlow({ x: e.clientX - r.left, y: e.clientY - r.top });
-  };
+  const toFlow = (e: PointerEvent): XY => toFlowAt(ctx, e);
 
   const start = (e: PointerEvent, t: PointerTarget): PaneGestureSession | null => {
     if (store.readonly.peek() || !t.nodeId || !t.handleId || !t.el) return null;
@@ -231,75 +309,35 @@ export const connect: Interaction = (ctx) => {
 
     let begun = false;
     let done = false;
-    let marked: HTMLElement | null = null;
-    let result: ConnectionResult | null = null;
+    let dr: Draft | null = null;
     const x0 = e.clientX;
     const y0 = e.clientY;
 
-    const mark = (el: HTMLElement | null, ok: boolean | null) => {
-      if (marked && marked !== el) {
-        setClass(marked, 'is-valid', false);
-        setClass(marked, 'is-invalid', false);
-      }
-      marked = el;
-      if (el) {
-        setClass(el, 'is-valid', ok === true);
-        setClass(el, 'is-invalid', ok === false);
-      }
-    };
-
     const update = (ev: PointerEvent) => {
       const pointer = toFlow(ev);
-      const target = findTarget(ctx, from, ev, pointer);
-      result = target ? checkConnection(ctx, toConnection(from, target)) : null;
-      store.connection.value = {
-        from,
-        pointer,
-        target,
-        valid: result ? result.ok : null,
-        ...(result && !result.ok && result.reason ? { reason: result.reason } : {}),
-      };
-      mark(target ? handleEl(ctx, target) : null, result ? result.ok : null);
+      dr?.set(findTarget(ctx, from, ev, pointer), pointer);
     };
 
     const finish = (ev: PointerEvent | null) => {
-      if (!begun || done) return;
+      if (!begun || done || !dr) return;
       done = true;
-      const draft = store.connection.peek();
-      const startEl = t.el as HTMLElement;
-      mark(null, null);
-      setClass(startEl, 'is-connecting', false);
+      const last = store.connection.peek();
+      setClass(t.el as HTMLElement, 'is-connecting', false);
       setClass(layers.overlay, 'is-connecting', false);
-      store.connection.value = null;
-      store.interaction.value = 'idle';
       active = null;
+      const r = dr.end(!!ev);
       let made: Connection | null = null;
-      if (ev && draft?.target && result?.ok) {
-        const c = toConnection(from, draft.target);
-        ctx.emit('connect', c);
+      if (r) {
+        ctx.emit('connect', r.c);
         const id = (ctx.options.generateId ?? createId)();
-        const changes: FlowChange[] = [];
-        for (const rid of result.replace) {
-          const prev = ctx.flow.getEdge(rid);
-          if (prev) changes.push({ type: 'edge.remove', id: rid, prev });
-        }
-        changes.push({
-          type: 'edge.add',
-          edge: { id, ...c },
-        });
-        ctx.flow.applyChanges(changes, 'user');
-        if (ctx.flow.getEdge(id)) made = c;
+        r.changes.push({ type: 'edge.add', edge: { id, ...r.c } });
+        ctx.flow.applyChanges(r.changes, 'user');
+        if (ctx.flow.getEdge(id)) made = r.c;
       }
-      if (ev && draft?.target && result && !result.ok)
-        ctx.emit('connectreject', {
-          connection: toConnection(from, draft.target),
-          reason: result.reason ?? '',
-          code: result.code ?? 'validator',
-        });
       ctx.emit('connectend', {
         connection: made,
         from,
-        position: ev ? toFlow(ev) : draft ? { ...draft.pointer } : { x: 0, y: 0 },
+        position: ev ? toFlow(ev) : last ? { ...last.pointer } : { x: 0, y: 0 },
         event: ev,
       });
     };
@@ -311,7 +349,7 @@ export const connect: Interaction = (ctx) => {
           if (Math.hypot(ev.clientX - x0, ev.clientY - y0) <= START_SLOP) return;
           begun = true;
           active = session;
-          store.interaction.value = 'connect';
+          dr = createDraft(ctx, from);
           setClass(t.el as HTMLElement, 'is-connecting', true);
           setClass(layers.overlay, 'is-connecting', true);
           ctx.emit('connectstart', from);
@@ -342,7 +380,11 @@ export const connect: Interaction = (ctx) => {
     return true;
   });
 
+  // Reconnect (P39) haengt an derselben Interaktion: Keymap nach `keyboard` (Escape/Pfeile gehen vor).
+  const offReconnect = reconnect(ctx);
+
   return () => {
+    offReconnect();
     active?.cancel();
     offGesture();
     offEsc();

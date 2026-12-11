@@ -17,6 +17,7 @@ benannte Exporte. Die Gesamtdemo (`examples/full/`) nutzt alle zusammen.
 | `history` | `history({ maxSize, mergeMs, onChange })` | Undo/Redo (Strg+Z, Strg+Shift+Z, Strg+Y); API `undo`, `redo`, `canUndo`, `subscribe` | `history` |
 | `blueprint` | `blueprint({ pinTypes, allowCycles, palette, quickAddKey, reroute })` | Exec-/Daten-Pins, Suchmenü, Reroute, [Blueprint](blueprint.md) | `blueprint`, `blueprint-comfort` |
 | `lod` | `lod({ simple, far, hysteresis, color })` | Detailstufen nach Zoom: `simple` (< 0,6) nur Titel, `far` (< 0,3) reine Übersicht | `stress` (`?lod=1`), `full` |
+| `routing` | `routing({ padding, radius, bendPenalty, spread, name, maxObstacles })`, API `refresh()` | Edge-Type `orthogonal`: rechtwinklige Pfade, die Nodes ausweichen, siehe [Routing](routing.md) | `routing` |
 | `comment` | `comment({ colors, defaultColor, key })`, API `createAround(ids, data?)` | Kommentar-Rahmen: gruppiert Nodes optisch und bewegt sie mit; Taste `c` legt einen Rahmen um die Auswahl | `blueprint-comfort`, `full` |
 | `export` | `exporter({ area, padding, scale, background, theme, includeStatus })`, API `toSVG`, `toSVGString`, `toPNG`, `download` | Flow als Vektor-SVG (ohne `foreignObject`) oder PNG, [Export](export.md) | `export` |
 
@@ -29,6 +30,14 @@ einzelne Nodes lassen sich dort weder ziehen noch verbinden, bis man hineinzoomt
 (Zurückschalten mit 10 % Hysterese). Die Farbe eines Nodes in der Übersicht kommt aus `color(node)`, sonst aus
 `data.color` (Tabler-Farbname, Blueprint). Mit der Web Component: `plugins="lod"`. Ohne Culling kostet ein Stufenwechsel
 bei 2.000 Nodes 226–647 ms, siehe [Performance](performance.md).
+
+### `routing`
+
+Registriert den Edge-Type `orthogonal` (über `flow.registerEdgeType`): `defaultEdgeType: 'orthogonal'` oder
+`type: 'orthogonal'` je Edge. Pfade laufen rechtwinklig um Nodes herum (Abstand `padding`, Ecken mit `radius`, `0` =
+eckig), parallele Edges im selben Kanal werden um `spread` aufgefächert. Beim Ziehen routen nur die Edges der gezogenen
+Nodes neu; Edges, die ein verschobener Node jetzt blockiert, folgen nach dem Loslassen gestückelt im Leerlauf. Bei LOD
+`far` gilt `smoothstep`. Nur JS (kein Token der Web Component). Details und Grenzen: [Routing](routing.md).
 
 ### `comment`
 
@@ -107,6 +116,7 @@ dort ein, statt den Kern zu ändern:
 | `ctx.emit`, `ctx.announce(text)` | Events auslösen, Text für die Screenreader-Live-Region |
 | `ctx.measureNode(id)` | Node nach Layoutänderung neu vermessen |
 | `ctx.culling` | Geometrie und Mount-Zustand: `nodeRect(id)`, Indizes `nodes`/`edges` (`query(rect)`), `mounted`, `active`, `pin(id)` (Node gemountet halten), `onMount(cb)`/`onUnmount(cb)` (Elemente nachträglich dekorieren), `suppress` (nur `lod`). Geometrie nie über das DOM abfragen: gecullte Nodes haben kein Element |
+| `ctx.nodeType(name)` | Registrierter Node-Typ (aus `nodeTypes` oder `flow.registerNodeType`, auch später registriert) oder `undefined`; kein Fallback auf `default`, keine Warnung. Der Export liest daraus `exportSVG`, `handles`, `className` |
 | `ctx.dragExpanders` | Funktionen `(ids, ctx) => ids`, die die Menge der gezogenen Nodes erweitern (der Kommentar-Rahmen nimmt so seinen Inhalt mit) |
 
 Regeln für Plugins im Repo: Ordner `src/plugins/<name>/index.ts` (der Build findet ihn selbst), Styles in

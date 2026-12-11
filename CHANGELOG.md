@@ -5,22 +5,35 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## Unveröffentlicht
 
-Etappe 3 (P38: Verträge, P40: Export), siehe `docs/plan-etappe3.md`.
+Etappe 3 (P38: Verträge, P39: Reconnect, P40: Export, P41: Routing), siehe `docs/plan-etappe3.md`.
 
 ### Neu
+- Edge umhängen per Bedienung (P39, FL-62): die ausgewählte Edge hat an beiden Enden Griffe; Ziehen auf ein anderes
+  Handle hängt das Ende um (Fangradius und Regeln wie beim Verbinden, ein ChangeSet `edge.update`, mit `replaceOnMax`
+  samt `edge.remove` der ersetzten Edge). Ungültig: `connectreject`, die Edge bleibt. Esc bricht ab. Tastatur: `R`
+  (Ziel-Ende) bzw. `Shift+R` (Quell-Ende), Pfeiltasten/Tab wählen, Enter bestätigt, Ansage über die Live-Region.
+  Events `reconnectstart`, `reconnect`, `reconnectend` werden ausgelöst. Neue Optionen `edgesReconnectable` (Default
+  `true`) und `reconnectToEmpty` (`'cancel'` Default, `'delete'`, `'palette'`: Blueprint-Suchmenü, der neue Node bekommt
+  das gezogene Ende); Web-Component-Attribut `reconnect-to-empty`. Demo `examples/reconnect/`, Rezept (h) im Skill.
+- Plugin `routing` (P41): Edge-Type `orthogonal` mit rechtwinkligen Pfaden, die Nodes ausweichen (A* auf einem dünnen
+  Gitter, Knickkosten, abgerundete Ecken, Auffächern paralleler Edges), Label mittig auf dem längsten Segment. Beim
+  Ziehen routen nur die Edges der gezogenen Nodes; verdeckte Edges folgen nach dem Loslassen gestückelt im Leerlauf.
+  Bei LOD `far` gilt `smoothstep`. Optionen `padding`, `radius`, `bendPenalty`, `spread`, `name`, `maxObstacles`; API
+  `refresh()`. Demo `examples/routing/`, Doku `docs/routing.md`, Rezept (g).
+- `flow.registerEdgeType(name, type)` (P41, Vertragsergänzung): Plugins registrieren Edge-Types; vorhandene Edges dieses
+  Typs (auch über `defaultEdgeType`) zeichnen sofort neu.
 - Plugin `export` (P40, FL-63/64): `exporter()` ergänzt `flow.toSVG()`, `toSVGString()`, `toPNG()` und `download(name)`.
   Echtes Vektor-SVG ohne `foreignObject` (Edges mit ihren Pfaden, Marker, Labels; Nodes mit Rahmen und Titel; Blueprint
   mit Kopf und Pins; Kommentar-Rahmen, Reroute, Handles), Farben aus den `--flowit-*`-Tokens. Optionen `area`
   (`all`/`viewport`/`selection`), `padding`, `scale`, `background`, `theme` (`current`/`light`/`dark`), `includeStatus`,
   für PNG `pixelRatio` und `maxPixels`. Gecullte Nodes kommen mit. Node-Typen zeichnen sich über `exportSVG(node, api)`
-  selbst. Demo `examples/export/`, Doku `docs/export.md`, Rezept (g).
+  selbst. Demo `examples/export/`, Doku `docs/export.md`, Rezept (i).
 - Edges umhängen per `flow.updateEdge(id, { source, sourceHandle, target, targetHandle })` (FL-61): ID, `data`, Label,
   Auswahl und Status bleiben, Undo ist ein Schritt. Der Store prüft neue Endpunkte wie beim Verbinden und verwirft
   ungültige mit einer Konsolenwarnung. Pfad, Index und `is-connected`-Markierung der Handles folgen.
-- `FlowEdge.reconnectable` (im FlowJSON und Schema; wirkt mit der Reconnect-Bedienung in P39).
+- `FlowEdge.reconnectable` (im FlowJSON und Schema): `false` sperrt das Umhängen per Bedienung.
 - `EdgeType.path(p, ctx?)`: optionaler Routing-Kontext mit `obstacles(rect)` und `nodeRect(id)`; `ctx.routing` für Plugins.
-- Typen für Folge-PRs: Events `reconnectstart`, `reconnect`, `reconnectend`, `subflowenter`, `subflowleave` (noch nicht
-  ausgelöst), `NodeType.exportSVG` mit `SvgExportApi`, Laufprotokoll `RunMessage` mit `isRunMessage` (`src/engine/protocol.ts`),
+- Typen für Folge-PRs: Events `subflowenter`, `subflowleave` (noch nicht ausgelöst), `NodeType.exportSVG` mit `SvgExportApi`, Laufprotokoll `RunMessage` mit `isRunMessage` (`src/engine/protocol.ts`),
   Format der Engine-Konformitätsfälle (`tests/engine-cases/README.md`).
 
 ### Geändert

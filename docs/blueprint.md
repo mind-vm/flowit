@@ -72,6 +72,12 @@ schaltet sie ab) öffnet es ungefiltert an der Zeigerposition. Das Menü zeigt n
 über Titel, Kategorie und `keywords` (Groß/Klein und Umlaute egal), Pfeiltasten, Enter, Esc. Enter legt den Node so an,
 dass der Pin am Loslass-Punkt sitzt, und verbindet ihn: ein ChangeSet, ein Undo-Schritt.
 
+Mit der `createFlow`-Option `reconnectToEmpty: 'palette'` öffnet auch das **Umhängen** einer Edge ins Leere (Griff an der
+ausgewählten Edge, siehe [API: Edge umhängen](api.md#edge-umhängen)) das Menü, gefiltert nach dem Pin am festen Ende.
+Die Auswahl legt den Node an und hängt das gezogene Ende an seinen passenden Pin (`node.add` und `edge.update` in einem
+ChangeSet, die Edge behält ID und Daten). Beim Umhängen gelten dieselben Pin-Regeln (Exec nur auf Exec, Reroute-Knoten
+als Ziel erlaubt).
+
 ```js
 blueprint({
   pinTypes,

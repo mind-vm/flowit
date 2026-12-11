@@ -243,15 +243,68 @@ const flow = createFlow(document.getElementById('r-f'), {
 });
 ```
 
-## (g) Download the flow as PNG (export plugin)
+## (g) Right-angled edges that avoid nodes
+
+Plugin `routing` (IIFE `Flowit.plugins.routing`, ESM `routing`). Install it before or together with the content; a later
+`flow.use(routing())` also works and redraws existing edges. Dragging a node reroutes its own edges at once; other edges
+that the moved node now blocks reroute after release. Details: `docs/routing.md`.
+
+```js
+// (g) Right-angled edges that avoid nodes: plugin routing registers the edge type 'orthogonal'.
+const { createFlow, plugins } = Flowit;
+const flow = createFlow(document.getElementById('r-g'), {
+  defaultEdgeType: 'orthogonal', // or type: 'orthogonal' on single edges
+  plugins: [plugins.routing.routing({ padding: 16, radius: 8 })], // radius: 0 = sharp corners
+  fitView: true,
+  nodes: [
+    { id: 'in', type: 'default', position: { x: 0, y: 60 }, data: { label: 'Input' } },
+    { id: 'mid', type: 'default', position: { x: 220, y: 50 }, data: { label: 'In the way' } },
+    { id: 'out', type: 'default', position: { x: 440, y: 60 }, data: { label: 'Output' } },
+  ],
+  edges: [{ id: 'e1', source: 'in', sourceHandle: 'out', target: 'out', targetHandle: 'in', label: 'around' }],
+});
+```
+
+## (h) Edge umhängen (reconnect)
+
+Click an edge: grips appear at both ends. Drag a grip onto another handle to move that end; the edge keeps its ID,
+`data` and status, and undo is one step. Keyboard: select the edge, `R` grabs the target end (`Shift+R` the source end),
+arrow keys pick a handle, Enter confirms, Escape cancels. `reconnectable: false` locks an edge; `edgesReconnectable: false`
+turns the grips off. In Blueprint mode `reconnectToEmpty: 'palette'` opens the search menu on drop in empty space.
+The page has a `<code id="h-log">` for the last result.
+
+```js
+// (h) Edge umhängen (reconnect): users drag the grips of a selected edge; the edge keeps its ID.
+const { createFlow, plugins } = Flowit;
+const flow = createFlow(document.getElementById('r-h'), {
+  plugins: [plugins.history.history()], fitView: true,
+  reconnectToEmpty: 'cancel', // dropped in empty space: 'cancel' keeps the edge, 'delete' removes it
+  nodes: [
+    { id: 'src', type: 'default', position: { x: 0, y: 60 }, data: { label: 'Source' } },
+    { id: 'a', type: 'default', position: { x: 280, y: 0 }, data: { label: 'Step A' } },
+    { id: 'b', type: 'default', position: { x: 560, y: 60 }, data: { label: 'Step B' } },
+  ],
+  edges: [
+    { id: 'e1', source: 'src', sourceHandle: 'out', target: 'a', targetHandle: 'in', data: { weight: 2 } },
+    { id: 'fixed', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in', reconnectable: false },
+  ],
+});
+// One `edge.update` per move (ID, data and undo step stay); persist via `changes` as usual.
+flow.on('reconnectend', ({ edge, result }) => {
+  document.getElementById('h-log').textContent = `${edge.id}: ${result} -> ${edge.target}`;
+});
+// The same move from code: flow.updateEdge('e1', { target: 'b', targetHandle: 'in' });
+```
+
+## (i) Download the flow as PNG (export plugin)
 
 A real vector SVG of the flow, rasterized to PNG: works with culling (all nodes, not only the visible ones), in the current
 or a fixed theme, and the canvas stays untainted. `flow.download('flow.svg')` saves the SVG instead.
 
 ```js
-// (g) Export: download the flow as PNG (or SVG), choose area, theme and scale.
+// (i) Export: download the flow as PNG (or SVG), choose area, theme and scale.
 const { createFlow, plugins } = Flowit;
-const flow = createFlow(document.getElementById('r-g'), {
+const flow = createFlow(document.getElementById('r-i'), {
   plugins: [plugins.export.exporter({ padding: 24 })], fitView: true,
   nodes: [
     { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Request' } },
@@ -259,7 +312,7 @@ const flow = createFlow(document.getElementById('r-g'), {
   ],
   edges: [{ id: 'ab', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in', markerEnd: 'arrow-closed' }],
 });
-document.getElementById('g-png').addEventListener('click', () =>
+document.getElementById('i-png').addEventListener('click', () =>
   flow.download('flow.png', { scale: 2, theme: 'light' }), // area: 'selection' exports only the selected nodes
 );
 // As a Blob (upload, preview): const blob = await flow.toPNG({ pixelRatio: window.devicePixelRatio });

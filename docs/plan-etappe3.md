@@ -47,7 +47,7 @@ Umfang nach Benutzerwunsch (11.12.2026):
 | FL-70 | **Navigation mit Breadcrumbs:** Plugin `subflows`: Doppelklick oder Enter auf einen Subflow-Node öffnet den Unter-Flow **in derselben Editor-Instanz** (`fromJSON`, Viewport je Ebene gemerkt), Breadcrumb im Tabler-Stil (`.breadcrumb`) oben links; Klick auf eine Ebene oder Alt+Pfeil hoch springt zurück. Ungespeicherte Änderungen gehen über `save` vor dem Wechsel an den Host. Events `subflowenter`, `subflowleave`. Undo-Verlauf je Ebene. Zyklische Verweise werden beim Öffnen erkannt und abgelehnt. |
 | FL-71 | **Ausführung über ein Protokoll, nicht über eine eingebaute Engine:** flowit definiert ein sprachneutrales Laufprotokoll (JSON-Nachrichten: `run.start`, `node.status`, `edge.status`, `node.output`, `run.end`, `run.error`) und eine Ausführungs-Semantik (Dataflow: Node läuft, wenn alle Eingänge Werte haben; Controlflow: Exec-Pins im Blueprint bestimmen die Reihenfolge). Die Engine selbst kann in JS oder Go laufen. |
 | FL-72 | **Plugin `runner`** verbindet Editor und Engine: Transport austauschbar (`local` für eine JS-Engine im Browser/Worker, `sse`/`websocket` für eine Server-Engine), schreibt eingehende Nachrichten in das Plugin `status`, sperrt bei Bedarf das Bearbeiten während eines Laufs (`readonly`), bietet `run()`, `stop()`, `step()`. Laufzustand bleibt außerhalb des Dokuments (wie FL-53). |
-| FL-73 | **Referenz-Engine in JS** (`src/engine/`, als eigene Datei `dist/plugins/engine.iife.js`, nicht im Core): kleine, testbare Umsetzung der Semantik aus FL-71 für Demos, Tests und reine Browser-Fälle; Node-Typen liefern `run(inputs, ctx)`. Eine Go-Engine ist ein eigenes Repository und folgt demselben Protokoll und denselben Konformitätstests (JSON-Fälle unter `tests/engine-cases/`). |
+| FL-73 | **Referenz-Engine in JS** (`src/engine/`, als eigene Datei `dist/plugins/engine.iife.js`, nicht im Core): kleine, testbare Umsetzung der Semantik aus FL-71 für Demos, Tests und reine Browser-Fälle; Node-Typen liefern `run(inputs, ctx)`. Eine Go-Engine folgt demselben Protokoll und denselben Konformitätstests (JSON-Fälle unter `tests/engine-cases/`). ~~Eigenes Repository~~ → ersetzt durch FL-81 ([plan-etappe4.md](plan-etappe4.md)): Go-Modul `go/engine/` in diesem Repository. |
 | FL-74 | **Core-Budget 30 kB gzip** (Core-ESM und Core-IIFE, vorher 28 kB, FL-28/FL-56): P38 bringt den Core-IIFE auf 28,5 kB (Endpunkt-Updates im Store, Prüfung, Routing-Kontext, Events), P39 (Reconnect, FL-62) gehört ebenfalls in den Core. IIFE gesamt (70 kB), CSS (7 kB) und Plugin-Grenzen bleiben. Teamlead, 11.12.2026. |
 | FL-75 | **Core-Budget 31 kB gzip** (Core-ESM und Core-IIFE, vorher 30 kB, FL-74): P39 (Reconnect) und P41 (`registerEdgeType`) bringen den Core über 30 kB; P40 ergänzt `ctx.nodeType`. IIFE gesamt, CSS und Plugin-Grenzen bleiben. Benutzer, 11.12.2026. |
 | FL-76 | **Budget IIFE gesamt 75 kB gzip** (vorher 70 kB): `flowit.iife.js` bündelt alle Plugins; mit `export` (P40) liegt es bei ca. 71,6 kB. Wer klein laden will, nutzt Core-IIFE und einzelne Plugin-Dateien (P37). Core-, CSS- und Plugin-Grenzen bleiben. Teamlead, 11.12.2026. |
@@ -137,7 +137,7 @@ Status (Stand 11.12.2026):
 **Release vorgezogen (Benutzer, 11.12.2026):** 0.3.0 erscheint mit P38..P41; Subflows (P42), Runner (P43), Pipeline-Demo
 (P44) und P45 folgen als 0.4.0.
 
-Die Go-Engine ist kein PR in diesem Repository (Kap. 6, Frage 1); sie startet nach P43 gegen `tests/engine-cases/`.
+Die Go-Engine entsteht als Go-Modul in diesem Repository (FL-81, P46..P49 in [plan-etappe4.md](plan-etappe4.md)) gegen `tests/engine-cases/`.
 
 Dateigrenzen:
 
@@ -194,13 +194,13 @@ Dateigrenzen:
 - Subflow-Ausführung in der Engine (heute über einen Node-Typ des Hosts mit zweiter Engine-Instanz, siehe Demo
   `examples/pipeline/`); Einzelschritt in Unter-Flows.
 - Erlaubte Exec-Schleifen und Neuauswertung reiner Nodes in Schleifen; Endstatus `warning` aus Node-Typen (`ctx.warn`).
-- Go-Engine als eigenes Repository gegen `tests/engine-cases/` (FL-73, FL-79).
+- Go-Engine als Go-Modul `go/engine/` in diesem Repository gegen `tests/engine-cases/` (FL-79, FL-81, [plan-etappe4.md](plan-etappe4.md)).
 
 ---
 
 ## 6. Offene Fragen an den Benutzer
 
-**Entschieden am 11.12.2026 (Benutzer):** Alle fünf wie empfohlen: 1 Protokoll und JS-Referenz-Engine in flowit, produktive Engine in Go als eigenes Repository; 2 Subflows als eigene Dokumente mit Resolver; 3 dieselbe Editor-Instanz mit Breadcrumb; 4 `reconnectToEmpty: 'cancel'` als Default; 5 Vektor-Export zuerst, Schnappschuss nur bei Bedarf.
+**Entschieden am 11.12.2026 (Benutzer):** Alle fünf wie empfohlen: 1 Protokoll und JS-Referenz-Engine in flowit, produktive Engine in Go als eigenes Repository (am 11.12.2026 geändert: Go-Modul in diesem Repository, FL-81); 2 Subflows als eigene Dokumente mit Resolver; 3 dieselbe Editor-Instanz mit Breadcrumb; 4 `reconnectToEmpty: 'cancel'` als Default; 5 Vektor-Export zuerst, Schnappschuss nur bei Bedarf.
 
 | # | Frage | Empfehlung |
 |---|---|---|

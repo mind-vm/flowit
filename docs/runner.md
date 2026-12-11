@@ -250,7 +250,8 @@ const messages = await engine.run(flow.toJSON());                  // alle Nachr
 
 ## Konformität und Go-Engine
 
-Die produktive Engine soll serverseitig in Go laufen (eigenes Repository, Kap. 6 Frage 1 in `plan-etappe3.md`). Sie
+Die produktive Engine soll serverseitig in Go laufen: als Go-Modul `go/engine/` in diesem Repository (FL-81,
+[`plan-etappe4.md`](plan-etappe4.md)). Sie
 hält sich an dasselbe Protokoll und an die Fälle in `tests/engine-cases/` (Format, Test-Operationen und Vergleichsregeln:
 [README](../tests/engine-cases/README.md)). Hinweise:
 

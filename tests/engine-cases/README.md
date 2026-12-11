@@ -2,8 +2,8 @@
 
 Diese Fälle prüfen, ob eine Engine das Laufprotokoll und die Ausführungs-Semantik von Flowit einhält (FL-71, FL-73,
 `docs/plan-etappe3.md`). Die JS-Referenz-Engine (`src/engine/engine.ts`) läuft in Vitest gegen alle Dateien hier
-(`src/engine/cases.test.ts`, Vergleich in `src/engine/cases.ts`); eine Engine in einer anderen Sprache (z. B. Go,
-eigenes Repository) liest dieselben Dateien und prüft dieselben Regeln. Die Nachrichten sind in
+(`src/engine/cases.test.ts`, Vergleich in `src/engine/cases.ts`); eine Engine in einer anderen Sprache (die Go-Engine unter
+`go/engine/` in diesem Repository, FL-81) liest dieselben Dateien und prüft dieselben Regeln. Die Nachrichten sind in
 `src/engine/protocol.ts` definiert (`RunMessage`, Prüfung mit `isRunMessage`); die Semantik steht ausführlich in
 [`docs/runner.md`](../../docs/runner.md). **Die Fälle sind die Spezifikation**: Wo Text und Fall sich widersprechen,
 gilt der Fall.

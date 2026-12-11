@@ -1,6 +1,6 @@
 # Plan Etappe 3: Reconnect, Export, Routing, Subflows, Ausführung
 
-**Stand:** 11.12.2026, **Entwurf** · Fortsetzung von [`plan.md`](plan.md) (FL-01..FL-30, P1..P21) und
+**Stand:** 11.12.2026 · Fortsetzung von [`plan.md`](plan.md) (FL-01..FL-30, P1..P21) und
 [`plan-etappe2.md`](plan-etappe2.md) (FL-31..FL-60, P22..P37). Regeln, Arbeitsweise und Teststrategie aus `plan.md`
 gelten unverändert; dieses Dokument ergänzt Entscheidungen FL-61.. und den PR-Schnitt P38..
 
@@ -11,7 +11,7 @@ Umfang nach Benutzerwunsch (11.12.2026):
 | Edge-Reconnect | **wichtig** | bestehende Edges an einem Ende greifen und neu verbinden, nicht nur löschen und neu ziehen |
 | Export SVG/PNG | ja | |
 | Orthogonales Edge-Routing | ja | |
-| Ausführungs-Engine | ja | Sprache offen (Go?), siehe Kap. 6, Frage 1 |
+| Ausführungs-Engine | ja | Protokoll + JS-Referenz hier, produktive Engine in Go (Kap. 6, Frage 1) |
 | Subflows mit Breadcrumbs | wahrscheinlich | Hineinklicken öffnet den Unter-Flow, Breadcrumb zeigt den Pfad |
 | Gruppen (`parentId`, visuell) | unsicher | zurückgestellt, siehe FL-69 |
 | Yjs | nein | vorerst nicht |
@@ -109,7 +109,13 @@ Reihenfolge: Verträge zuerst, dann parallel. Reconnect ist Benutzerpriorität u
 | P44 | Demo „Pipeline“: Subflows + Runner + Status + Export zusammen | P39..P43 | – |
 | P45 | Doku, `llms-full.txt`, Skill, Release 0.3.0 | alle | – |
 
-Die Go-Engine ist kein PR in diesem Repository (Kap. 6, Frage 1).
+Status (Stand 11.12.2026):
+
+| PR | Status | PR-Nr. |
+|---|---|---|
+| P38..P45 | geplant | – |
+
+Die Go-Engine ist kein PR in diesem Repository (Kap. 6, Frage 1); sie startet nach P43 gegen `tests/engine-cases/`.
 
 Dateigrenzen:
 
@@ -167,6 +173,8 @@ Dateigrenzen:
 ---
 
 ## 6. Offene Fragen an den Benutzer
+
+**Entschieden am 11.12.2026 (Benutzer):** Alle fünf wie empfohlen: 1 Protokoll und JS-Referenz-Engine in flowit, produktive Engine in Go als eigenes Repository; 2 Subflows als eigene Dokumente mit Resolver; 3 dieselbe Editor-Instanz mit Breadcrumb; 4 `reconnectToEmpty: 'cancel'` als Default; 5 Vektor-Export zuerst, Schnappschuss nur bei Bedarf.
 
 | # | Frage | Empfehlung |
 |---|---|---|

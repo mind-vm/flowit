@@ -205,15 +205,6 @@ func TestStepResumeAndTypeOf(t *testing.T) {
 	}
 }
 
-func TestControlflowNotYetSupported(t *testing.T) {
-	f := parseFlow(t, `{"version":1,"nodes":[{"id":"s","type":"blueprint","position":{"x":0,"y":0},
-	  "data":{"op":"start","pins":[{"id":"then","kind":"source","dataType":"exec"}]}}],"edges":[]}`)
-	msgs, err := engine.New(nil).Run(context.Background(), f, engine.RunOptions{})
-	if len(msgs) != 2 || err == nil || !strings.Contains(err.Error(), engine.ErrControlflowUnsupported) {
-		t.Fatalf("%v %v", msgs, err)
-	}
-}
-
 func TestEmptyFlowEnds(t *testing.T) {
 	msgs, err := engine.New(nil).Run(context.Background(), flowjson.Flow{Version: 1}, engine.RunOptions{})
 	if err != nil || len(msgs) != 2 || msgs[1].Type != engine.TypeRunEnd {

@@ -85,9 +85,6 @@ func TestConformanceCases(t *testing.T) {
 				t.Fatal("inputs fehlt")
 			}
 			exp := expectOf(t, c)
-			if isControlflow(c.Flow) {
-				t.Skip("P47: Controlflow (Exec-Pins)")
-			}
 			actual, steps := runCase(t, c)
 			for _, m := range actual {
 				if err := m.Valid(); err != nil {
@@ -123,15 +120,6 @@ func expectOf(t *testing.T, c engineCase) []msg {
 		out = append(out, g)
 	}
 	return out
-}
-
-func isControlflow(f flowjson.Flow) bool {
-	for _, n := range f.Nodes {
-		if p := engine.ExecPins(n); len(p.In)+len(p.Out) > 0 {
-			return true
-		}
-	}
-	return false
 }
 
 // runCase führt einen Fall aus: `stopAt` ruft Stop asynchron nach `running` des Nodes, `step` ruft Step, sobald der

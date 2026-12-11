@@ -2,10 +2,10 @@
 // RunMessage-Folge (Laufprotokoll FL-71). Es ist die Go-Fassung der JS-Referenz-Engine `src/engine/engine.ts`;
 // beide prüfen sich gegen dieselben Konformitätsfälle `tests/engine-cases/*.json` (FL-79, FL-83).
 //
-// Stand P46: Dataflow vollständig (Eingänge, Edge-Werte, Arrays bei mehreren Edges, fehlende Ausgänge, Fehler mit
-// nachgelagert `skipped`, Zyklen vor dem Start abgelehnt), dazu Stop und Einzelschritt für Dataflow. Controlflow
-// (Exec-Pins) folgt mit P47; bis dahin endet ein Lauf mit Exec-Pins sofort mit `run.error` und der Meldung
-// ErrControlflowUnsupported.
+// Beide Betriebsarten sind vollständig: Dataflow (Eingänge, Edge-Werte, Arrays bei mehreren Edges, fehlende Ausgänge,
+// Fehler mit nachgelagert `skipped`) und Controlflow (Exec-Pins, auch an Subflow-Ports: Start-Nodes, Ketten Tiefe
+// zuerst, Exec-Ausgänge in Pin-Reihenfolge, reine Nodes bei Bedarf und höchstens einmal je Lauf gezogen), jeweils mit
+// Stop, Einzelschritt und Zyklen, die vor dem Start abgelehnt werden.
 //
 // Nur Standardbibliothek. Node-Typen laufen je in einer eigenen Goroutine (unabhängige Nodes parallel); alle
 // Nachrichten entstehen in einer Goroutine je Lauf und kommen in Protokollreihenfolge an.
@@ -101,9 +101,6 @@ type RunOptions struct {
 	OnLog func(nodeID string, args []any)
 }
 
-// ErrControlflowUnsupported ist die Meldung von `run.error` für Flows mit Exec-Pins, solange Controlflow fehlt (P47).
-const ErrControlflowUnsupported = "unsupported: controlflow"
-
 // Start startet einen Lauf und kehrt sofort zurück. Der Lauf endet mit `run.end` oder `run.error`; wird ctx beendet,
 // bricht er ab wie mit Run.Stop (Meldung `stopped`). Das Dokument wird nicht verändert.
 func (e *Engine) Start(ctx context.Context, flow flowjson.Flow, o RunOptions) *Run {
@@ -138,6 +135,7 @@ func newRunID() string {
 type nodeCtx struct {
 	r    *Run
 	node *flowjson.Node
+	tok  int // Token des Aufrufs (launch)
 }
 
 func (c nodeCtx) Context() context.Context { return c.r.ctx }
@@ -147,12 +145,12 @@ func (c nodeCtx) RunID() string            { return c.r.id }
 
 func (c nodeCtx) Progress(p float64) {
 	if p >= 0 && p <= 1 { // NaN fällt heraus
-		c.r.send(event{kind: evProgress, node: c.node.ID, progress: p})
+		c.r.send(event{kind: evProgress, tok: c.tok, progress: p})
 	}
 }
 
 func (c nodeCtx) Message(text string) {
-	c.r.send(event{kind: evMessage, node: c.node.ID, text: text})
+	c.r.send(event{kind: evMessage, tok: c.tok, text: text})
 }
 
 func (c nodeCtx) Log(args ...any) {

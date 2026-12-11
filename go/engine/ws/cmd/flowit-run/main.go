@@ -2,7 +2,9 @@
 // aus und bedient beide Server-Transporte des Plugins `runner`.
 //
 //	GET  /healthz                         {"service":"flowit-run","transports":["sse","websocket"]}
-//	GET  /runs/stream?flow=…&inputs=…&step=1&runId=…   Transport `sse` (Paket sse, QuerySource)
+//	POST /runs/                                       Transport `sse`: Lauf per POST anlegen (Runner-Option `startUrl`)
+//	GET  /runs/stream?runId=…                         Transport `sse`: angelegten Lauf streamen
+//	GET  /runs/stream?flow=…&inputs=…&step=1&runId=…   Transport `sse`: Lauf aus der Query (Paket sse, QuerySource)
 //	POST /runs/{runId}/{stop|step|resume}             Rückkanal `control` für `sse`
 //	GET  /ws                                          Transport `websocket` (Paket ws)
 //

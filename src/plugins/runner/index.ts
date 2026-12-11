@@ -48,6 +48,11 @@ export interface RunnerOptions {
   url?: Url;
   /** Rueckkanal fuer `sse` (`stop`/`step`/`resume`), z. B. ein `fetch` an den Server. */
   control?: Control;
+  /**
+   * Nur `sse`: den Lauf vorher per POST anlegen (`{ runId, flow, inputs, step }` als JSON), danach den Strom `url` mit
+   * `?runId=…` oeffnen. Fuer Flows, die nicht in eine Query passen. Text oder Funktion der Anfrage.
+   */
+  startUrl?: Url;
   /** Waehrend eines Laufs `readonly` setzen, danach den vorigen Wert zurueck. Default `false`. */
   lockWhileRunning?: boolean;
   /** Vor jedem Lauf alle Status loeschen. Default `true`. */
@@ -87,6 +92,11 @@ export interface RunnerPlugin extends FlowPlugin, RunnerApi {}
 /** @deprecated Die Runner-Events stehen seit P45a in `FlowEventMap`; dies ist nur noch ein Alias. */
 export type RunnerEventMap = Pick<FlowEventMap, 'runmessage' | 'runstatechange'>;
 
+/** Lauf-ID des Clients: UUID, ausserhalb sicherer Kontexte (kein `crypto.randomUUID`) Zeit + Zufall. */
+const newRunId = (): string =>
+  globalThis.crypto?.randomUUID?.() ??
+  `run-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
 const badgeText = (o: Record<string, unknown>): string => {
   const t = Object.values(o)
     .map((v) => (typeof v === 'string' ? v : JSON.stringify(v)))
@@ -108,6 +118,8 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
       const st = flow as Flow & Partial<StatusApi>;
       let state: RunnerState = 'idle';
       let runId: string | undefined;
+      /** Erste Nachricht des Laufs angekommen: deren `runId` gilt (Server ohne Uebernahme der Client-ID). */
+      let confirmed = false;
       let outputs: RunOutputs = {};
       let conn: ReturnType<RunnerTransport> | null = null;
       let stepMode = false;
@@ -160,8 +172,10 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
       const handle = (raw: unknown) => {
         if (!current || !isRunMessage(raw)) return;
         const m = raw;
-        if (runId === undefined) runId = m.runId;
-        else if (m.runId !== runId) return;
+        if (!confirmed) {
+          confirmed = true;
+          runId = m.runId;
+        } else if (m.runId !== runId) return;
         if (m.type === 'node.status') {
           const opts: Exclude<StatusInput, string> = { status: m.status };
           if (m.message !== undefined) opts.message = m.message;
@@ -194,12 +208,15 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
         const t = options.transport ?? 'local';
         let transport: RunnerTransport;
         if (typeof t === 'function') transport = t;
-        else if (t === 'sse') transport = sseTransport(options.url, options.control, () => runId);
+        else if (t === 'sse')
+          transport = sseTransport(options.url, options.control, () => runId, options.startUrl);
         else if (t === 'websocket') transport = wsTransport(options.url, () => runId);
         else if (options.engine) transport = localTransport(options.engine);
         else throw new Error('[flowit] runner: transport "local" needs `engine`');
         if (options.clearOnRun !== false) st.clearStatus?.();
-        runId = undefined;
+        const id = newRunId();
+        runId = id;
+        confirmed = false;
         outputs = {};
         nodes.clear();
         edges.clear();
@@ -214,13 +231,12 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
           flow.setReadonly(true);
         }
         sync();
-        const req: RunRequest = { flow: flow.toJSON(), inputs, step };
+        const req: RunRequest = { runId: id, flow: flow.toJSON(), inputs, step };
         try {
           conn = transport(req, {
             message: handle,
             fail: (reason) => {
-              if (current === p)
-                handle({ type: 'run.error', runId: runId ?? 'local', message: reason });
+              if (current === p) handle({ type: 'run.error', runId: runId ?? id, message: reason });
             },
           });
         } catch (err) {

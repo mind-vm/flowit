@@ -85,7 +85,7 @@ Fälle gegen `isRunMessage`-Regeln prüft).
 | P46 | Go-Modul-Gerüst, `flowjson`-Typen, `RunMessage`, Konformitäts-Harness (liest `tests/engine-cases/`, Test-Operationen, Vergleich nach README), Dataflow-Teil der Engine; `npm run check:go`; CI-Schritt; `CLAUDE.md`-Regel FL-83 | – |
 | P47 | Controlflow (Exec-Pins inkl. Subflow-Ports), Fehler/`skipped`, Stop, Einzelschritt, Zyklen: **alle 14 Fälle grün** | P46 |
 | P48 | Transporte `sse` (+ Steuer-Endpunkt) und `ws` (nach Frage 1), Beispielserver `go/engine/cmd/flowit-run`, E2E Runner-Demo gegen Go per SSE | P47 |
-| P49 | Doku (`docs/runner.md` Abschnitt Go, neue `docs/go-engine.md`, `llms-full.txt`, Skill), CHANGELOG, Tag `go/engine/v0.1.0` | P48 |
+| P49 | Doku (`docs/runner.md` Abschnitt Go, neue `docs/go-engine.md`, `llms-full.txt`, Skill), CHANGELOG, Release-Vorbereitung `go/engine/v0.1.0` (Tags nach dem Merge). Dazu die beiden in P48 gefundenen Lücken im Runner-Protokoll (JS-Client, Go-Server, Doku in einem PR): **Lauf-ID vom Client** (`RunRequest.runId`, alle Transporte reichen sie weiter; Einzelschritt rief `control('step')` vor `run.start` ohne ID) und **SSE-Start per POST** (Runner-Option `startUrl`, Go `POST /` + `GET /stream?runId=…`, Verfall nach `ClaimTimeout`) für Flows, die nicht in eine URL passen | P48 |
 
 Status (Stand 11.12.2026):
 
@@ -94,8 +94,8 @@ Status (Stand 11.12.2026):
 | – | Plan Etappe 4 | #57 |
 | P46 | gemergt | #58 |
 | P47 | gemergt | #59 |
-| P48 | in Arbeit (dieser PR) | – |
-| P49 | geplant | – |
+| P48 | gemergt | #60 |
+| P49 | in Arbeit (dieser PR) | – |
 
 Dateigrenzen:
 
@@ -104,7 +104,7 @@ Dateigrenzen:
 | P46 | `go/engine/go.mod`, `go/engine/*.go` (Typen, Dataflow), `go/engine/flowjson/**`, `go/engine/conformance_test.go`, `go/engine/testops_test.go`, `package.json` (Skript `check:go`), `.github/workflows/build.yml`, `CLAUDE.md` (Regel und Befehl) |
 | P47 | `go/engine/*.go` (Controlflow, Stop, Step, Zyklen) und Tests |
 | P48 | `go/engine/sse/**`, `go/engine/ws/**` (eigenes `go.mod`, darin der Beispielserver `cmd/flowit-run`, weil er beide Transporte zeigt), `go.work`, `tests/e2e/runner-go.spec.ts` (startet den Server selbst), `examples/runner/go.html` (+ Link in der Runner-Demo), `scripts/check-go.mjs`, CI |
-| P49 | `docs/**`, `llms-full.txt`, `skills/flowit/**`, `CHANGELOG.md`, `tests/engine-cases/README.md` |
+| P49 | `docs/**`, `llms.txt`, `llms-full.txt`, `skills/flowit/**`, `CHANGELOG.md`, `CLAUDE.md` (Hinweis `go.work`), `tests/engine-cases/README.md`, `go/engine/README.md`; für die Protokoll-Lücken zusätzlich `src/plugins/runner/**`, `src/engine/engine.test.ts`, `go/engine/sse/**`, `go/engine/ws/cmd/flowit-run/**`, `examples/runner/go.html`, `tests/e2e/runner-go.spec.ts` (Kommentar in `src/types.ts`) |
 
 ---
 

@@ -86,7 +86,7 @@ Nur mit installiertem Plugin `subflows` bzw. `runner` (in der Web Component die 
 
 `subflowerror` mit `code: 'cycle'` kommt beim Öffnen einer Ebene, die schon im Pfad steht (abgelehnt), und beim Anlegen
 eines Subflow-Nodes, dessen `flowId` im Pfad steht (nur gemeldet, der Node bleibt). `runstatechange` mit `running` kommt
-vor `run.start`, `runId` ist dann noch `undefined`; nach `run.end`/`run.error` folgt `idle`. Details:
+vor `run.start`, schon mit der vom Runner vergebenen `runId`; nach `run.end`/`run.error` folgt `idle`. Details:
 [subflows.md](subflows.md), [runner.md](runner.md).
 
 ### Ziehen und Ansicht

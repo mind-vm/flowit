@@ -1,6 +1,7 @@
 # Flowit recipes
 
-Every JS snippet here is the code of `examples/agent-recipes/index.html` and is tested by `tests/e2e/agent-recipes.spec.ts`.
+Every JS snippet here is the code of `examples/agent-recipes/index.html` and is tested by `tests/e2e/agent-recipes.spec.ts`
+(except recipe (m): it needs a Go server and is tested by `tests/e2e/runner-go.spec.ts` against `examples/runner/go.html`).
 All snippets assume `window.Flowit` (IIFE build, `flowit.css` loaded) and a container with a height. API details: `llms-full.txt`.
 
 ## (a) Workflow editor in a tabler-templ page with form submit and htmx
@@ -443,5 +444,85 @@ document.getElementById('l-run').addEventListener('click', async () => {
 document.getElementById('l-open').addEventListener('click', () => ed.enterSubflow('shipping'));
 ```
 
-A server engine instead: `{ "runner": { "transport": "sse", "url": "/runs/stream" } }` in `data-plugin-options` (then `engine`
-is not loaded). A Blueprint palette for `reconnect-to-empty="palette"` goes under `blueprint.palette` in the same script.
+A server engine instead: `{ "runner": { "transport": "sse", "startUrl": "/runs/", "url": "/runs/stream" } }` in
+`data-plugin-options` (then `engine` is not loaded; Go server: recipe (m); stop and step over SSE need `control`, a function, so
+only through JavaScript). A Blueprint palette for `reconnect-to-empty="palette"` goes under `blueprint.palette` in the same script.
+
+## (m) Runner against a Go server over SSE (Go engine)
+
+The production engine runs on the server: module `github.com/mind-vm/flowit/go/engine` (stdlib only) with the SSE
+transport in `…/go/engine/sse`. Node types are Go functions keyed by `data.op`; the page uses the `runner` plugin with
+transport `sse`. The runner assigns the run ID itself, so `control` (stop, single step) works before `run.start`;
+`startUrl` creates the run by POST, so large flows do not have to fit into a URL. Guide: docs/go-engine.md.
+
+```go
+// main.go: go get github.com/mind-vm/flowit/go/engine@v0.1.0
+package main
+
+import (
+	"log"
+	"net/http"
+
+	"github.com/mind-vm/flowit/go/engine"
+	"github.com/mind-vm/flowit/go/engine/sse"
+)
+
+func main() {
+	e := engine.New(engine.NodeTypes{
+		"const": func(_ engine.Ctx, in engine.Values) (engine.Values, error) {
+			return engine.Values{"out": in["value"]}, nil
+		},
+		"add": func(_ engine.Ctx, in engine.Values) (engine.Values, error) {
+			a, _ := in["a"].(float64)
+			b, _ := in["b"].(float64)
+			return engine.Values{"out": a + b}, nil
+		},
+	})
+	mux := http.NewServeMux()
+	// POST /runs/ (create), GET /runs/stream?runId=… (stream), POST /runs/{runId}/{stop|step|resume} (control)
+	mux.Handle("/runs/", http.StripPrefix("/runs", sse.New(e, sse.Options{})))
+	mux.Handle("/", http.FileServer(http.Dir("public"))) // index.html below, flowit.iife.js, flowit.css
+	log.Fatal(http.ListenAndServe("127.0.0.1:8080", mux))
+}
+```
+
+```html
+<!-- public/index.html, same origin as the server (no CORS needed) -->
+<link rel="stylesheet" href="/flowit.css" />
+<div id="canvas"></div>
+<button id="run" type="button" class="btn btn-primary">Run</button>
+<button id="step" type="button" class="btn">Step</button>
+<code id="log">–</code>
+<script src="/flowit.iife.js"></script>
+<script>
+  const { createFlow, plugins } = Flowit;
+  document.getElementById('canvas').style.setProperty('height', '400px');
+  const run = plugins.runner.runner({
+    transport: 'sse',
+    startUrl: '/runs/',      // POST { runId, flow, inputs, step } as JSON
+    url: '/runs/stream',     // the runner appends ?runId=…
+    control: (cmd, runId) => fetch(`/runs/${encodeURIComponent(runId)}/${cmd}`, { method: 'POST' }),
+    lockWhileRunning: true,
+    outputBadge: true,
+  });
+  const op = (id, x, y, label, op, values) => ({ id, type: 'default', position: { x, y }, data: { label, op, values } });
+  createFlow(document.getElementById('canvas'), {
+    plugins: [plugins.status.status(), run], fitView: true,
+    nodes: [op('x', 0, 0, 'x = 2', 'const', { value: 2 }), op('y', 0, 120, 'y = 3', 'const', { value: 3 }), op('sum', 260, 60, 'x + y', 'add')],
+    edges: [
+      { id: 'x-sum', source: 'x', sourceHandle: 'out', target: 'sum', targetHandle: 'a' },
+      { id: 'y-sum', source: 'y', sourceHandle: 'out', target: 'sum', targetHandle: 'b' },
+    ],
+  });
+  const show = (r) => { document.getElementById('log').textContent = r.ok ? `sum = ${r.outputs.sum.out}` : r.error; };
+  document.getElementById('run').addEventListener('click', () => run.run().then(show));
+  document.getElementById('step').addEventListener('click', () => run.step().then(show));
+</script>
+```
+
+Without `startUrl` the URL must carry the flow itself: `url: (req) => '/runs/stream?' + new URLSearchParams({ flow:
+JSON.stringify(req.flow), inputs: JSON.stringify(req.inputs), step: req.step ? '1' : '0' })` (small flows only).
+WebSocket instead: module `github.com/mind-vm/flowit/go/engine/ws`, `mux.Handle("GET /ws", ws.New(e, ws.Options{}))` and
+`runner({ transport: 'websocket', url: 'ws://127.0.0.1:8080/ws' })` (no `control` needed). On another origin: CORS for
+`GET`, `POST` with `Content-Type: application/json` and the control routes. A ready server with the demo node types:
+`go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@v0.1.0`.

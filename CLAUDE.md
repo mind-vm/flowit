@@ -14,6 +14,7 @@ Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 - `npm run build` – `dist/flowit.js`, `dist/flowit.iife.js`, `dist/flowit.core.iife.js`, `dist/plugins/<name>.iife.js`, `dist/integrity.json`, `dist/flowit.css`, `dist/types/`
 - `npm run check` – Build, Biome, `tsc --noEmit`, Vitest, Größenbudget, `check:go`
 - `npm run check:go` – `go vet ./...` und `go test ./...` in jedem Go-Modul unter `go/` (Go ≥ 1.24, FL-86); Argumente gehen an `go test`, z. B. `npm run check:go -- -race`
+- `go.work` (Wurzelverzeichnis) verbindet die Go-Module: Im Repository nutzt `go/engine/ws` das Modul `go/engine` aus dem Arbeitsbaum; `GOWORK=off` baut gegen die veröffentlichten Versionen aus `go.mod` (Release-Prüfung, z. B. `cd go/engine && GOWORK=off go test ./...`)
 - `npm run e2e` – Playwright (nur Chromium; ist installiert, nicht `playwright install` ausführen). Zwei Läufe: Projekt `chromium` parallel, danach Projekte `perf` und `perf-10k` mit `--workers=1` (`tests/e2e/perf*.spec.ts` und alle mit `{ tag: '@perf' }` markierten 10k-Tests, auch in `lod`, `status`, `culling`). Neue Lastmessungen als `@perf` markieren; einzeln: `npx playwright test --project=perf-10k --workers=1 <spec>`. Schreibt außerhalb von `test-results/` nichts ins Repo; Doku-Screenshots (`docs/screenshots/…`) entstehen nur mit `FLOWIT_DOC_SHOTS=1 npm run e2e`
 
 ## Regeln für Subagenten

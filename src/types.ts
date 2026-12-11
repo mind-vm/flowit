@@ -377,7 +377,7 @@ export interface FlowEventMap {
   subflowerror: { code: 'save' | 'resolve' | 'cycle'; flowId: string; error?: unknown };
   /** Plugin `runner` (P43, in `FlowEventMap` ab P45a): jede gueltige Nachricht des Laufprotokolls (FL-71). */
   runmessage: RunMessage;
-  /** Plugin `runner`: Laufzustand gewechselt; `runId` = aktueller bzw. letzter Lauf (vor `run.start` noch `undefined`). */
+  /** Plugin `runner`: Laufzustand gewechselt; `runId` = aktueller bzw. letzter Lauf (vom Runner vor dem Start vergeben, P49). */
   runstatechange: {
     state: 'idle' | 'running' | 'paused';
     prev: 'idle' | 'running' | 'paused';

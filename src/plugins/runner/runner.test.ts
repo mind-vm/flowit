@@ -81,8 +81,21 @@ describe('runner (local)', () => {
     expect(msgs[0]?.type).toBe('run.start');
     expect(r.state).toBe('idle');
     expect(r.runId).toBe(msgs[0]?.runId);
-    // `running` kommt vor `run.start` (noch ohne runId), `idle` mit der ID des beendeten Laufs.
-    expect(runIds).toEqual([undefined, msgs[0]?.runId]);
+    // Die Lauf-ID vergibt der Runner (P49): `running` traegt sie schon vor `run.start`, die Engine uebernimmt sie.
+    expect(runIds).toEqual([msgs[0]?.runId, msgs[0]?.runId]);
+    expect(msgs.every((m) => m.runId === r.runId)).toBe(true);
+  });
+
+  it('vergibt je Lauf eine neue Lauf-ID, auch ohne crypto.randomUUID', async () => {
+    const { r, runIds } = make();
+    await r.run();
+    const first = r.runId;
+    expect(first).toMatch(/^[0-9a-f-]{36}$/);
+    vi.stubGlobal('crypto', {});
+    await r.run();
+    expect(r.runId).toMatch(/^run-[0-9a-z]+-[0-9a-z]+$/);
+    expect(r.runId).not.toBe(first);
+    expect(runIds[2]).toBe(r.runId);
   });
 
   it('lockWhileRunning setzt readonly und stellt den vorigen Wert wieder her', async () => {
@@ -205,7 +218,7 @@ describe('runner (Transporte mit Fakes)', () => {
     });
     const p = r.run();
     const es = inst[0];
-    expect(es.url).toBe('/run?n=3');
+    expect(es.url).toBe(`/run?n=3&runId=${r.runId}`);
     const send = (d: string) => es.onmessage({ data: d });
     send(msg('r1', { type: 'run.start' }));
     send('kein json');
@@ -252,6 +265,120 @@ describe('runner (Transporte mit Fakes)', () => {
     expect(await p2).toMatchObject({ ok: false, error: 'stopped' });
   });
 
+  it('sse: Einzelschritt vor run.start mit der Lauf-ID des Clients, runId in der URL', async () => {
+    const inst: any[] = [];
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        onmessage: any;
+        onerror: any;
+        constructor(public url: string) {
+          inst.push(this);
+        }
+        close() {}
+      },
+    );
+    const control = vi.fn();
+    const { r } = make({ transport: 'sse', url: '/s?runId=fix', control });
+    const p = r.step();
+    const id = r.runId as string;
+    expect(id).toBeTruthy();
+    expect(control.mock.calls).toEqual([['step', id]]);
+    expect(inst[0].url).toBe('/s?runId=fix'); // vorhandene runId bleibt
+    inst[0].onmessage({ data: msg(id, { type: 'run.start' }) });
+    inst[0].onmessage({ data: msg(id, { type: 'run.end' }) });
+    expect(await p).toMatchObject({ ok: true, runId: id });
+  });
+
+  it('sse mit startUrl: POST legt den Lauf an, danach der Strom mit runId', async () => {
+    const inst: any[] = [];
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        onmessage: any;
+        onerror: any;
+        constructor(public url: string) {
+          inst.push(this);
+        }
+        close() {}
+      },
+    );
+    let answer: (r: { ok: boolean; status: number }) => void = () => {};
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<{ ok: boolean; status: number }>((res) => {
+          answer = res;
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const control = vi.fn();
+    const { r } = make({
+      transport: 'sse',
+      startUrl: '/runs/',
+      url: '/runs/stream',
+      control,
+    });
+    const p = r.step({ a: { value: 1 } });
+    const id = r.runId as string;
+    expect(control.mock.calls).toEqual([['step', id]]); // vor dem POST-Ende, mit gueltiger ID
+    expect(inst).toHaveLength(0);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe('/runs/');
+    expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' } });
+    const body = JSON.parse(String(init.body));
+    expect(body).toMatchObject({ runId: id, step: true, inputs: { a: { value: 1 } } });
+    expect(body.flow.nodes).toHaveLength(3);
+    answer({ ok: true, status: 201 });
+    await tick();
+    expect(inst[0].url).toBe(`/runs/stream?runId=${id}`);
+    inst[0].onmessage({ data: msg(id, { type: 'run.start' }) });
+    inst[0].onmessage({ data: msg(id, { type: 'run.end' }) });
+    expect(await p).toMatchObject({ ok: true, runId: id });
+
+    // Abgelehnt (z. B. 409): Lauf endet, kein Strom.
+    const p2 = r.run();
+    answer({ ok: false, status: 409 });
+    expect(await p2).toMatchObject({ ok: false, error: 'start failed: HTTP 409' });
+    expect(inst).toHaveLength(1);
+
+    // Server nicht erreichbar.
+    fetchMock.mockImplementationOnce(() => Promise.reject(new TypeError('offline')));
+    expect(await r.run()).toMatchObject({ ok: false, error: 'connection lost' });
+
+    // Stop vor der Antwort ohne control: lokal beendet, danach kein Strom.
+    const { r: r2 } = make({ transport: 'sse', startUrl: () => '/runs/', url: '/runs/stream' });
+    const p3 = r2.run();
+    r2.stop();
+    expect(await p3).toMatchObject({ ok: false, error: 'stopped' });
+    answer({ ok: true, status: 201 });
+    await tick();
+    expect(inst).toHaveLength(1);
+  });
+
+  it('Server mit eigener Lauf-ID: die erste Nachricht gilt, Steuerung nutzt sie', async () => {
+    const inst: any[] = [];
+    vi.stubGlobal(
+      'EventSource',
+      class {
+        onmessage: any;
+        onerror: any;
+        constructor() {
+          inst.push(this);
+        }
+        close() {}
+      },
+    );
+    const control = vi.fn();
+    const { r } = make({ transport: 'sse', url: '/x', control });
+    const p = r.run();
+    inst[0].onmessage({ data: msg('srv', { type: 'run.start' }) });
+    expect(r.runId).toBe('srv');
+    r.stop();
+    expect(control).toHaveBeenLastCalledWith('stop', 'srv');
+    inst[0].onmessage({ data: msg('srv', { type: 'run.error', message: 'stopped' } as any) });
+    expect(await p).toMatchObject({ ok: false, runId: 'srv' });
+  });
+
   it('websocket: Anfrage nach dem Oeffnen, Befehle, Ende', async () => {
     const inst: any[] = [];
     class FakeWS {
@@ -274,13 +401,19 @@ describe('runner (Transporte mit Fakes)', () => {
     const { r } = make({ transport: 'websocket', url: 'ws://x/run' });
     const p = r.run({ a: { value: 5 } });
     const ws = inst[0];
-    r.stop(); // vor dem Oeffnen: wird nachgereicht
+    const id = r.runId;
+    r.stop(); // vor dem Oeffnen: wird nachgereicht, schon mit der Lauf-ID des Clients
     ws.readyState = 1;
     ws.onopen();
     const first = JSON.parse(ws.sent[0]);
-    expect(first).toMatchObject({ type: 'run', step: false, inputs: { a: { value: 5 } } });
+    expect(first).toMatchObject({
+      type: 'run',
+      runId: id,
+      step: false,
+      inputs: { a: { value: 5 } },
+    });
     expect(first.flow.nodes).toHaveLength(3);
-    expect(JSON.parse(ws.sent[1])).toEqual({ type: 'stop' });
+    expect(JSON.parse(ws.sent[1])).toEqual({ type: 'stop', runId: id });
     ws.onmessage({ data: msg('s1', { type: 'run.start' }) });
     r.step();
     expect(JSON.parse(ws.sent[2])).toEqual({ type: 'step', runId: 's1' });

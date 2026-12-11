@@ -154,7 +154,38 @@ func TestServer(t *testing.T) {
 		t.Fatalf("%v\n%s", resp.Header, body)
 	}
 
+	// SSE-Start per POST (Option `startUrl` des Runners), dann der Strom mit runId
+	b0, _ := json.Marshal(map[string]any{"runId": "post-1", "flow": json.RawMessage(demoFlow), "inputs": map[string]any{}, "step": false})
+	req, _ = http.NewRequest(http.MethodPost, ts.URL+"/runs/", strings.NewReader(string(b0)))
+	req.Header.Set("Origin", "http://vite:5353")
+	req.Header.Set("Content-Type", "application/json")
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated || resp.Header.Get("Access-Control-Allow-Origin") != "http://vite:5353" {
+		t.Fatalf("POST /runs/: %d %v", resp.StatusCode, resp.Header)
+	}
+	resp, err = http.Get(ts.URL + "/runs/stream?runId=post-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body.Reset()
+	_, _ = io.Copy(body, resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(body.String(), `{"type":"run.end","runId":"post-1"}`) {
+		t.Fatalf("Strom nach POST: %s", body)
+	}
+
 	// Preflight und fremde Origin
+	req, _ = http.NewRequest(http.MethodOptions, ts.URL+"/runs/", nil)
+	req.Header.Set("Origin", "http://vite:5353")
+	resp, _ = http.DefaultClient.Do(req)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNoContent || resp.Header.Get("Access-Control-Allow-Headers") != "Content-Type" {
+		t.Fatalf("Preflight POST /runs/ %d %v", resp.StatusCode, resp.Header)
+	}
 	req, _ = http.NewRequest(http.MethodOptions, ts.URL+"/runs/x/stop", nil)
 	req.Header.Set("Origin", "http://vite:5353")
 	resp, _ = http.DefaultClient.Do(req)

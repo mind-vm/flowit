@@ -37,7 +37,9 @@ Je Fall eine Datei `<kurzname>.json` (Kleinbuchstaben, Bindestriche), UTF-8, ohn
 | `expect` | ja | Erwartete Nachrichten als `RunMessage[]`, Regeln unten. |
 
 `runId` ist in den Fällen immer der Platzhalter `"$run"`: Die Engine vergibt die echte ID, der Vergleich ersetzt sie
-durch `"$run"`. Alle Nachrichten eines Laufs müssen dieselbe `runId` tragen.
+durch `"$run"`. Alle Nachrichten eines Laufs müssen dieselbe `runId` tragen. Gibt der Aufrufer eine Lauf-ID vor (das
+Plugin `runner` tut das seit P49 bei jedem Lauf: JS `start(flow, { runId })`, Go `RunOptions.RunID`), trägt jede
+Nachricht genau diese ID; das prüfen die Unit-Tests der Engines und Transporte, nicht die Fälle.
 
 ### Optionen (`options`)
 

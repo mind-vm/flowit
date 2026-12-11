@@ -119,6 +119,7 @@ runner({
   engine,                      // für 'local'
   url: (req) => '/runs?...',   // für 'sse'/'websocket' (Text oder Funktion der Anfrage)
   control: (cmd, runId) => {}, // Rückkanal für 'sse': 'stop' | 'step' | 'resume'
+  startUrl: '/runs/',          // nur 'sse': Lauf vorher per POST anlegen (große Flows), dann Strom `url?runId=…`
   lockWhileRunning: false,     // readonly während des Laufs, danach vorheriger Wert
   clearOnRun: true,            // vor jedem Lauf alle Status löschen
   outputBadge: false,          // Ausgabewerte als Badge am fertigen Node (oder Funktion (id, outputs) => Text)
@@ -139,6 +140,12 @@ Der Runner braucht das Plugin `status` (sonst wirft `run()` einen Fehler mit Hin
 Nachrichten mit fremder `runId` und ungültige Nachrichten verwirft er. Schickt er einen Lauf ab, geht `flow.toJSON()` an
 die Engine; Änderungen danach wirken erst im nächsten Lauf.
 
+**Lauf-ID:** Der Runner vergibt die `runId` jedes Laufs selbst (seit P49; `crypto.randomUUID()`, außerhalb sicherer
+Kontexte Zeit + Zufall) und schickt sie in der Anfrage mit (`RunRequest.runId`); Engine und Server übernehmen sie. So
+tragen Steuerbefehle schon vor `run.start` die richtige ID (Einzelschritt: `step()` geht direkt nach dem Start an die
+Engine). Antwortet eine Engine mit einer eigenen ID (ältere Server), gilt die aus ihrer ersten Nachricht, auch für
+`control` und WebSocket-Befehle.
+
 **Mit `subflows`:** Der Runner merkt sich den Status seines Laufs je Node und Edge. Angezeigt wird er nur auf der Ebene,
 auf der der Lauf gestartet wurde; wechselt man während (oder nach) dem Lauf in einen Unter-Flow, entfernt er seine Status
 dort (gleiche IDs bekommen keinen fremden Status) und stellt sie beim Zurückkehren wieder her, auch den Endstand eines
@@ -146,8 +153,8 @@ inzwischen beendeten Laufs. Nachrichten, die unterwegs eintreffen, landen im gem
 (`lockWhileRunning` sperrt nur das Bearbeiten).
 
 **Events** am Flow (in `FlowEventMap` seit P45a, typisiert): `runmessage` (jede gültige `RunMessage`) und
-`runstatechange` (`{ state, prev, runId }`; beim Wechsel auf `running` ist `runId` noch `undefined`, die ID kommt mit
-`run.start`). `RunnerEventMap` bleibt als veralteter Alias.
+`runstatechange` (`{ state, prev, runId }`; schon beim Wechsel auf `running` mit der vom Runner vergebenen Lauf-ID).
+`RunnerEventMap` bleibt als veralteter Alias.
 
 ```js
 flow.on('runstatechange', ({ state, runId }) => console.log(state, runId));
@@ -158,7 +165,7 @@ flow.on('runmessage', (m) => { if (m.type === 'node.status') console.log(m.id, m
 
 Token `runner` im Attribut `plugins`; es bringt `status` mit und, beim Transport `local` (Default), die Referenz-Engine
 (Token `engine`, mit der Core-Datei nachgeladen). Optionen aus JSON per `data-plugin-options` unter `runner`
-(`transport`, `url`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`); Funktionen (eigener Transport, `control`,
+(`transport`, `url`, `startUrl`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`); Funktionen (eigener Transport, `control`,
 `url(req)`, `outputBadge(id, outputs)`) gibt es nur über JavaScript mit `createFlow`. Die Node-Typen der Engine setzt der
 Host per Property `engineNodeTypes` (Funktionen); sie wird bei jedem Lauf gelesen, kann also jederzeit gesetzt werden.
 
@@ -177,30 +184,55 @@ Host per Property `engineNodeTypes` (Funktionen); sie wird bei jedem Lauf gelese
 ```
 
 Am Element: `run(inputs?)`, `step(inputs?)`, `stop()`, `runState`. Mit Server statt lokaler Engine:
-`{ "runner": { "transport": "sse", "url": "/runs/stream" } }` (dann wird `engine` nicht geladen). Demo:
+`{ "runner": { "transport": "sse", "startUrl": "/runs/", "url": "/runs/stream" } }` (dann wird `engine` nicht geladen;
+Stopp und Einzelschritt über SSE brauchen `control`, also JavaScript). Demo:
 `examples/web-component/subflows-runner.html`.
 
 ## Transporte
 
+Jeder Transport bekommt die Anfrage `RunRequest = { runId, flow, inputs, step }` (`runId` vom Runner vergeben, `flow` =
+`flow.toJSON()`, `step` = im Einzelschritt starten) und reicht sie an die Engine weiter.
+
 ### `local`
 
-Die Engine läuft im selben Thread, Nachrichten kommen synchron. Rechenintensive Node-Typen sollten selbst in einen
-Worker auslagern oder einen eigenen Transport nutzen (unten).
+Die Engine läuft im selben Thread, Nachrichten kommen synchron; `engine.start(flow, { runId, inputs, step, onMessage })`.
+Rechenintensive Node-Typen sollten selbst in einen Worker auslagern oder einen eigenen Transport nutzen (unten).
 
 ### `sse`
 
-`new EventSource(url(req))`; jede `message` ist eine `RunMessage` als JSON (`data: {...}\n\n`). Der Host baut die URL
-und übergibt dort Flow und Eingaben (z. B. eine zuvor per `fetch` angelegte Lauf-ID). Bricht die Verbindung vor
-`run.end`/`run.error` ab, endet der Lauf mit `run.error` `connection lost` (laufende Nodes `skipped`). SSE hat keinen
-Rückkanal: `stop()`, `step()` und `resume()` rufen `control(cmd, runId)` auf (z. B. `fetch('/runs/' + id + '/stop')`), der
-Server meldet das Ende über den Strom. Ohne `control` beendet `stop()` den Lauf lokal (`stopped`) und schließt den
-Strom; `step()` wirft.
+`new EventSource(url)`; jede `message` ist eine `RunMessage` als JSON (`data: {...}\n\n`). Die URL ist Text oder
+`url(req)`; der Runner hängt `runId=<ID>` als Query-Parameter an, falls die URL ihn nicht schon enthält. Den Lauf auf
+dem Server gibt es auf zwei Wegen:
+
+| Start | Client | Server |
+|---|---|---|
+| GET (Default) | `url(req)` trägt Flow und Eingaben selbst, z. B. `/runs/stream?flow=…&inputs=…&step=1` | `GET /stream` legt den Lauf aus der Query an und streamt ihn |
+| POST (`startUrl`) | `fetch(startUrl, { method: 'POST', body: JSON.stringify({ runId, flow, inputs, step }) })` mit `Content-Type: application/json`; nach einer 2xx-Antwort `new EventSource(url + '?runId=…')` | `POST /` legt den Lauf an (201 `{ "runId": "…" }`, 409 bei belegter ID), `GET /stream?runId=…` startet und streamt ihn; nie abgeholt verfällt er |
+
+POST ist für Flows, die nicht in eine URL passen (Browser, Proxys und der Go-Server begrenzen Header auf wenige KB bis
+1 MiB). Lehnt der Server den POST ab, endet der Lauf mit `run.error` `start failed: HTTP <status>`; ist er nicht
+erreichbar, mit `connection lost`. Bricht der Strom vor `run.end`/`run.error` ab (auch 4xx/5xx beim Öffnen), endet der
+Lauf mit `run.error` `connection lost` (laufende Nodes `skipped`). SSE hat keinen Rückkanal: `stop()`, `step()` und
+`resume()` rufen `control(cmd, runId)` auf (z. B. `fetch('/runs/' + runId + '/stop', { method: 'POST' })`), der Server
+meldet das Ende über den Strom. `control` kann vor dem POST-Ende und vor `run.start` kommen (Einzelschritt); der Server
+muss einen solchen Befehl kurz halten, bis der Lauf steht (Go: `ControlWait`). Ohne `control` beendet `stop()` den Lauf
+lokal (`stopped`) und schließt den Strom; `step()` wirft.
+
+```js
+runner({
+  transport: 'sse',
+  startUrl: '/runs/',              // POST { runId, flow, inputs, step }
+  url: '/runs/stream',             // GET /runs/stream?runId=…
+  control: (cmd, runId) => fetch(`/runs/${encodeURIComponent(runId)}/${cmd}`, { method: 'POST' }),
+});
+```
 
 ### `websocket`
 
-`new WebSocket(url)`; nach dem Öffnen schickt der Runner `{ "type": "run", "flow": FlowJSON, "inputs": {…}, "step": false }`,
-danach Befehle `{ "type": "stop" | "step" | "resume", "runId": "…" }` (vor dem Öffnen gesendete werden nachgereicht).
-Eingehend ist jeder Frame eine `RunMessage` als JSON. Schließt der Server vor dem Ende, endet der Lauf mit
+`new WebSocket(url)`; nach dem Öffnen schickt der Runner
+`{ "type": "run", "runId": "…", "flow": FlowJSON, "inputs": {…}, "step": false }`, danach Befehle
+`{ "type": "stop" | "step" | "resume", "runId": "…" }` (vor dem Öffnen gesendete werden nachgereicht, schon mit der
+Lauf-ID). Eingehend ist jeder Frame eine `RunMessage` als JSON. Schließt der Server vor dem Ende, endet der Lauf mit
 `connection closed`.
 
 ### Eigener Transport
@@ -210,7 +242,7 @@ const viaWorker = (req, sink) => {
   const w = new Worker('/engine-worker.js');
   w.onmessage = (e) => sink.message(e.data);   // RunMessage
   w.onerror = () => sink.fail('worker failed');
-  w.postMessage({ type: 'run', ...req });
+  w.postMessage({ type: 'run', ...req });     // req = { runId, flow, inputs, step }
   return {
     stop: () => w.postMessage({ type: 'stop' }),
     step: () => w.postMessage({ type: 'step' }),
@@ -250,25 +282,26 @@ const messages = await engine.run(flow.toJSON());                  // alle Nachr
 
 ## Konformität und Go-Engine
 
-Die produktive Engine soll serverseitig in Go laufen: als Go-Modul `go/engine/` in diesem Repository (FL-81,
-[`plan-etappe4.md`](plan-etappe4.md)). Sie
-hält sich an dasselbe Protokoll und an die Fälle in `tests/engine-cases/` (Format, Test-Operationen und Vergleichsregeln:
-[README](../tests/engine-cases/README.md)). Hinweise:
+Die produktive Engine läuft serverseitig in Go: als Go-Modul `go/engine/` in diesem Repository (FL-81,
+[`plan-etappe4.md`](plan-etappe4.md)), Anleitung in [`go-engine.md`](go-engine.md). Sie hält sich an dasselbe Protokoll
+und an die Fälle in `tests/engine-cases/` (Format, Test-Operationen und Vergleichsregeln:
+[README](../tests/engine-cases/README.md)). Hinweise für jede weitere Engine:
 
 - Map-Reihenfolge ist in Go zufällig: `node.output` nach Handle-ID sortieren, Ziele und Edges in Dokumentreihenfolge.
 - Fehlermeldungen in `run.error` exakt wie oben (`stopped`, `failed: a, b`, `cycle: a, b`).
 - Parallele Ausführung ist erlaubt; die Fälle prüfen nur die Ordnung, die die Semantik festlegt.
-- Transport: SSE (`data:` je Nachricht) oder WebSocket mit den Befehlen oben; der Runner braucht nichts weiter.
+- Transport: SSE (`data:` je Nachricht) oder WebSocket mit den Befehlen oben; eine mitgeschickte `runId` übernehmen.
 
-### Server-Seite in Go (P48)
+### Server-Seite in Go
 
-- **SSE:** Paket `github.com/mind-vm/flowit/go/engine/sse`. `GET …/stream?flow=…&inputs=…&step=1&runId=…` startet den
-  Lauf und streamt die Nachrichten, `POST …/{runId}/{stop|step|resume}` ist der Rückkanal. Weil `control` im
-  Einzelschritt schon vor `run.start` gerufen wird, vergibt der Host die Lauf-ID in `url(req)` und nutzt sie in
-  `control` (Beispiel in [`go/engine/README.md`](../go/engine/README.md#transporte)); der Server wartet kurz auf einen
-  Lauf, dessen Strom noch nicht steht.
+- **SSE:** Paket `github.com/mind-vm/flowit/go/engine/sse` (nur Standardbibliothek), eingehängt z. B. unter `/runs/`:
+  `POST /runs/` legt einen Lauf an (Runner-Option `startUrl`), `GET /runs/stream?runId=…` streamt einen angelegten Lauf,
+  `GET /runs/stream?flow=…&inputs=…&step=1&runId=…` startet einen Lauf aus der Query, `POST /runs/{runId}/{stop|step|resume}`
+  ist der Rückkanal. Ein Steuerbefehl für einen Lauf, dessen Strom noch nicht steht, wartet bis zu `ControlWait` (5 s);
+  ein angelegter Lauf, den binnen `ClaimTimeout` (30 s) kein Strom abholt, verfällt.
 - **WebSocket:** Modul `github.com/mind-vm/flowit/go/engine/ws` (eigenes `go.mod`, `github.com/coder/websocket`), genau
   der Befehlssatz oben; Origin-Prüfung per Default gleiche Origin.
+- Fehlt die `runId` (ältere Clients), vergibt der Server eine; der Runner übernimmt sie aus der ersten Nachricht.
 - Schließt der Client die Verbindung, stoppt der Server den Lauf.
 - Beispielserver `go run ./go/engine/ws/cmd/flowit-run -allow-origin http://localhost:5317` mit den Node-Typen der
-  Runner-Demo; Seite `examples/runner/go.html?transport=sse|websocket&server=http://localhost:8787`.
+  Runner-Demo; Seite `examples/runner/go.html?transport=sse|sse-post|websocket&server=http://localhost:8787`.

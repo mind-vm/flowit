@@ -42,11 +42,24 @@ export interface ConnectionResult {
 /** `maxConnections` je Handle, gefuellt ueber einen HandleDecorator (ctx kennt die Registry nicht). */
 const maxByCtx = new WeakMap<FlowContext, Map<string, number>>();
 
+/** Optionen von `checkConnection` fuer das Umhaengen einer bestehenden Edge (FL-61). */
+export interface CheckOptions {
+  /**
+   * ID der umgehaengten Edge: zaehlt weder als Dublette noch bei `maxConnections`. Handles eines Nodes, der noch
+   * nicht gemessen ist (keine Handle-Bounds), gelten dann als vorhanden (API-Update vor dem ersten Rendern).
+   */
+  edgeId?: string;
+}
+
 /**
  * Prueft eine Verbindung: Handles vorhanden und Richtung, kein Self-Loop, `connectable`, Duplikat,
  * `ctx.connectionValidators`, `options.isValidConnection`, zuletzt `maxConnections` (mit `replaceOnMax`).
  */
-export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResult {
+export function checkConnection(
+  ctx: FlowContext,
+  c: Connection,
+  opts: CheckOptions = {},
+): ConnectionResult {
   const { store, options, t } = ctx;
   const no = (code: string, reason: string): ConnectionResult => ({
     ok: false,
@@ -57,8 +70,13 @@ export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResu
   const sn = store.nodes.get(c.source);
   const tn = store.nodes.get(c.target);
   if (!sn || !tn) return no('node-missing', t('conn.nodeMissing'));
-  const has = (n: typeof sn, id: string, kind: 'source' | 'target') =>
-    n.handles.peek().some((h) => h.id === id && h.kind === kind);
+  const skip = opts.edgeId;
+  const has = (n: typeof sn, id: string, kind: 'source' | 'target') => {
+    const hs = n.handles.peek();
+    return (
+      (skip !== undefined && hs.length === 0) || hs.some((h) => h.id === id && h.kind === kind)
+    );
+  };
   if (!has(sn, c.sourceHandle, 'source') || !has(tn, c.targetHandle, 'target'))
     return no('direction', t('conn.direction'));
   if (c.source === c.target) return no('self', t('conn.self'));
@@ -66,7 +84,7 @@ export function checkConnection(ctx: FlowContext, c: Connection): ConnectionResu
     return no('not-connectable', t('conn.notConnectable'));
   const at = (nodeId: string, handleId: string) =>
     [...(store.edgesByNode.get(nodeId) ?? [])].flatMap((id) => {
-      const e = store.edges.get(id);
+      const e = id === skip ? undefined : store.edges.get(id);
       return e &&
         ((e.source === nodeId && e.sourceHandle === handleId) ||
           (e.target === nodeId && e.targetHandle === handleId))

@@ -84,6 +84,7 @@ function normalizeEdge(e: FlowEdge): FlowEdge {
   if (e.animated !== undefined) out.animated = e.animated;
   if (e.markerEnd !== undefined) out.markerEnd = e.markerEnd;
   if (e.data !== undefined) out.data = clone(e.data);
+  if (e.reconnectable === false) out.reconnectable = false;
   return out;
 }
 

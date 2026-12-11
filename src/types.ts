@@ -16,6 +16,10 @@
  *
  * Etappe 2 (plan-etappe2.md, FL-31..FL-43) ergaenzt additiv: Culling-/Index-Vertraege, `ensureVisible`,
  * `connectend`-Felder, Events `edgedblclick`/`rendered`, `dragExpanders`, Blueprint-Palette und Reroute.
+ *
+ * Etappe 3 (plan-etappe3.md, FL-61..FL-73, P38) ergaenzt additiv: Endpunkte in `EdgePatch` (Reconnect als
+ * `edge.update`), `FlowEdge.reconnectable`, Events `reconnect*`/`subflow*`, `RoutingContext` fuer
+ * `EdgeType.path`, `NodeType.exportSVG` mit `SvgExportApi`, `EdgeState.ends`, `ctx.routing`.
  */
 
 import type { ReadonlySignal, Signal } from '@preact/signals-core';
@@ -130,6 +134,11 @@ export interface FlowEdge<T = unknown> {
   markerEnd?: 'arrow' | 'arrow-closed' | 'none';
   /** Beliebige Nutzdaten, JSON-serialisierbar. */
   data?: T;
+  /**
+   * `false` verbietet das Umhaengen der Enden per Bedienung (Reconnect, FL-62). Default: `true`.
+   * Wirkt erst mit der Reconnect-Bedienung (P39); `edge.update` per API ist davon nicht betroffen.
+   */
+  reconnectable?: boolean;
 }
 
 /** Serialisiertes Dokument inklusive Viewport (`toJSON`/`fromJSON`). */
@@ -187,9 +196,27 @@ export type NodePatch = Partial<
   >
 >;
 
-/** Aenderbare Felder einer Edge (`edge.update`). Endpunkte sind unveraenderlich (Reconnect = remove + add). */
+/**
+ * Aenderbare Felder einer Edge (`edge.update`). Seit Etappe 3 (FL-61) auch die Endpunkte: Reconnect ist ein
+ * `edge.update`, ID, `data`, Label und Laufzeitzustand (Auswahl, Status) bleiben erhalten, Undo ist ein Schritt.
+ * Der Store prueft neue Endpunkte wie beim Verbinden (Node und Handle vorhanden, Richtung, keine Dublette,
+ * Validatoren, `isValidConnection`, Blueprint-Pin-Typen); ein ungueltiges Update wird nicht angewendet.
+ * Endpunkte lassen sich nicht zuruecksetzen: `source: undefined` usw. werden ignoriert.
+ */
 export type EdgePatch = Partial<
-  Pick<FlowEdge, 'type' | 'label' | 'animated' | 'markerEnd' | 'data'>
+  Pick<
+    FlowEdge,
+    | 'type'
+    | 'label'
+    | 'animated'
+    | 'markerEnd'
+    | 'data'
+    | 'reconnectable'
+    | 'source'
+    | 'sourceHandle'
+    | 'target'
+    | 'targetHandle'
+  >
 >;
 
 /**
@@ -323,6 +350,25 @@ export interface FlowEventMap {
   statuschange: { id: string; kind: 'node' | 'edge'; status: string; prev: string };
   /** Plugin `status` (P36): Klick auf die Meldung eines Nodes. */
   statusclick: { id: string; kind: 'node'; status: string; message?: string; event: MouseEvent };
+  /**
+   * Reconnect (FL-62, ausgeloest ab P39): ein Ende einer bestehenden Edge wird gegriffen. `end` ist das gezogene Ende.
+   */
+  reconnectstart: { edge: FlowEdge; end: 'source' | 'target' };
+  /** Reconnect (FL-62): gueltiges neues Ende, vor dem `edge.update`. `prev`/`next` sind die Endpunkte. */
+  reconnect: { edge: FlowEdge; prev: Connection; next: Connection };
+  /**
+   * Reconnect (FL-62): Ende der Geste. `result`: `'reconnected'` (umgehaengt), `'cancelled'` (Escape, ungueltig oder
+   * `reconnectToEmpty: 'cancel'`), `'deleted'` (`reconnectToEmpty: 'delete'`), `'palette'` (Blueprint-Menue geoeffnet).
+   */
+  reconnectend: {
+    edge: FlowEdge;
+    end: 'source' | 'target';
+    result: 'reconnected' | 'cancelled' | 'deleted' | 'palette';
+  };
+  /** Plugin `subflows` (FL-70, ab P42): ein Unter-Flow wurde geoeffnet; `path` = Flow-IDs von der Wurzel bis hier. */
+  subflowenter: { flowId: string; path: string[] };
+  /** Plugin `subflows` (FL-70, ab P42): ein Unter-Flow wurde verlassen; `path` = Pfad nach dem Verlassen. */
+  subflowleave: { flowId: string; path: string[] };
   /** Einmal, nach dem ersten `rendered` (P35). */
   ready: { mounted: number; total: number };
   /**
@@ -370,6 +416,37 @@ export interface NodeType<T = unknown> {
   handles?: HandleDef[] | ((node: FlowNode<T>) => HandleDef[]);
   /** Zusaetzliche CSS-Klasse(n) am Node-Element. */
   className?: string;
+  /**
+   * Vektor-Export (FL-64, Plugin `export` ab P40): eigenen Inhalt des Nodes als SVG zeichnen. Koordinaten relativ
+   * zur linken oberen Ecke des Nodes (`api.rect`); der Export verschiebt das Ergebnis an die Node-Position.
+   * Fehlt der Hook, zeichnet der Export ein Rechteck mit Titel. Kein `foreignObject`, kein `innerHTML`.
+   */
+  exportSVG?(node: Readonly<FlowNode<T>>, api: SvgExportApi): SVGElement;
+}
+
+/** Werte, die ein Attribut von `SvgExportApi.el` annimmt; `null`/`undefined`/`false` = Attribut weglassen. */
+export type SvgAttrs = Record<string, string | number | boolean | null | undefined>;
+
+/**
+ * Hilfen fuer `NodeType.exportSVG` (FL-64). Elemente entstehen ueber `render/dom.ts` (SVG-Namespace, kein
+ * `innerHTML`); Farben kommen als berechnete Token-Werte, damit das SVG ohne Stylesheet gleich aussieht.
+ */
+export interface SvgExportApi {
+  /** SVG-Element im SVG-Namespace mit Attributen und Kindern (Text wird zu Textknoten). */
+  el<K extends keyof SVGElementTagNameMap>(
+    tag: K,
+    attrs?: SvgAttrs,
+    ...children: (SVGElement | string | null | undefined | false)[]
+  ): SVGElementTagNameMap[K];
+  /** `<text>` an `x`/`y` (Grundlinie) mit Schrift und Farbe des Themes, sofern `attrs` nichts anderes setzt. */
+  text(x: number, y: number, content: string, attrs?: SvgAttrs): SVGTextElement;
+  /**
+   * Berechneter Wert eines Tokens im exportierten Theme, z. B. `token('--flowit-node-bg')` -> `'#ffffff'`.
+   * Unbekannte Tokens liefern `''`.
+   */
+  token(name: string): string;
+  /** Rechteck des Nodes in Flow-Koordinaten (gemessen, sonst `width/height`, sonst Schaetzung). */
+  readonly rect: Rect;
 }
 
 /** Eingabe der Pfadberechnung (Geometrie und Edge-Types). Koordinaten in Flow-Koordinaten. */
@@ -397,9 +474,24 @@ export interface PathResult {
   labelY: number;
 }
 
-/** Eigener Edge-Type (`FlowOptions.edgeTypes`). */
+/**
+ * Routing-Kontext fuer Edge-Types (FL-65), aus dem Spatial Index. Nicht reaktiv: Ein Pfad wird neu berechnet,
+ * wenn sich Endpunkte, Handles oder Edge-Props aendern, nicht wenn ein Hindernis wandert (Neuberechnung bei
+ * Hindernissen regelt das Plugin `routing`, FL-67).
+ */
+export interface RoutingContext {
+  /** Nodes, deren Rechteck `area` schneidet (Flow-Koordinaten). */
+  obstacles(area: Rect): { id: string; rect: Rect }[];
+  /** Rechteck eines Nodes (Messung, sonst `width/height`, sonst Schaetzung); `undefined` bei unbekannter ID. */
+  nodeRect(id: string): Rect | undefined;
+}
+
+/**
+ * Eigener Edge-Type (`FlowOptions.edgeTypes`). `ctx` (Etappe 3, FL-65) fehlt ausserhalb eines Editors (z. B. im
+ * Export ohne Flow); Edge-Types ohne Routing ignorieren ihn.
+ */
 export interface EdgeType {
-  path(p: EdgePathInput): PathResult;
+  path(p: EdgePathInput, ctx?: RoutingContext): PathResult;
 }
 
 // ---------------------------------------------------------------------------
@@ -605,16 +697,26 @@ export interface NodeState {
   handles: Signal<HandleBounds[]>;
 }
 
-/** Veraenderliche Edge-Eigenschaften. */
-export type EdgeProps = Pick<FlowEdge, 'type' | 'label' | 'animated' | 'markerEnd' | 'data'>;
+/** Veraenderliche Edge-Eigenschaften (ohne Endpunkte, die stehen in `EdgeState.ends`). */
+export type EdgeProps = Pick<
+  FlowEdge,
+  'type' | 'label' | 'animated' | 'markerEnd' | 'data' | 'reconnectable'
+>;
 
-/** Fein-granularer Zustand einer Edge. */
+/**
+ * Fein-granularer Zustand einer Edge. Die Endpunkte stehen im Signal `ends` (Etappe 3, FL-61: `edge.update` haengt
+ * um, ohne den State zu ersetzen); `source` ... `targetHandle` sind dieselben Werte als Felder (ohne Subscription).
+ * Wer auf Umhaengen reagieren muss, liest `ends.value`; strukturelle Effects (auf `edgeIds`) laufen bei einem
+ * Endpunkt-Update ebenfalls (der Store setzt `edgeIds` neu).
+ */
 export interface EdgeState {
   id: string;
-  source: string;
-  sourceHandle: string;
-  target: string;
-  targetHandle: string;
+  readonly source: string;
+  readonly sourceHandle: string;
+  readonly target: string;
+  readonly targetHandle: string;
+  /** Endpunkte (Etappe 3). Nur der Store schreibt. */
+  ends: ReadonlySignal<Connection>;
   props: Signal<EdgeProps>;
   selected: Signal<boolean>;
   /** Computed aus Positionen und Handle-Bounds beider Nodes; `null`, solange nicht messbar. */
@@ -642,6 +744,7 @@ export interface Store {
   /** Nur strukturelle Aenderungen (add/remove). */
   nodeIds: Signal<readonly string[]>;
   nodes: Map<string, NodeState>;
+  /** Strukturelle Aenderungen (add/remove) und, seit Etappe 3, Endpunkt-Updates (gleicher Inhalt, neues Array). */
   edgeIds: Signal<readonly string[]>;
   edges: Map<string, EdgeState>;
   /** Index Node-ID nach Edge-IDs (Loeschen, Validierung). */
@@ -859,6 +962,11 @@ export interface FlowContext {
   readonly locale: 'en' | 'de';
   /** Spatial Index, Geometrie und Mount-Zustand (Etappe 2, FL-32..FL-35). Bis P23 ein Stub: alles gemountet. */
   readonly culling: CullingApi;
+  /**
+   * Routing-Kontext (Etappe 3, FL-65) ueber `culling`; der Store reicht ihn an `EdgeType.path` weiter.
+   * Plugins (z. B. `routing`, `export`) duerfen ihn selbst nutzen.
+   */
+  readonly routing: RoutingContext;
   /**
    * Erweitert die Menge der gezogenen Nodes (Etappe 2, FL-42): laeuft nach der Selektion, Ergebnis wird
    * dedupliziert und auf `draggable` gefiltert. Beispiel: Kommentar-Rahmen nimmt enthaltene Nodes mit.

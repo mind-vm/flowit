@@ -39,13 +39,20 @@ const flow = createFlow(container, options);
 
 ```ts
 FlowNode { id, type, position: {x, y}, data, width?, height?, selected?, draggable?, deletable?, connectable?, zIndex? }
-FlowEdge { id, source, sourceHandle, target, targetHandle, type?, label?, animated?, markerEnd?, data? }
+FlowEdge { id, source, sourceHandle, target, targetHandle, type?, label?, animated?, markerEnd?, data?, reconnectable? }
 FlowJSON { version: 1, nodes, edges, viewport }
 HandleDef { id, kind: 'source' | 'target', side: 'top' | 'right' | 'bottom' | 'left', dataType?, label?, maxConnections? }
 ```
 
 `data` ist ein beliebiges, JSON-serialisierbares Nutzdatenobjekt. `markerEnd` ist `'arrow'`, `'arrow-closed'` oder
-`'none'`. Edges verbinden immer ein `source`-Handle mit einem `target`-Handle.
+`'none'`. Edges verbinden immer ein `source`-Handle mit einem `target`-Handle. `reconnectable: false` verbietet das
+Umhängen der Enden per Bedienung (die Bedienung folgt in Etappe 3, P39; `updateEdge` per API ist nicht betroffen).
+
+Eigene Edge-Types: `edgeTypes: { name: { path(p, ctx?) } }` liefert `{ d, labelX, labelY }`. Das optionale `ctx`
+(`RoutingContext`, seit Etappe 3) bietet `obstacles(rect)` (Nodes, deren Rechteck `rect` schneidet, als `{ id, rect }`)
+und `nodeRect(id)`; Edge-Types ohne Routing ignorieren es. Node-Typen dürfen `exportSVG(node, api)` für den
+Vektor-Export liefern (Plugin `export`, folgt; `api`: `el(tag, attrs, ...children)`, `text(x, y, content, attrs?)`,
+`token(name)`, `rect`).
 
 ## Flow-Instanz
 
@@ -54,6 +61,12 @@ Lesen: `getNodes()`, `getNode(id)`, `getEdges()`, `getEdge(id)`, `getViewport()`
 Schreiben: `addNodes`, `updateNode(id, patch)`, `updateNodeData(id, patch)` (flacher Merge in `data`),
 `removeNodes(ids)` (samt angrenzender Edges), `addEdges`, `updateEdge`, `removeEdges`,
 `applyChanges(changes, origin?)`, `setSelection({ nodes, edges })`, `setReadonly(on)`.
+
+Umhängen (Reconnect, seit Etappe 3): `updateEdge(id, { target, targetHandle })`, ebenso `source`/`sourceHandle`. Die Edge
+behält ID, `data`, Label, Auswahl und Status; der Change ist ein `edge.update` mit `prev`, Undo also ein Schritt. Neue
+Endpunkte prüft der Store wie beim Verbinden (Node und Handle vorhanden, Richtung, kein Self-Loop, `connectable`, keine
+Dublette, `maxConnections`, Validatoren, `isValidConnection`, Blueprint-Pin-Typen); ungültige werden mit einer Warnung
+in der Konsole verworfen. Undo (`history`) und `remote` werden nicht erneut geprüft.
 
 Viewport: `setViewport(v, { duration })`, `zoomIn()`, `zoomOut()`, `zoomTo(z)`, `fitView(opts)`,
 `ensureVisible(id, { focus, padding, duration })` (pannt minimal, bis der Node sichtbar ist; mountet ihn bei Culling),
@@ -145,6 +158,10 @@ Payload, transient/abbrechbar und Beispielen für JS, Web Component und htmx: [e
 Die Web Component spiegelt jedes Event als `CustomEvent('flowit:<name>', { detail, bubbles: true })`.
 
 Plugin `status` (additiv, nur mit installiertem Plugin): `statuschange` und `statusclick`, siehe [status.md](status.md).
+
+Reserviert für Etappe 3 (Typen vorhanden, noch nicht ausgelöst): `reconnectstart` `{ edge, end }`, `reconnect`
+`{ edge, prev, next }`, `reconnectend` `{ edge, end, result }` (Umhängen per Ziehen) sowie `subflowenter` und
+`subflowleave` `{ flowId, path }` (Navigation in Subflows).
 
 ## Tastatur
 

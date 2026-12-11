@@ -4,8 +4,9 @@
  * Selektion, Viewport und Messwerte sind lokaler State und werden hier direkt gesetzt.
  */
 
-import { batch, computed, signal } from '@preact/signals-core';
+import { batch, computed, type Signal, signal } from '@preact/signals-core';
 import type {
+  Connection,
   EdgeProps,
   EdgeState,
   EdgeType,
@@ -14,6 +15,7 @@ import type {
   NodeFlags,
   NodeState,
   PathResult,
+  RoutingContext,
   Side,
   Store,
 } from '../types.ts';
@@ -26,6 +28,16 @@ export interface StoreOptions {
 }
 
 const resolvers = new WeakMap<Store, NonNullable<StoreOptions['resolveEdgeType']>>();
+const routings = new WeakMap<Store, RoutingContext>();
+
+/**
+ * Haengt einen Routing-Kontext (FL-65) an den Store; `EdgeState.path` reicht ihn an `EdgeType.path` weiter.
+ * Der Kontext (context.ts) setzt ihn einmal beim Aufbau, vor dem ersten Inhalt.
+ */
+export function setRoutingContext(store: Store, ctx: RoutingContext | undefined): void {
+  if (ctx) routings.set(store, ctx);
+  else routings.delete(store);
+}
 
 export function createStore(opts: StoreOptions = {}): Store {
   const nodes = new Map<string, NodeState>();
@@ -90,6 +102,7 @@ export const edgePropsOf = (e: FlowEdge): EdgeProps => {
   if (e.animated !== undefined) p.animated = e.animated;
   if (e.markerEnd !== undefined) p.markerEnd = e.markerEnd;
   if (e.data !== undefined) p.data = e.data;
+  if (e.reconnectable !== undefined) p.reconnectable = e.reconnectable;
   return p;
 };
 
@@ -106,33 +119,55 @@ function handlePoint(
   return { x: p.x + hb.x + hb.width / 2, y: p.y + hb.y + hb.height / 2, side: hb.side };
 }
 
+/** Endpunkte einer Edge als `Connection` (ohne weitere Felder). */
+export const endsOf = (e: Connection): Connection => ({
+  source: e.source,
+  sourceHandle: e.sourceHandle,
+  target: e.target,
+  targetHandle: e.targetHandle,
+});
+
 /**
- * Legt den EdgeState an. `path` ist ein Computed aus Positionen und gemessenen Handle-Bounds beider
- * Nodes und dem Edge-Typ; `null`, solange nicht messbar (oder ohne `store`/Resolver).
+ * Setzt die Endpunkte eines EdgeState (nur `changes.ts`, `edge.update`, FL-61): die Felder fuer Leser ohne
+ * Subscription und das Signal `ends` fuer Pfad und Effects. Aufrufer pflegen `edgesByNode` und `edgeIds`.
+ */
+export function setEdgeEnds(s: EdgeState, next: Connection): void {
+  const c = endsOf(next);
+  Object.assign(s, c);
+  (s.ends as Signal<Connection>).value = c;
+}
+
+/**
+ * Legt den EdgeState an. `path` ist ein Computed aus Endpunkten (`ends`), Positionen und gemessenen
+ * Handle-Bounds beider Nodes und dem Edge-Typ; `null`, solange nicht messbar (oder ohne `store`/Resolver).
+ * Der Routing-Kontext des Stores (falls gesetzt) geht als zweites Argument an `EdgeType.path` (FL-65).
  */
 export function createEdgeState(e: FlowEdge, store?: Store): EdgeState {
   const props = signal(edgePropsOf(e));
+  const ends = signal(endsOf(e));
   const resolve = store ? resolvers.get(store) : undefined;
   const path = computed<PathResult | null>(() => {
     if (!store || !resolve) return null;
-    const s = handlePoint(store.nodes.get(e.source), e.sourceHandle, 'source');
-    const t = handlePoint(store.nodes.get(e.target), e.targetHandle, 'target');
+    const c = ends.value;
+    const s = handlePoint(store.nodes.get(c.source), c.sourceHandle, 'source');
+    const t = handlePoint(store.nodes.get(c.target), c.targetHandle, 'target');
     if (!s || !t) return null;
-    return resolve(props.value.type).path({
-      sourceX: s.x,
-      sourceY: s.y,
-      sourcePosition: s.side,
-      targetX: t.x,
-      targetY: t.y,
-      targetPosition: t.side,
-    });
+    return resolve(props.value.type).path(
+      {
+        sourceX: s.x,
+        sourceY: s.y,
+        sourcePosition: s.side,
+        targetX: t.x,
+        targetY: t.y,
+        targetPosition: t.side,
+      },
+      routings.get(store),
+    );
   });
   return {
     id: e.id,
-    source: e.source,
-    sourceHandle: e.sourceHandle,
-    target: e.target,
-    targetHandle: e.targetHandle,
+    ...ends.peek(),
+    ends,
     props,
     selected: signal(e.selected === true),
     path,

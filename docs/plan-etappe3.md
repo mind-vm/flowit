@@ -113,7 +113,8 @@ Status (Stand 11.12.2026):
 
 | PR | Status | PR-Nr. |
 |---|---|---|
-| P38..P45 | geplant | – |
+| P38 | in Arbeit (dieser PR) | – |
+| P39..P45 | geplant | – |
 
 Die Go-Engine ist kein PR in diesem Repository (Kap. 6, Frage 1); sie startet nach P43 gegen `tests/engine-cases/`.
 

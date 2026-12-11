@@ -34,6 +34,7 @@ Copy-paste recipes: [reference/recipes.md](reference/recipes.md) (runnable page:
 - Generating a graph from data: use `graph()` (nodes without `position` are laid out). Do not hand-compute coordinates.
 - Persisting: web component -> read the form field / listen to `change`. `createFlow` -> `flow.on('changes', ...)` and skip `transient` sets.
 - Run state (queued/running/done/error) -> plugin `status`, never `node.data`. It is runtime state, not saved.
+- Moving an edge end (reconnect) -> `flow.updateEdge(id, { target, targetHandle })` (or `source`/`sourceHandle`), never remove + add: the edge keeps ID, `data` and status, undo is one step, invalid ends are rejected.
 - Blueprint (exec + typed data pins) -> plugin `blueprint({ pinTypes, palette })`; node type `blueprint`; edge handle IDs are pin IDs.
 - Custom node: `nodeTypes` with `render`/`update`/`destroy`, DOM via `h()`; keep state in `node.data` through `ctx.setData`. Never `innerHTML` with data.
 - Custom behavior: a plugin `{ name, install(flow, ctx) }` that returns a cleanup function; geometry via `ctx.culling`, not the DOM.

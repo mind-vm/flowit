@@ -220,6 +220,11 @@
           "description": "Arrow head at the target end."
         },
         "data": { "description": "Any JSON payload for custom edge types." },
+        "reconnectable": {
+          "type": "boolean",
+          "default": true,
+          "description": "false forbids moving the edge's ends by dragging (reconnect). API updates are not affected."
+        },
         "selected": {
           "type": "boolean",
           "description": "Local editor state. Not written by toJSON; ignored on load."

@@ -3,6 +3,17 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+### Neu
+- Go-Engine als eigenes Go-Modul `go/engine/` (`github.com/mind-vm/flowit/go/engine`, P46, FL-81..FL-86; nicht Teil
+  des npm-Pakets, eigene Tags `go/engine/vX.Y.Z`, noch kein Release): `RunMessage` wie `src/engine/protocol.ts`,
+  FlowJSON-Typen in `go/engine/flowjson` (Reihenfolge und unbekannte Felder bleiben erhalten), API `engine.New`,
+  `Start`/`Run`, `Run.Messages`/`OnMessage`, `Stop`, `Step`, `Resume`, `State`, `Wait`. Dataflow vollständig nach
+  `docs/runner.md`; Controlflow folgt mit P47. Konformitäts-Harness liest `tests/engine-cases/*.json` direkt.
+- `npm run check:go` (`go vet` und `go test` in allen Go-Modulen unter `go/`), Teil von `npm run check`; CI baut
+  `go/engine`.
+
 ## 0.4.0 – 2026-12-11
 
 Etappe 3, zweiter Teil (P42: Subflows, P43: Laufprotokoll, Runner und Referenz-Engine, P44: Demo Pipeline, P45: Web

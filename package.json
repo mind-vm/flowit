@@ -52,7 +52,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "size": "node scripts/size.mjs",
-    "check": "npm run build && npm run lint && npm run typecheck && npm test && npm run size",
+    "check": "npm run build && npm run lint && npm run typecheck && npm test && npm run size && npm run check:go",
+    "check:go": "node scripts/check-go.mjs",
     "e2e": "npm run build && playwright test --project=chromium && playwright test --project=perf-10k --workers=1",
     "release:pack": "node scripts/release.mjs"
   },

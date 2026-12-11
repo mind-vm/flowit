@@ -14,3 +14,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/engine/go.mod
+          cache: false # nur Standardbibliothek, kein go.sum
+      - run: go build ./...
+        working-directory: go/engine

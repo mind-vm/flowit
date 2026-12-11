@@ -18,6 +18,7 @@ benannte Exporte. Die Gesamtdemo (`examples/full/`) nutzt alle zusammen.
 | `blueprint` | `blueprint({ pinTypes, allowCycles, palette, quickAddKey, reroute })` | Exec-/Daten-Pins, Suchmenü, Reroute, [Blueprint](blueprint.md) | `blueprint`, `blueprint-comfort` |
 | `lod` | `lod({ simple, far, hysteresis, color })` | Detailstufen nach Zoom: `simple` (< 0,6) nur Titel, `far` (< 0,3) reine Übersicht | `stress` (`?lod=1`), `full` |
 | `comment` | `comment({ colors, defaultColor, key })`, API `createAround(ids, data?)` | Kommentar-Rahmen: gruppiert Nodes optisch und bewegt sie mit; Taste `c` legt einen Rahmen um die Auswahl | `blueprint-comfort`, `full` |
+| `export` | `exporter({ area, padding, scale, background, theme, includeStatus })`, API `toSVG`, `toSVGString`, `toPNG`, `download` | Flow als Vektor-SVG (ohne `foreignObject`) oder PNG, [Export](export.md) | `export` |
 
 ### `lod`
 
@@ -56,6 +57,14 @@ Ausführungszustand am Node und an der Edge (`flow.setNodeStatus(id, 'running', 
 `setEdgeStatus`, `setStatuses`, `clearStatus`, `getStatus`, `showValidation(Flowit.validate(json))`), Statuspunkt,
 Fortschrittsbalken, Meldungszeile, laufende Edges; Laufzeitzustand ohne Undo und ohne FlowJSON. Auch als
 `plugins="status"` mit Methoden am Element. Details: [status.md](status.md).
+
+### `export`
+
+Bild des Flows: `flow.toSVG(opts)` liefert ein `SVGSVGElement` (echtes Vektor-SVG, Edges mit ihren Pfaden, Nodes als
+Rechteck mit Titel, Blueprint mit Kopf und Pins), `flow.toPNG(opts)` ein PNG-`Blob`, `flow.download('flow.png')` speichert.
+Bereich (`all`, `viewport`, `selection`), Rand, Maßstab, Hintergrund und Theme (`current`, `light`, `dark`) sind
+Optionen; Farben kommen aus den `--flowit-*`-Tokens. Eigene Node-Typen zeichnen sich mit `exportSVG(node, api)` selbst.
+Die Fabrik heißt `exporter` (`export` ist reserviert). Nur per JavaScript. Details: [export.md](export.md).
 
 Optionen im Detail: Typen `ControlsOptions` usw. in `dist/types/` und die Kommentare in
 `src/plugins/<name>/index.ts`.

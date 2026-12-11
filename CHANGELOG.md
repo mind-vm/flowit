@@ -5,9 +5,15 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## Unveröffentlicht
 
-Etappe 3 (P38: Verträge), siehe `docs/plan-etappe3.md`.
+Etappe 3 (P38: Verträge, P40: Export), siehe `docs/plan-etappe3.md`.
 
 ### Neu
+- Plugin `export` (P40, FL-63/64): `exporter()` ergänzt `flow.toSVG()`, `toSVGString()`, `toPNG()` und `download(name)`.
+  Echtes Vektor-SVG ohne `foreignObject` (Edges mit ihren Pfaden, Marker, Labels; Nodes mit Rahmen und Titel; Blueprint
+  mit Kopf und Pins; Kommentar-Rahmen, Reroute, Handles), Farben aus den `--flowit-*`-Tokens. Optionen `area`
+  (`all`/`viewport`/`selection`), `padding`, `scale`, `background`, `theme` (`current`/`light`/`dark`), `includeStatus`,
+  für PNG `pixelRatio` und `maxPixels`. Gecullte Nodes kommen mit. Node-Typen zeichnen sich über `exportSVG(node, api)`
+  selbst. Demo `examples/export/`, Doku `docs/export.md`, Rezept (g).
 - Edges umhängen per `flow.updateEdge(id, { source, sourceHandle, target, targetHandle })` (FL-61): ID, `data`, Label,
   Auswahl und Status bleiben, Undo ist ein Schritt. Der Store prüft neue Endpunkte wie beim Verbinden und verwirft
   ungültige mit einer Konsolenwarnung. Pfad, Index und `is-connected`-Markierung der Handles folgen.

@@ -60,6 +60,10 @@
 
         <h2 class="h4">(f) Custom plugin</h2>
         <div class="flowit-demo-canvas mb-4" id="r-f"></div>
+
+        <h2 class="h4">(g) Download the flow as PNG</h2>
+        <div class="btn-list mb-2"><button id="g-png" type="button" class="btn btn-primary">Download PNG</button></div>
+        <div class="flowit-demo-canvas mb-4" id="r-g"></div>
       </div>
     </div>
     <script src="/dist/flowit.iife.js"></script>
@@ -234,6 +238,25 @@
           ],
         });
         window.recipes.f = flow;
+      }
+
+      // (g) Export: download the flow as PNG (or SVG), choose area, theme and scale.
+      {
+        const { createFlow, plugins } = Flowit;
+        const flow = createFlow(document.getElementById('r-g'), {
+          plugins: [plugins.export.exporter({ padding: 24 })], fitView: true,
+          nodes: [
+            { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Request' } },
+            { id: 'b', type: 'default', position: { x: 260, y: 60 }, data: { label: 'Approve' } },
+          ],
+          edges: [{ id: 'ab', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in', markerEnd: 'arrow-closed' }],
+        });
+        document.getElementById('g-png').addEventListener('click', () =>
+          flow.download('flow.png', { scale: 2, theme: 'light' }), // area: 'selection' exports only the selected nodes
+        );
+        // As a Blob (upload, preview): const blob = await flow.toPNG({ pixelRatio: window.devicePixelRatio });
+        // As markup for a report: const svgText = flow.toSVGString({ background: false });
+        window.recipes.g = flow;
       }
     </script>
   </body>

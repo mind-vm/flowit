@@ -4,8 +4,8 @@ import { docShot, expect, test } from './fixtures';
 test.describe('agent-recipes', () => {
   test('alle Rezepte bauen auf, ohne Konsolenfehler', async ({ page, consoleErrors }) => {
     await page.goto('/examples/agent-recipes/');
-    await expect(page.locator('.flowit')).toHaveCount(6);
-    for (const id of ['#a-form', '#r-b', '#r-c', '#r-d', '#r-e', '#r-f']) {
+    await expect(page.locator('.flowit')).toHaveCount(7);
+    for (const id of ['#a-form', '#r-b', '#r-c', '#r-d', '#r-e', '#r-f', '#r-g']) {
       await expect(page.locator(`${id} .flowit-node`).first()).toBeVisible();
     }
     expect(consoleErrors).toEqual([]);
@@ -90,6 +90,17 @@ test.describe('agent-recipes', () => {
     await expect(input).toHaveValue('Write the spec');
 
     await expect(page.locator('#r-f .recipe-counter')).toHaveText('2 nodes');
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('g: Download liefert eine PNG-Datei', async ({ page, consoleErrors }) => {
+    await page.goto('/examples/agent-recipes/');
+    await expect(page.locator('#r-g .flowit-node')).toHaveCount(2);
+    const [dl] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download PNG' }).click(),
+    ]);
+    expect(dl.suggestedFilename()).toBe('flow.png');
     expect(consoleErrors).toEqual([]);
   });
 

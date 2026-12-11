@@ -6,6 +6,12 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 ## Unveröffentlicht
 
 ### Neu
+- Demo `examples/pipeline/` (P44): Etappe 3 im Zusammenspiel. Datenpipeline als Blueprint (Quelle → Filtern →
+  Unter-Flow „Aufbereiten“ → Aggregieren → Ausgabe) mit Exec- und Daten-Pins; der Unter-Flow ist ein eigenes Dokument
+  (In-Memory-Ablage, Breadcrumb). Ausführen, Schritt und Stopp über `runner` mit der Referenz-Engine; der Unter-Flow
+  läuft über einen Node-Typ der Demo mit einer zweiten Engine-Instanz, sein Status bleibt je Ebene sichtbar. Fehler-Schalter
+  (`error`/`skipped`), Ergebnis-Badges und Summentabelle, `routing` umschaltbar, Umhängen ins Leere öffnet das Suchmenü,
+  Undo/Redo, Export SVG/PNG mit Status. E2E `tests/e2e/pipeline.spec.ts`.
 - Plugin `subflows` (P42, FL-68/FL-70): Node-Typ `subflow` verweist mit `data.flowId` auf ein eigenes Dokument, das der
   Host über `resolve(flowId)` liefert und über `save(flowId, json)` speichert. Doppelklick, Enter oder Knopf am Node
   öffnet es in derselben Editor-Instanz; Breadcrumb (`nav` mit `ol.breadcrumb`, oben links, im eigenen Container oder

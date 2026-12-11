@@ -132,7 +132,10 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
       }
     }
     const pins = isObj(node.data) ? node.data.pins : undefined;
-    if (Array.isArray(pins)) return pinHandles(pins, `/nodes/${index}/data/pins`, id);
+    // Port-Nodes des Plugins subflows: Pins ohne `kind`, Richtung aus dem Typ, `dataType` optional.
+    const port =
+      type === 'subflow-input' ? 'source' : type === 'subflow-output' ? 'target' : undefined;
+    if (Array.isArray(pins)) return pinHandles(pins, `/nodes/${index}/data/pins`, id, port);
     if (type in BUILTIN) return BUILTIN[type] ?? null;
     if (!def && known && type) {
       err(
@@ -144,7 +147,12 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
     return null;
   };
 
-  const pinHandles = (pins: unknown[], path: string, id: string): HandleDef[] => {
+  const pinHandles = (
+    pins: unknown[],
+    path: string,
+    id: string,
+    port?: 'source' | 'target',
+  ): HandleDef[] => {
     const out: HandleDef[] = [];
     const seen = new Set<string>();
     pins.forEach((pin, k) => {
@@ -152,8 +160,8 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
       if (
         !isObj(pin) ||
         !isStr(pin.id) ||
-        (pin.kind !== 'source' && pin.kind !== 'target') ||
-        !isStr(pin.dataType)
+        (!port && pin.kind !== 'source' && pin.kind !== 'target') ||
+        (!port && !isStr(pin.dataType))
       ) {
         err(
           pp,
@@ -167,7 +175,12 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
         return;
       }
       seen.add(pin.id);
-      if (reg && !reg.has(pin.dataType) && pin.dataType !== ANY) {
+      const kind = port ?? (pin.kind as 'source' | 'target');
+      if (port && !isStr(pin.dataType)) {
+        out.push({ id: pin.id, kind, side: kind === 'target' ? 'left' : 'right' });
+        return;
+      }
+      if (reg && !reg.has(pin.dataType as string) && pin.dataType !== ANY) {
         err(
           `${pp}/dataType`,
           'pin-unknown-type',
@@ -176,9 +189,9 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
       }
       out.push({
         id: pin.id,
-        kind: pin.kind,
-        side: pin.kind === 'target' ? 'left' : 'right',
-        dataType: pin.dataType,
+        kind,
+        side: kind === 'target' ? 'left' : 'right',
+        dataType: pin.dataType as string,
       });
     });
     return out;

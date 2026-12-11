@@ -113,6 +113,26 @@ describe('validate', () => {
     expect(r).toEqual({ ok: true, errors: [] });
   });
 
+  it('Port-Nodes des Plugins subflows: Pins ohne kind, Richtung aus dem Typ', () => {
+    const port = (id: string, type: string, pins: object[]) => ({
+      id,
+      type,
+      position: { x: 0, y: 0 },
+      data: { pins },
+    });
+    const flow = doc(
+      [
+        port('in', 'subflow-input', [{ id: 'exec', dataType: 'exec' }, { id: 'v' }]),
+        port('out', 'subflow-output', [{ id: 'then', dataType: 'exec' }]),
+      ],
+      [be('e', 'in', 'exec', 'out', 'then')],
+    );
+    expect(validate(flow)).toEqual({ ok: true, errors: [] });
+    // Richtung zaehlt: ein Ausgang des subflow-output ist kein Quell-Handle
+    const wrong = doc(flow.nodes, [be('e', 'out', 'then', 'in', 'exec')]);
+    expect(validate(wrong).errors.map((e) => e.code)).toContain('handle-kind');
+  });
+
   for (const [code, json, opts] of cases) {
     it(`meldet ${code}`, () => {
       const r = validate(json, opts);

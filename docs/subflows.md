@@ -40,6 +40,10 @@ await sf.refresh(); // Pins aller Subflow-Nodes aus den Unter-Flows holen (sonst
 - **Blueprint:** `dataType` wird durchgereicht (`'exec'`, `'number'` …): Pin-Form und -Farbe, Kompatibilität und
   Kardinalität (Exec-Ausgang und Daten-Eingang je eine Verbindung) gelten am Subflow-Node wie an Blueprint-Nodes.
   Innerhalb des Unter-Flows prüft das Blueprint-Plugin nur Ein-/Ausgänge mit `data.pins`.
+- **Richtung der Port-Pins:** `subflow-input` hat nur Ausgänge, `subflow-output` nur Eingänge; ein `kind` an den Pins
+  ist nicht nötig und wird ignoriert. Exec-Pin ist ein Pin mit `dataType: 'exec'` (Ein-Pin-Format: `data.dataType`,
+  Handle `out` bzw. `in`). Dieselbe Regel gilt für die Referenz-Engine (`docs/runner.md`), die Prüfung `validate`
+  (Plugin `format`) und den SVG-Export (Titel des Subflow-Nodes aus `data.label`, Pin-Beschriftungen wie im Editor).
 - Optik: Card wie Blueprint-Nodes (Klassen `flowit-bp-*`), zusätzlich `flowit-subflow` bzw. `flowit-subflow-port`.
 
 ## Optionen

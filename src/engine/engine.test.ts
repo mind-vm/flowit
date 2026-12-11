@@ -221,4 +221,54 @@ describe('Hilfsfunktionen', () => {
     expect(execPins(n)).toEqual({ in: ['in'], out: ['a', 'b'] });
     expect(execPins(N('z', 'y'))).toEqual({ in: [], out: [] });
   });
+  it('execPins: Port-Nodes des Plugins subflows (Pins ohne kind, Ein-Pin-Format)', () => {
+    const port = (type: string, data: Record<string, unknown>): FlowNode => ({
+      id: type,
+      type,
+      position: { x: 0, y: 0 },
+      data,
+    });
+    const pins = [
+      { id: 'exec', dataType: 'exec' },
+      { id: 'rows', dataType: 'array' },
+      { id: 'then', kind: 'target', dataType: 'exec' }, // kind zaehlt am Port-Node nicht
+    ];
+    expect(execPins(port('subflow-input', { pins }))).toEqual({ in: [], out: ['exec', 'then'] });
+    expect(execPins(port('subflow-output', { pins }))).toEqual({ in: ['exec', 'then'], out: [] });
+    expect(execPins(port('subflow-input', { dataType: 'exec' }))).toEqual({ in: [], out: ['out'] });
+    expect(execPins(port('subflow-output', { dataType: 'exec' }))).toEqual({ in: ['in'], out: [] });
+    expect(execPins(port('subflow-input', { dataType: 'number' }))).toEqual({ in: [], out: [] });
+    // Ein-Pin-Format gilt nur fuer Port-Nodes
+    expect(execPins(N('z', 'y', { dataType: 'exec' }))).toEqual({ in: [], out: [] });
+  });
+  it('Controlflow im Unter-Flow: subflow-input startet die Exec-Kette', async () => {
+    const nodes: FlowNode[] = [
+      {
+        id: 'in',
+        type: 'subflow-input',
+        position: { x: 0, y: 0 },
+        data: { pins: [{ id: 'exec', dataType: 'exec' }] },
+      },
+      N('work', 'work', {
+        pins: [
+          { id: 'exec', kind: 'target', dataType: 'exec' },
+          { id: 'then', kind: 'source', dataType: 'exec' },
+        ],
+      }),
+      { id: 'out', type: 'subflow-output', position: { x: 0, y: 0 }, data: { dataType: 'exec' } },
+    ];
+    const engine = createEngine({
+      nodeTypes: { 'subflow-input': () => ({}), work: () => ({}), 'subflow-output': () => ({}) },
+    });
+    const l = await engine.run({
+      nodes,
+      edges: [E('in', 'work', 'exec', 'exec'), E('work', 'out', 'then', 'in')],
+    });
+    expect(short(l).filter((s) => s.endsWith(':running'))).toEqual([
+      'in:running',
+      'work:running',
+      'out:running',
+    ]);
+    expect(l.at(-1)?.type).toBe('run.end');
+  });
 });

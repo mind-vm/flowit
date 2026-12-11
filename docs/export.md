@@ -45,8 +45,9 @@ Ohne das Plugin gibt es sie nicht. Im IIFE heißt die Fabrik `Flowit.plugins.exp
   Strichelung (animierte Edges, Blueprint-Konvertierung) und Labels (Rechteck plus Text).
 - **Nodes** als Rechteck mit Rahmen, Radius und Titel (`data.label`, sonst `data.title`), einzeilig; zu lange Titel
   werden mit „…“ gekürzt. Handles in Handle-Farbe, verbundene gefüllt.
-- **Blueprint-Nodes**: Kopf in der Node-Farbe, Pin-Beschriftungen, Pins in Pinfarbe und Pinform (Kreis, Quadrat, Raute,
-  Exec-Chevron). Icons, Untertitel und Inline-Felder fehlen.
+- **Blueprint-Nodes** (auch `subflow`, `subflow-input`, `subflow-output` des Plugins `subflows`): Kopf in der Node-Farbe
+  mit Titel (`data.title`, sonst `data.label`), Pin-Beschriftungen aus den Handle-Definitionen des Node-Typs, Pins in
+  Pinfarbe und Pinform (Kreis, Quadrat, Raute, Exec-Chevron). Icons, Untertitel und Inline-Felder fehlen.
 - **Kommentar-Rahmen** (`comment`) hinter allem, mit Kopfzeile und Titel; **Reroute** als Punkt in Pinfarbe.
 - Jedes Element trägt `data-node="<id>"` bzw. `data-edge="<id>"`; Farben, Linien und Schrift stehen als Attribute im
   SVG, es braucht kein Stylesheet. Texte sind Textknoten, Benutzerdaten werden nie als Markup eingefügt.

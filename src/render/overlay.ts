@@ -80,16 +80,21 @@ export function mountOverlay(ctx: FlowContext): () => void {
     const ids = store.selectedEdgeIds.value;
     const e = ids.length === 1 ? store.edges.get(ids[0] as string) : undefined;
     const c = e && !store.connection.value && canReconnect(ctx, e.id) ? e.ends.value : null;
-    let n = 0;
+    const qs: { x: number; y: number }[] = [];
     for (const g of [gs, gt]) {
       // `fixedEnd(c, 'target')` ist das Quell-Ende und umgekehrt.
       const p = c && bounds(fixedEnd(c, g === gs ? 'target' : 'source'));
       if (!p) continue;
-      n++;
       const q = flowToScreen(p, store.viewport.value);
+      qs.push(q);
       g.setAttribute('transform', `translate(${q.x} ${q.y})`);
     }
-    grips.style.display = n === 2 ? '' : 'none';
+    const [a, b] = qs;
+    // Kurze Edge: Trefferkreise hoechstens bis zur Mitte zwischen den Griffen (je Griff die eigene Haelfte), nie
+    // kleiner als der Punkt; noch kuerzer entscheidet `interaction/reconnect.ts` nach dem naeheren Griff.
+    const r = a && b ? Math.max(5, Math.min(14, Math.hypot(a.x - b.x, a.y - b.y) / 2)) : 14;
+    for (const g of [gs, gt]) g.firstElementChild?.setAttribute('r', String(r));
+    grips.style.display = b ? '' : 'none';
     if (e) grips.dataset.id = e.id;
   });
 

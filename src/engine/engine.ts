@@ -101,14 +101,21 @@ const push = <K, V>(m: Map<K, V[]>, k: K, v: V) => {
   else m.set(k, [v]);
 };
 
-/** Exec-Pins eines Nodes aus `data.pins` (Blueprint): Eingaenge und Ausgaenge in Pin-Reihenfolge. */
+/**
+ * Exec-Pins eines Nodes: Eingaenge und Ausgaenge in Pin-Reihenfolge. Blueprint: `data.pins[]` mit `dataType: 'exec'`,
+ * Richtung aus `kind` (`source` = Ausgang, sonst Eingang). Port-Nodes des Plugins `subflows` haben Pins ohne `kind`:
+ * `subflow-input` hat nur Ausgaenge, `subflow-output` nur Eingaenge; ohne `data.pins` ist es ein Pin `out` bzw. `in`
+ * mit `data.dataType` (wie `portsOf` im Plugin).
+ */
 export function execPins(node: FlowNode): { in: string[]; out: string[] } {
   const r = { in: [] as string[], out: [] as string[] };
-  const pins = (node.data as { pins?: unknown } | undefined)?.pins;
-  if (Array.isArray(pins))
-    for (const p of pins as Pin[])
+  const d = node.data as { pins?: unknown; dataType?: unknown } | undefined;
+  const port = node.type === 'subflow-input' ? r.out : node.type === 'subflow-output' ? r.in : null;
+  if (Array.isArray(d?.pins)) {
+    for (const p of d.pins as Pin[])
       if (p && p.dataType === 'exec' && typeof p.id === 'string')
-        (p.kind === 'source' ? r.out : r.in).push(p.id);
+        (port ?? (p.kind === 'source' ? r.out : r.in)).push(p.id);
+  } else if (port && d?.dataType === 'exec') port.push(port === r.out ? 'out' : 'in');
   return r;
 }
 

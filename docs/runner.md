@@ -31,7 +31,9 @@ const result = await run.run();   // { runId, ok, error?, outputs }
 
 - **Dataflow**, wenn kein Node einen Exec-Pin hat (normale Flows). Ein Node läuft, sobald **alle verbundenen Eingänge**
   einen Wert haben; Nodes ohne eingehende Edge (Quellen) starten sofort. Unabhängige Nodes laufen parallel.
-- **Controlflow**, sobald ein Node einen Exec-Pin hat (Blueprint: Pin mit `dataType: 'exec'` in `data.pins`). Dann:
+- **Controlflow**, sobald ein Node einen Exec-Pin hat (Blueprint: Pin mit `dataType: 'exec'` in `data.pins`, Richtung
+  aus `kind`; Port-Nodes `subflow-input`/`subflow-output` des Plugins `subflows`: Pins ohne `kind`, Richtung aus dem
+  Node-Typ, Ein-Pin-Format über `data.dataType`, siehe [Exec-Pins](../tests/engine-cases/README.md#exec-pins)). Dann:
   - **Start-Nodes** sind Nodes mit Exec-Ausgang und ohne Exec-Eingang (Ereignis-Nodes). Sie starten parallel.
   - Ein Exec-Node läuft, wenn eine Exec-Edge ihn auslöst. Danach feuert er seine Exec-Ausgänge **in Pin-Reihenfolge**;
     jeder Ausgang löst seine Ziele nacheinander aus (Edges in Dokumentreihenfolge), und eine ausgelöste Kette läuft

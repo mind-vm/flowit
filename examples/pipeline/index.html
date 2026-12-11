@@ -125,7 +125,6 @@
       const e = (id, source, sourceHandle, target, targetHandle) => ({ id, source, sourceHandle, target, targetHandle });
 
       // Pins des Unter-Flow-Nodes (pflegt das Plugin subflows; hier vorbelegt, refresh() gleicht sie an).
-      // `title` zusätzlich zu `label`: der SVG-Export liest am Subflow-Node nur `data.title`.
       const prepPins = [
         { id: 'exec', kind: 'target', dataType: 'exec' },
         { id: 'rows', kind: 'target', label: 'Zeilen', dataType: 'array' },
@@ -137,7 +136,7 @@
           bp('start', 0, 0, { op: 'start', title: 'Bei Start', subtitle: 'Ereignis', color: 'blue', pins: [out('then', 'exec')] }),
           bp('source', 260, 0, { op: 'source', title: 'Quelle', subtitle: 'Bestellungen laden', color: 'azure', pins: [inp('exec', 'exec'), out('then', 'exec'), out('rows', 'array', 'Zeilen')] }),
           bp('filter', 540, 0, { op: 'filter', title: 'Filtern', subtitle: 'Betrag ≥ Minimum', color: 'cyan', pins: [inp('exec', 'exec'), inp('rows', 'array', 'Zeilen'), inp('min', 'number', 'Minimum'), out('then', 'exec'), out('rows', 'array', 'Zeilen')], fields: [{ pin: 'min', kind: 'number' }], values: { min: 50 } }),
-          { id: 'prep', type: 'subflow', position: { x: 900, y: 0 }, data: { flowId: 'prepare', label: 'Aufbereiten', title: 'Aufbereiten', color: 'purple', pins: prepPins } },
+          { id: 'prep', type: 'subflow', position: { x: 900, y: 0 }, data: { flowId: 'prepare', label: 'Aufbereiten', color: 'purple', pins: prepPins } },
           bp('aggr', 540, 240, { op: 'aggregate', title: 'Aggregieren', subtitle: 'Summe je Region', color: 'orange', pins: [inp('exec', 'exec'), inp('rows', 'array', 'Zeilen'), out('then', 'exec'), out('sums', 'object', 'Summen'), out('total', 'number', 'Gesamt')] }),
           bp('output', 900, 240, { op: 'output', title: 'Ausgabe', subtitle: 'Bericht', color: 'green', pins: [inp('exec', 'exec'), inp('sums', 'object', 'Summen'), inp('total', 'number', 'Gesamt')] }),
         ],
@@ -155,18 +154,17 @@
         ],
       };
 
-      // In-Memory-Ablage des Hosts: ein FlowJSON je Unter-Flow. Die Ein-/Ausgangs-Pins tragen zusätzlich `kind`, damit
-      // die Engine ihre Exec-Pins erkennt (das Plugin subflows leitet die Richtung aus dem Node-Typ ab, die Engine nur
-      // aus `data.pins[].kind`).
+      // In-Memory-Ablage des Hosts: ein FlowJSON je Unter-Flow. Die Ein-/Ausgangs-Pins brauchen kein `kind`: die Richtung
+      // folgt aus dem Node-Typ (`subflow-input` nur Ausgänge, `subflow-output` nur Eingänge), auch für die Engine.
       const docs = {
         prepare: {
           version: 1,
           viewport: { x: 0, y: 0, zoom: 1 },
           nodes: [
-            { id: 'in', type: 'subflow-input', position: { x: 0, y: 40 }, data: { label: 'Eingang', pins: [{ id: 'exec', kind: 'source', dataType: 'exec' }, { id: 'rows', kind: 'source', label: 'Zeilen', dataType: 'array' }] } },
+            { id: 'in', type: 'subflow-input', position: { x: 0, y: 40 }, data: { label: 'Eingang', pins: [{ id: 'exec', dataType: 'exec' }, { id: 'rows', label: 'Zeilen', dataType: 'array' }] } },
             bp('norm', 240, 160, { op: 'normalize', title: 'Normalisieren', subtitle: 'Region, Cent', color: 'teal', pins: [inp('rows', 'array', 'Zeilen'), out('out', 'array', 'Zeilen')] }),
             bp('enrich', 500, 20, { op: 'enrich', title: 'Anreichern', subtitle: 'Netto berechnen', color: 'indigo', pins: [inp('exec', 'exec'), inp('rows', 'array', 'Zeilen'), out('then', 'exec'), out('out', 'array', 'Zeilen')] }),
-            { id: 'out', type: 'subflow-output', position: { x: 780, y: 40 }, data: { label: 'Ausgang', pins: [{ id: 'then', kind: 'target', dataType: 'exec' }, { id: 'out', kind: 'target', label: 'Zeilen', dataType: 'array' }] } },
+            { id: 'out', type: 'subflow-output', position: { x: 780, y: 40 }, data: { label: 'Ausgang', pins: [{ id: 'then', dataType: 'exec' }, { id: 'out', label: 'Zeilen', dataType: 'array' }] } },
           ],
           edges: [
             e('s1', 'in', 'exec', 'enrich', 'exec'),

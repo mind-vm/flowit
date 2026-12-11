@@ -1,7 +1,8 @@
 /**
  * Reconnect (P39, FL-62): ein Ende einer bestehenden Edge auf ein anderes Handle umhaengen.
  *
- * - Griffe zeichnet `render/overlay.ts` an beiden Enden der (einzigen) ausgewaehlten Edge; Ziehen an einem Griff
+ * - Griffe zeichnet `render/overlay.ts` an beiden Enden der (einzigen) ausgewaehlten Edge (bei kurzen Edges mit
+ *   kleineren Trefferkreisen, bei ueberlappenden gewinnt der naehere Griff); Ziehen an einem Griff
  *   ist eine Pane-Geste (Overlay liegt ueber der Flaeche), Treffer wie beim Verbinden (`findTarget`, Fangradius
  *   ueber den Spatial Index), Vorschau ueber `store.connection` (das feste Ende ist `from`).
  * - Loslassen auf gueltigem Handle: EIN ChangeSet (`edge.remove` der per `replaceOnMax` ersetzten Edges, dann
@@ -200,7 +201,13 @@ export const reconnect: Interaction = (ctx) => {
   // Griff-Geste direkt am Overlay, nicht ueber den Pointer-Arbiter: der saehe einen Pane-Tap und leerte die Auswahl
   // (doppeltes `selectionchange`). `stopPropagation` haelt den Root-Listener des Arbiters heraus.
   const onDown = (e: PointerEvent) => {
-    const g = gripOf(e.target);
+    let g = gripOf(e.target);
+    // Ueberlappende Griffe (sehr kurze Edge): der naehere Punkt gewinnt, nicht der oben liegende.
+    const dist = (x: Element) => {
+      const r = (x.lastElementChild as Element).getBoundingClientRect();
+      return Math.hypot(r.x + r.width / 2 - e.clientX, r.y + r.height / 2 - e.clientY);
+    };
+    for (const o of g?.parentNode?.children ?? []) if (g && dist(o) < dist(g)) g = o as SVGGElement;
     const id = g ? gripEdge(g) : '';
     if (!g || e.button || !canReconnect(ctx, id)) return;
     e.stopPropagation();

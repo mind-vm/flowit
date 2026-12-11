@@ -1,0 +1,260 @@
+{
+  "name": "controlflow: Exec-Pins an Subflow-Ein-/Ausgängen",
+  "description": "Port-Nodes des Plugins subflows: Pins ohne kind; subflow-input hat nur Ausgänge, subflow-output nur Eingänge, Ein-Pin-Format über data.dataType (Handle out bzw. in).",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "in",
+        "type": "subflow-input",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "label": "Eingang",
+          "pins": [
+            {
+              "id": "exec",
+              "dataType": "exec"
+            },
+            {
+              "id": "x",
+              "dataType": "number"
+            }
+          ]
+        }
+      },
+      {
+        "id": "val",
+        "type": "subflow-input",
+        "position": {
+          "x": 0,
+          "y": 200
+        },
+        "data": {
+          "op": "const",
+          "label": "Wert",
+          "dataType": "number"
+        }
+      },
+      {
+        "id": "show",
+        "type": "blueprint",
+        "position": {
+          "x": 200,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "show",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ]
+        }
+      },
+      {
+        "id": "ret",
+        "type": "subflow-output",
+        "position": {
+          "x": 400,
+          "y": 0
+        },
+        "data": {
+          "op": "sink",
+          "label": "Fertig",
+          "dataType": "exec"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "in",
+        "sourceHandle": "exec",
+        "target": "show",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "e2",
+        "source": "val",
+        "sourceHandle": "out",
+        "target": "show",
+        "targetHandle": "value"
+      },
+      {
+        "id": "e3",
+        "source": "show",
+        "sourceHandle": "then",
+        "target": "ret",
+        "targetHandle": "in"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {
+    "val": {
+      "value": 7
+    }
+  },
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "in",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "in",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "in",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "val",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "val",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "val",
+      "handle": "out",
+      "value": 7
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "val",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "show",
+      "handle": "out",
+      "value": 7
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e3",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "ret",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "ret",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "ret",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e3",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

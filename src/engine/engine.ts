@@ -9,6 +9,7 @@
  *   ein Exec-Ausgang loest seine Ziele der Reihe nach aus (Tiefe zuerst); Daten-Eingaenge werden bei Bedarf gezogen,
  *   reine Nodes (ohne Exec-Pin) dabei hoechstens einmal je Lauf ausgewertet.
  * - Zyklen (Daten und Exec) werden vor dem Start abgelehnt.
+ * - `ctx.warn` (FL-87): Endstatus `warning` statt `done`, sonst wie `done` (Ausgaenge, Exec-Ausgaenge, Edge-Ende).
  * Die Konformitaetsfaelle `tests/engine-cases/*.json` sind die Spezifikation (auch fuer eine Go-Engine).
  */
 
@@ -30,6 +31,11 @@ export interface EngineContext {
   message(text: string): void;
   /** Freies Protokoll an `onLog` (nicht im Laufprotokoll). */
   log(...args: unknown[]): void;
+  /**
+   * Warnung (FL-87): Endet der Node ohne Fehler, endet er mit `warning` statt `done` (`message` = letzte Warnung);
+   * Ausgaenge fliessen normal weiter. Jede Warnung geht zusaetzlich an `onLog` (`['warning', text]`).
+   */
+  warn(text: string): void;
 }
 
 /**
@@ -240,6 +246,7 @@ export function createEngine(options: EngineOptions): Engine {
       running++;
       set(id, 'running');
       const live = () => !ended && status.get(id) === 'running';
+      let warned: string | undefined;
       const ctx: EngineContext = {
         node,
         runId,
@@ -252,6 +259,10 @@ export function createEngine(options: EngineOptions): Engine {
           if (live()) set(id, 'running', { message: String(text) });
         },
         log: (...args) => o.onLog?.(id, args),
+        warn: (text) => {
+          o.onLog?.(id, ['warning', String(text)]);
+          if (live()) warned = String(text);
+        },
       };
       let out: Out;
       try {
@@ -273,7 +284,8 @@ export function createEngine(options: EngineOptions): Engine {
       for (const h of Object.keys(out).sort(byCode))
         if (out[h] !== undefined && !exe.includes(h))
           emit({ type: 'node.output', runId, id, handle: h, value: out[h] });
-      set(id, 'done');
+      if (warned === undefined) set(id, 'done');
+      else set(id, 'warning', warned ? { message: warned } : undefined);
       settle(id, true);
       return out;
     };

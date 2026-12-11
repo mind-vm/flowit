@@ -55,6 +55,47 @@ describe('Engine', () => {
     expect(logs).toEqual(['w', 'hallo', 1]);
   });
 
+  it('ctx.warn: letzte Warnung gilt, alle an onLog; Werfen nach Warnung ist error (FL-87)', async () => {
+    const logs: unknown[] = [];
+    const engine = createEngine({
+      nodeTypes: {
+        twice: (_i, ctx) => {
+          ctx.warn('eins');
+          ctx.warn('zwei');
+          return 1;
+        },
+        boom: (_i, ctx) => {
+          ctx.warn('vorher');
+          throw new Error('kaputt');
+        },
+      },
+    });
+    const msgs = await engine.run(
+      { nodes: [N('t', 'twice'), N('b', 'boom')], edges: [] },
+      { onLog: (id, a) => logs.push(id, ...a) },
+    );
+    const st = msgs.filter((m) => m.type === 'node.status');
+    expect(st).toContainEqual(
+      expect.objectContaining({ id: 't', status: 'warning', message: 'zwei' }),
+    );
+    expect(st).toContainEqual(
+      expect.objectContaining({ id: 'b', status: 'error', message: 'kaputt' }),
+    );
+    expect(st.filter((m) => m.status === 'warning')).toHaveLength(1);
+    expect(logs).toEqual([
+      't',
+      'warning',
+      'eins',
+      't',
+      'warning',
+      'zwei',
+      'b',
+      'warning',
+      'vorher',
+    ]);
+    expect(msgs.at(-1)).toMatchObject({ type: 'run.error', message: 'failed: b' });
+  });
+
   it('vorgegebene runId (Runner, P49) steht in jeder Nachricht und im Kontext', async () => {
     const seen: string[] = [];
     const engine = createEngine({

@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -239,5 +241,57 @@ func TestExecPinsAndCycles(t *testing.T) {
 	edges := []flowjson.Edge{{Source: "a", Target: "b"}, {Source: "b", Target: "a"}, {Source: "s", Target: "s"}, {Source: "c", Target: "x"}}
 	if c := engine.CycleNodes(nodes, edges); !reflect.DeepEqual(c, []string{"a", "b", "s"}) {
 		t.Fatalf("Zyklus %v", c)
+	}
+}
+
+func TestWarnLastMessageLogAndErrorWins(t *testing.T) {
+	var mu sync.Mutex
+	var logs []string
+	e := engine.New(engine.NodeTypes{
+		"twice": func(c engine.Ctx, _ engine.Values) (engine.Values, error) {
+			c.Warn("eins")
+			c.Warn("zwei")
+			return engine.Values{"out": 1}, nil
+		},
+		"boom": func(c engine.Ctx, _ engine.Values) (engine.Values, error) {
+			c.Warn("vorher")
+			return nil, errors.New("kaputt")
+		},
+	})
+	flow := parseFlow(t, `{"version":1,"nodes":[
+  {"id":"t","type":"default","position":{"x":0,"y":0},"data":{"op":"twice"}},
+  {"id":"b","type":"default","position":{"x":0,"y":0},"data":{"op":"boom"}}
+],"edges":[]}`)
+	msgs, err := e.Run(context.Background(), flow, engine.RunOptions{OnLog: func(id string, args []any) {
+		mu.Lock()
+		defer mu.Unlock()
+		logs = append(logs, fmt.Sprint(append([]any{id}, args...)...))
+	}})
+	var re *engine.RunError
+	if !errors.As(err, &re) || re.Message != "failed: b" {
+		t.Fatalf("Ende: %v", err)
+	}
+	warnings := 0
+	for _, m := range msgs {
+		if m.Type != engine.TypeNodeStatus {
+			continue
+		}
+		if m.Status == engine.StatusWarning {
+			warnings++
+			if m.ID != "t" || m.Message != "zwei" {
+				t.Errorf("Warnung: %+v", m)
+			}
+		}
+		if m.ID == "b" && m.Status == engine.StatusError && m.Message != "kaputt" {
+			t.Errorf("Fehler: %+v", m)
+		}
+	}
+	if warnings != 1 {
+		t.Errorf("%d warning-Status, erwartet 1", warnings)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(logs) != 3 {
+		t.Errorf("OnLog: %v", logs)
 	}
 }

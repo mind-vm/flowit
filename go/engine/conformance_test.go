@@ -364,7 +364,8 @@ func checkCase(c engineCase, exp, raw []msg, steps int) []string {
 		var ce, ca int
 		if has(pins[e.Source].Out, e.SourceHandle) {
 			ce, ca = at(func(m msg) bool {
-				return m.str("type") == engine.TypeNodeStatus && m.str("id") == e.Source && m.str("status") == engine.StatusDone
+				return m.str("type") == engine.TypeNodeStatus && m.str("id") == e.Source &&
+					(m.str("status") == engine.StatusDone || m.str("status") == engine.StatusWarning)
 			})
 		} else {
 			ce, ca = at(func(m msg) bool {

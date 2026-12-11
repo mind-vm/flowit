@@ -102,7 +102,8 @@ that end (same snapping and rules as connecting, one ChangeSet `edge.update`, wi
 removed in the same ChangeSet). Invalid handle: `connectreject`, edge unchanged. Dropped in empty space: option
 `reconnectToEmpty` (`'cancel'` keeps the edge, `'delete'` deletes it via `beforedelete`, `'palette'` opens the Blueprint search
 menu and the new node gets the dragged end). Escape cancels. Keyboard: select one edge, `R` grabs the target end, `Shift+R` the
-source end, arrow keys / Tab pick the next valid handle (announced), Enter confirms, Escape cancels. No grips when `readonly`,
+source end, arrow keys / Tab pick the next valid handle (by distance, announced; culled nodes that were never mounted count too, their
+handles are estimated from the node type's `handles` and the node is mounted by `ensureVisible`), Enter confirms, Escape cancels. No grips when `readonly`,
 `edgesReconnectable: false` or the edge has `reconnectable: false`. Events `reconnectstart`, `reconnect`, `reconnectend` (section 6).
 Viewport: `setViewport(v, { duration })`, `zoomIn()`, `zoomOut()`, `zoomTo(z)`, `fitView(opts)`,
 `ensureVisible(id, { focus, padding, duration })` (pans minimally, mounts the node when culled), `screenToFlow(p)`,
@@ -273,8 +274,8 @@ trigger filters in brackets (they need eval); attach a plain `addEventListener` 
 
 Install: `createFlow(el, { plugins: [p1, p2] })` or `flow.use(p)` (returns uninstall). IIFE: `Flowit.plugins.<camelName>.<factory>()`;
 ESM: named exports. Web component: tokens in `plugins="..."` (kebab-case, options in `<script type="application/json" data-plugin-options>{"minimap":{"position":"top-right"}}</script>`).
-Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout`, plus attribute `blueprint`.
-Not available as token (JS only): `node-toolbar`, `comment`, `export`, custom `items` of `context-menu`, `palette` of blueprint.
+Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout routing export`, plus attribute `blueprint`.
+Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `context-menu`, `palette` of blueprint.
 
 - `controls({ position: 'bottom-left', showZoom, showFitView, showLock, orientation: 'vertical'|'horizontal', showLayout, fitViewOptions, labels })`:
   zoom +/-, fit view, lock (toggles `readonly`); `showLayout: true` adds an "Arrange" button (needs `layout`).
@@ -303,7 +304,8 @@ Not available as token (JS only): `node-toolbar`, `comment`, `export`, custom `i
   channel; label at the middle of the longest segment. API `refresh()` (reroute all, e.g. after node content grew without a change), `pending`.
   While dragging, only the edges of the dragged nodes reroute; edges blocked by a moved node reroute after release, in idle chunks.
   At `lod` level `far`, without a route, or with more than `maxObstacles` nodes in the search area it draws `smoothstep`. Paths are
-  runtime state, never in FlowJSON. JS only (no web component token). Details: docs/routing.md.
+  runtime state, never in FlowJSON. Web component: token `routing` plus attribute `default-edge-type="orthogonal"` (or `type` per edge);
+  options via data-plugin-options `{ "routing": { "radius": 0 } }`. Details: docs/routing.md.
 - `format`: no editor behavior; carries `validate`, `graph`, `layoutGraph` (also on `Flowit.*`).
 - `export`: `exporter({ area, padding, scale, background, theme, includeStatus, pixelRatio, maxPixels })`: adds `flow.toSVG()`,
   `flow.toSVGString()`, `flow.toPNG()`, `flow.download(name)` (section 8.3). The factory is `exporter` (`export` is a reserved word).
@@ -383,7 +385,9 @@ await flow.download('flow.png');                                          // nam
   `api.text(x, y, content, attrs?)`, `api.token('--flowit-node-bg')` (computed value in the export theme), `api.rect`. The plugin
   finds every registered type through `ctx.nodeType` (`nodeTypes` option or `flow.registerNodeType`, before or after install); handles are still drawn by the export.
 - PNG rasterizes the SVG via `Image` + canvas: no tainting (`getImageData` works). Page-only web fonts fall back to the next font.
-- JS only (no web component token). API also on the plugin object.
+- Web component: token `export` (loaded on demand with the core file), methods on the element: `el.toSVG(opts)`, `el.toSVGString(opts)`,
+  `el.toPNG(opts)`, `el.download(name, opts)`; defaults via data-plugin-options `{ "export": { "theme": "light" } }`. Without the token
+  `toSVG`/`toSVGString` return `undefined`, `toPNG`/`download` reject. API also on the plugin object.
 
 ### 8.4 Writing a plugin
 
@@ -441,11 +445,12 @@ Attributes:
 - `aria-label`: label of the editor.
 - `culling`: `auto` (default), `on`, `off`.
 - `layout-direction`: `LR`, `RL`, `TB`, `BT` for plugin `layout`.
+- `default-edge-type`: edge type for edges without `type` (option `defaultEdgeType`), e.g. `orthogonal` with token `routing`, or `smoothstep`.
 Language follows `lang` of the element or an ancestor.
 
 Children: start document as `<script type="application/json">` (no nonce needed, never executed), pin types `data-pin-types`, plugin options
 `data-plugin-options` (keyed by token). Properties: `value` (FlowJSON object or string; get/set), `flow` (Flow instance, `null` until attached), `nodeTypes`,
-`messages` (rebuilds), `readonly`. Status methods when `status` is on. The element builds after parsing; setting an observed attribute rebuilds it from the current document.
+`messages` (rebuilds), `readonly`. Status methods when `status` is on; `toSVG`, `toSVGString`, `toPNG`, `download` when `export` is on. The element builds after parsing; setting an observed attribute rebuilds it from the current document.
 Form use: the hidden input `name` always has the current JSON (it is submitted with the form); read it with `new FormData(form).get('flow')`.
 
 ## 10. Theming
@@ -520,7 +525,7 @@ doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; 
 6. State kept in the DOM of a node: lost when culling unmounts it. Keep it in `node.data` (`ctx.setData`).
 7. `updateNode(id, { data })` replaces the whole `data`; use `updateNodeData(id, patch)` for a merge.
 8. Saving on every `changes` event: drags fire transient sets per frame. Check `!transient` (and `origin === 'user'` if wanted), or use the web component `change` event.
-9. Calling `flow.layout`/`flow.setNodeStatus`/`flow.toPNG` without the plugin: they do not exist. Install `layout()` / `status()` / `exporter()` first (or tokens `layout` / `status`).
+9. Calling `flow.layout`/`flow.setNodeStatus`/`flow.toPNG` without the plugin: they do not exist. Install `layout()` / `status()` / `exporter()` first (or tokens `layout` / `status` / `export`).
 10. Plugin script before the core, or core and plugin files from different builds: install fails. Core first, same build.
 11. Plugin/web component loaded after the page needs it, without `defer` ordering: use `defer` for all Flowit scripts, in order.
 12. Querying node elements with `querySelector` in big flows: culled nodes are not in the DOM. Use `flow.getNodes()` or `flow.ensureVisible(id)`.

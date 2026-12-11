@@ -10,6 +10,7 @@
  */
 
 import { createFlow } from '../flow.ts';
+import type { ExportApi } from '../plugins/export/index.ts';
 import type { StatusApi } from '../plugins/status/index.ts';
 import type {
   BlueprintOptions,
@@ -38,7 +39,11 @@ const PLUGIN_TOKENS = [
   'node-resizer',
   'status',
   'layout',
+  'routing',
+  'export',
 ] as const;
+/** Fabriken, die nicht wie ihr Token heissen (`export` ist ein reserviertes Wort). */
+const FACTORY_NAMES: Record<string, string> = { export: 'exporter' };
 /** Fabrik fuer ein Plugin-Token: `pluginFactories`, sonst `Flowit.plugins.<camel>.<camel>` (IIFE). */
 const factoryOf = (token: string): PluginFactory | undefined => {
   const key = camel(token);
@@ -46,7 +51,7 @@ const factoryOf = (token: string): PluginFactory | undefined => {
     .Flowit?.plugins;
   return (FlowitEditorElement.pluginFactories?.[token] ??
     FlowitEditorElement.pluginFactories?.[key] ??
-    global?.[key]?.[key]) as PluginFactory | undefined;
+    global?.[key]?.[FACTORY_NAMES[token] ?? key]) as PluginFactory | undefined;
 };
 const camel = (s: string) => s.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase());
 /** CSS-Laengen fuer `height`, wenn `CSS.supports` fehlt. */
@@ -113,6 +118,7 @@ const OBSERVED = [
   'reconnect-to-empty',
   'culling',
   'layout-direction',
+  'default-edge-type',
 ];
 
 const EMPTY: FlowJSON = { version: 1, nodes: [], edges: [], viewport: { x: 0, y: 0, zoom: 1 } };
@@ -196,6 +202,26 @@ export class FlowitEditorElement extends HTMLElement {
     ...a: Parameters<StatusApi['showValidation']>
   ): ReturnType<StatusApi['showValidation']> | undefined {
     return (this.#flow as Partial<StatusApi> | null)?.showValidation?.(...a);
+  }
+
+  /** Plugin `export` (Token `export`): Methoden des Flows; ohne Plugin oder Flow `undefined` bzw. Fehler. */
+  toSVG(...a: Parameters<ExportApi['toSVG']>): SVGSVGElement | undefined {
+    return (this.#flow as Partial<ExportApi> | null)?.toSVG?.(...a);
+  }
+  toSVGString(...a: Parameters<ExportApi['toSVGString']>): string | undefined {
+    return (this.#flow as Partial<ExportApi> | null)?.toSVGString?.(...a);
+  }
+  toPNG(...a: Parameters<ExportApi['toPNG']>): Promise<Blob> {
+    const f = (this.#flow as Partial<ExportApi> | null)?.toPNG;
+    return f
+      ? f(...a)
+      : Promise.reject(new Error('[flowit] <flowit-editor>: Plugin "export" fehlt'));
+  }
+  download(...a: Parameters<ExportApi['download']>): Promise<void> {
+    const f = (this.#flow as Partial<ExportApi> | null)?.download;
+    return f
+      ? f(...a)
+      : Promise.reject(new Error('[flowit] <flowit-editor>: Plugin "export" fehlt'));
   }
 
   /** Aktuelles Dokument (FlowJSON). Setzen laedt es (JSON-String oder Objekt). */
@@ -401,6 +427,9 @@ export class FlowitEditorElement extends HTMLElement {
     // `reconnect-to-empty="cancel|delete|palette"` (P39); andere Werte = Default `cancel`.
     const rte = this.getAttribute('reconnect-to-empty');
     if (rte === 'delete' || rte === 'palette') opts.reconnectToEmpty = rte;
+    // `default-edge-type="orthogonal"` (mit Token `routing`), `smoothstep`, ...; Edges ohne `type` zeichnen so.
+    const det = this.getAttribute('default-edge-type')?.trim();
+    if (det) opts.defaultEdgeType = det;
     if (this.#messages) opts.messages = this.#messages;
     const plugins = this.#plugins();
 

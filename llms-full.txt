@@ -461,6 +461,8 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
   as back channel for stop/step/resume), `'websocket'` (sends `{ type: 'run', flow, inputs, step }`, then `{ type: 'stop'|'step'|'resume', runId }`),
   or a function `(req, sink) => ({ stop, step, resume, close })` with `sink.message(m)`, `sink.fail(reason)` (e.g. a Worker).
 - Events on the flow (typed in `FlowEventMap`): `runmessage` (each RunMessage), `runstatechange` (`{ state, prev, runId }`).
+- With `subflows`: run status is shown only on the level where the run started; switching levels during or after a run keeps it
+  and restores it on return (no own bookkeeping needed). Switching levels stays allowed while running.
 - Web component: token `runner` (implies `status`; transport `local` also loads `engine`), property `engineNodeTypes = { op: (inputs, ctx) => … }`
   (read on every run), methods `run(inputs?)`, `step(inputs?)`, `stop()`, getter `runState`; JSON options under `runner` in `data-plugin-options`
   (`transport: 'local'|'sse'|'websocket'`, `url`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`). Events `flowit:runmessage`, `flowit:runstatechange`.

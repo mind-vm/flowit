@@ -56,6 +56,10 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   ist Teil des Cores (ca. 30,0 bzw. 31,2 kB). CSS- und Plugin-Grenzen unverändert.
 
 ### Behoben
+- Plugin `runner` mit `subflows`: Ein Ebenenwechsel während eines Laufs verlor den Status der Ebene des Laufs, und
+  Nachrichten landeten auf Nodes gleicher ID im Unter-Flow. Der Runner merkt sich den Status je Node/Edge, zeigt ihn nur auf
+  der Ebene des Laufs und stellt ihn bei `subflowenter`/`subflowleave` wieder her (P45a). Die Demo `pipeline` braucht dafür
+  keinen eigenen Mitschnitt des Hauptablaufs mehr.
 - Reconnect per Tastatur (`R`/`Shift+R`, Pfeile/Tab): Nodes, die das Culling nie gemountet hat, fehlten als Kandidaten.
   Ihre Handles werden jetzt aus den Deklarationen des Node-Typs (`handles`, Seite) und der Node-Größe geschätzt; der
   angesteuerte Node wird über `ensureVisible` gemountet, die Markierung folgt nach dem Mounten.

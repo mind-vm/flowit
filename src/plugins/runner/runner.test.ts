@@ -5,6 +5,7 @@ import type { RunMessage } from '../../engine/protocol.ts';
 import { createFlow } from '../../flow.ts';
 import type { FlowEdge, FlowNode } from '../../types.ts';
 import { type FlowWithStatus, status } from '../status/index.ts';
+import { subflows } from '../subflows/index.ts';
 import { type RunnerOptions, type RunnerState, runner } from './index.ts';
 
 const N = (id: string, op: string, data: Record<string, unknown> = {}): FlowNode => ({
@@ -101,6 +102,37 @@ describe('runner (local)', () => {
     gate?.();
     await p2;
     expect(ro()).toBe('true');
+  });
+
+  it('Ebenenwechsel waehrend des Laufs: Status nur auf der Ebene des Laufs, beim Zurueckkehren wiederhergestellt', async () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const sub = {
+      version: 1 as const,
+      viewport: { x: 0, y: 0, zoom: 1 },
+      nodes: [N('w', 'const')], // gleiche ID wie im Hauptablauf: darf keinen Status bekommen
+      edges: [],
+    };
+    const sf = subflows({ resolve: () => structuredClone(sub), fitView: false });
+    const r = runner({ engine });
+    const flow = createFlow(host, {
+      nodes: [N('a', 'const', { values: { value: 1 } }), N('w', 'wait')],
+      edges: [E('a', 'w')],
+      plugins: [status(), sf, r],
+    }) as FlowWithStatus;
+    const p = r.run();
+    await tick();
+    expect(flow.getStatus('w').status).toBe('running');
+    expect(await sf.enter('S')).toBe(true);
+    expect(flow.getStatus('w').status).toBe('idle');
+    gate?.();
+    expect((await p).ok).toBe(true);
+    expect(flow.getStatus('w').status).toBe('idle');
+    expect(await sf.leave()).toBe(true);
+    expect(flow.getStatus('a').status).toBe('done');
+    expect(flow.getStatus('w').status).toBe('done');
+    expect(flow.getStatus('a-w').status).toBe('done');
+    flow.destroy();
   });
 
   it('stop und Einzelschritt', async () => {

@@ -211,9 +211,9 @@
           ? n.data.pins.map((p) => ({ inner: p.id, outer: p.id }))
           : [{ inner: n.type === 'subflow-input' ? 'out' : 'in', outer: n.id }];
 
-      // Status der Ebenen (Laufzustand ist nicht im Dokument und geht beim Ebenenwechsel verloren): je Flow-ID mitschreiben
-      // und beim Wechsel wieder anzeigen.
-      const shown = { root: null };
+      // Status der Unter-Flows, die die zweite Engine rechnet (Laufzustand ist nicht im Dokument): je Flow-ID mitschreiben
+      // und beim Wechsel wieder anzeigen. Den Hauptablauf stellt das Plugin runner selbst wieder her.
+      const shown = {};
       const recorder = () => ({ nodes: {}, edges: {} });
       const record = (rec, m, badge) => {
         if (m.type === 'node.status') rec.nodes[m.id] = { status: m.status, message: m.message, progress: m.progress, badge: rec.nodes[m.id]?.badge };
@@ -331,7 +331,6 @@
         lockWhileRunning: true,
         outputBadge: badgeOf,
         onMessage: (m) => {
-          record(shown.root, m, badgeOf);
           log.textContent += `${JSON.stringify({ ...m, runId: undefined })}\n`;
           $('count').textContent = String(log.textContent.split('\n').length - 1);
         },
@@ -406,8 +405,7 @@
         $('count').textContent = '0';
         result.textContent = '…';
         result.className = '';
-        shown.root = recorder();
-        for (const k of Object.keys(shown)) if (k !== 'root') delete shown[k];
+        for (const k of Object.keys(shown)) delete shown[k];
       };
       const atRoot = () => sf.path().length === 1;
       $('run').addEventListener('click', () => { begin(); run.run().then(done); });

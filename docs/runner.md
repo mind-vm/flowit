@@ -137,6 +137,12 @@ Der Runner braucht das Plugin `status` (sonst wirft `run()` einen Fehler mit Hin
 Nachrichten mit fremder `runId` und ungültige Nachrichten verwirft er. Schickt er einen Lauf ab, geht `flow.toJSON()` an
 die Engine; Änderungen danach wirken erst im nächsten Lauf.
 
+**Mit `subflows`:** Der Runner merkt sich den Status seines Laufs je Node und Edge. Angezeigt wird er nur auf der Ebene,
+auf der der Lauf gestartet wurde; wechselt man während (oder nach) dem Lauf in einen Unter-Flow, entfernt er seine Status
+dort (gleiche IDs bekommen keinen fremden Status) und stellt sie beim Zurückkehren wieder her, auch den Endstand eines
+inzwischen beendeten Laufs. Nachrichten, die unterwegs eintreffen, landen im gemerkten Stand. Der Wechsel bleibt erlaubt
+(`lockWhileRunning` sperrt nur das Bearbeiten).
+
 **Events** am Flow (in `FlowEventMap` seit P45a, typisiert): `runmessage` (jede gültige `RunMessage`) und
 `runstatechange` (`{ state, prev, runId }`; beim Wechsel auf `running` ist `runId` noch `undefined`, die ID kommt mit
 `run.start`). `RunnerEventMap` bleibt als veralteter Alias.

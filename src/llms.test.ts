@@ -99,7 +99,7 @@ describe('Skill', () => {
     const md = read('skills/flowit/reference/recipes.md');
     const page = read('examples/agent-recipes/index.html').replace(/\s+/g, ' ');
     const blocks = [...md.matchAll(/```js\n([\s\S]*?)```/g)].map((m) => m[1] as string);
-    expect(blocks.length).toBe(7);
+    expect(blocks.length).toBe(8);
     for (const b of blocks) {
       for (const line of b.split('\n').map((l) => l.trim().replace(/\s+/g, ' '))) {
         if (line && !line.startsWith('//')) expect(page, line).toContain(line);

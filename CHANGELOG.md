@@ -5,7 +5,7 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## Unveröffentlicht
 
-Etappe 3 (P38: Verträge, P39: Reconnect), siehe `docs/plan-etappe3.md`.
+Etappe 3 (P38: Verträge, P39: Reconnect, P41: Routing), siehe `docs/plan-etappe3.md`.
 
 ### Neu
 - Edge umhängen per Bedienung (P39, FL-62): die ausgewählte Edge hat an beiden Enden Griffe; Ziehen auf ein anderes
@@ -14,7 +14,14 @@ Etappe 3 (P38: Verträge, P39: Reconnect), siehe `docs/plan-etappe3.md`.
   (Ziel-Ende) bzw. `Shift+R` (Quell-Ende), Pfeiltasten/Tab wählen, Enter bestätigt, Ansage über die Live-Region.
   Events `reconnectstart`, `reconnect`, `reconnectend` werden ausgelöst. Neue Optionen `edgesReconnectable` (Default
   `true`) und `reconnectToEmpty` (`'cancel'` Default, `'delete'`, `'palette'`: Blueprint-Suchmenü, der neue Node bekommt
-  das gezogene Ende); Web-Component-Attribut `reconnect-to-empty`. Demo `examples/reconnect/`, Rezept (g) im Skill.
+  das gezogene Ende); Web-Component-Attribut `reconnect-to-empty`. Demo `examples/reconnect/`, Rezept (h) im Skill.
+- Plugin `routing` (P41): Edge-Type `orthogonal` mit rechtwinkligen Pfaden, die Nodes ausweichen (A* auf einem dünnen
+  Gitter, Knickkosten, abgerundete Ecken, Auffächern paralleler Edges), Label mittig auf dem längsten Segment. Beim
+  Ziehen routen nur die Edges der gezogenen Nodes; verdeckte Edges folgen nach dem Loslassen gestückelt im Leerlauf.
+  Bei LOD `far` gilt `smoothstep`. Optionen `padding`, `radius`, `bendPenalty`, `spread`, `name`, `maxObstacles`; API
+  `refresh()`. Demo `examples/routing/`, Doku `docs/routing.md`, Rezept (g).
+- `flow.registerEdgeType(name, type)` (P41, Vertragsergänzung): Plugins registrieren Edge-Types; vorhandene Edges dieses
+  Typs (auch über `defaultEdgeType`) zeichnen sofort neu.
 - Edges umhängen per `flow.updateEdge(id, { source, sourceHandle, target, targetHandle })` (FL-61): ID, `data`, Label,
   Auswahl und Status bleiben, Undo ist ein Schritt. Der Store prüft neue Endpunkte wie beim Verbinden und verwirft
   ungültige mit einer Konsolenwarnung. Pfad, Index und `is-connected`-Markierung der Handles folgen.

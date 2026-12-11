@@ -3,7 +3,10 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
-## Unveröffentlicht
+## 0.4.0 – 2026-12-11
+
+Etappe 3, zweiter Teil (P42: Subflows, P43: Laufprotokoll, Runner und Referenz-Engine, P44: Demo Pipeline, P45: Web
+Component und Events), siehe `docs/plan-etappe3.md`.
 
 ### Neu
 - Demo `examples/pipeline/` (P44): Etappe 3 im Zusammenspiel. Datenpipeline als Blueprint (Quelle → Filtern →

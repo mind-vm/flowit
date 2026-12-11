@@ -397,7 +397,7 @@ export interface BlueprintNodeData {
 | FL-29 | Core-Budget darf für die Texte auf bis zu 24 kB gzip steigen (`scripts/size.mjs`), bleibt aber schlank: kompakte Texttabellen, Englisch Default, Deutsch als zweite Tabelle; Plugins tragen ihre eigenen Texte im Plugin-Bundle. | Teamlead, 10.12.2026 |
 | FL-30 | Sprache = `lang` des nächsten Vorfahren (bzw. Option `locale` bei `createFlow`), Default Englisch; nur `en`/`de`; eigene Texte per Option `messages` überschreibbar. Die Demos unter `examples/` setzen `<html lang="de">`. Das native `change`-Event der Web Component feuert nur für nicht-transiente Änderungen (für `hx-trigger="change"` ohne eval-Filter). | Teamlead, 10.12.2026 |
 | FL-31..FL-43 | Etappe 2 (Culling, Spatial Index, LOD, Budgets, Blueprint-Palette, Reroute, Kommentar-Rahmen): siehe [plan-etappe2.md](plan-etappe2.md) Kap. 2. | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
-| FL-61..FL-76 | Etappe 3 (Edge-Reconnect, Export SVG/PNG, orthogonales Routing, Subflows mit Breadcrumbs, Laufprotokoll und Runner): siehe [plan-etappe3.md](plan-etappe3.md) Kap. 2. | Benutzer, 11.12.2026 |
+| FL-61..FL-80 | Etappe 3 (Edge-Reconnect, Export SVG/PNG, orthogonales Routing, Subflows mit Breadcrumbs, Laufprotokoll und Runner): siehe [plan-etappe3.md](plan-etappe3.md) Kap. 2. | Benutzer, 11.12.2026 |
 
 ---
 
@@ -480,7 +480,8 @@ Status (Stand 10.12.2026):
 | P41 | gemergt (Plugin `routing`) | #46 |
 | P40 | gemergt (Plugin `export`) | #47 |
 | – | Release 0.3.0 (Etappe 3 Teil 1) | #49 |
-| P42..P45 | geplant (Etappe 3 Teil 2, Release 0.4.0; Schnitt in [plan-etappe3.md](plan-etappe3.md)) | – |
+| P42..P45 | gemergt (Etappe 3 Teil 2: Subflows, Runner, Pipeline, Web Component; Schnitt in [plan-etappe3.md](plan-etappe3.md)) | #51..#55 |
+| – | Release 0.4.0 (Etappe 3 abgeschlossen) | #56 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

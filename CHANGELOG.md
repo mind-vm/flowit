@@ -3,6 +3,24 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+Etappe 3 (P38: Verträge), siehe `docs/plan-etappe3.md`.
+
+### Neu
+- Edges umhängen per `flow.updateEdge(id, { source, sourceHandle, target, targetHandle })` (FL-61): ID, `data`, Label,
+  Auswahl und Status bleiben, Undo ist ein Schritt. Der Store prüft neue Endpunkte wie beim Verbinden und verwirft
+  ungültige mit einer Konsolenwarnung. Pfad, Index und `is-connected`-Markierung der Handles folgen.
+- `FlowEdge.reconnectable` (im FlowJSON und Schema; wirkt mit der Reconnect-Bedienung in P39).
+- `EdgeType.path(p, ctx?)`: optionaler Routing-Kontext mit `obstacles(rect)` und `nodeRect(id)`; `ctx.routing` für Plugins.
+- Typen für Folge-PRs: Events `reconnectstart`, `reconnect`, `reconnectend`, `subflowenter`, `subflowleave` (noch nicht
+  ausgelöst), `NodeType.exportSVG` mit `SvgExportApi`, Laufprotokoll `RunMessage` mit `isRunMessage` (`src/engine/protocol.ts`),
+  Format der Engine-Konformitätsfälle (`tests/engine-cases/README.md`).
+
+### Geändert
+- `EdgeState` hält die Endpunkte im Signal `ends`; `source` … `targetHandle` sind nur noch lesbar. Ein Endpunkt-Update
+  setzt `store.edgeIds` neu (gleicher Inhalt), damit strukturelle Effects die neuen Enden sehen.
+
 ## 0.2.1 – 2026-12-11
 
 ### Behoben

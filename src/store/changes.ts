@@ -6,14 +6,20 @@
  *
  * Patch-Konvention: ein Schluessel mit Wert `undefined` setzt das Feld zurueck (`width`/`height` ->
  * ungemessen, `zIndex` -> 0, Flags -> `true`, Edge-Props -> entfernt). Fehlt der Schluessel, bleibt das Feld.
+ * Ausnahme Edge-Endpunkte (FL-61): sie lassen sich nicht zuruecksetzen; nicht-String-Werte werden ignoriert.
+ *
+ * Endpunkt-Updates (`edge.update` mit `source`/`sourceHandle`/`target`/`targetHandle`, FL-61) haengen die Edge im
+ * selben `EdgeState` um: `ends`-Signal (Pfad folgt), `edgesByNode`, und `edgeIds` wird neu gesetzt, damit
+ * strukturelle Effects (Index, Handle-Markierung, Culling) die neuen Enden sehen. Fuer `origin` `user`/`api`
+ * prueft vorher der per `setEdgeEndsCheck` hinterlegte Check (Connect-Regeln, gesetzt in context.ts).
  */
 
 import type {
   ChangeOrigin,
   ChangeSet,
+  Connection,
   EdgePatch,
   FlowChange,
-  FlowEdge,
   NodePatch,
   Store,
 } from '../types.ts';
@@ -24,7 +30,25 @@ import {
   edgePropsOf,
   readEdge,
   readNode,
+  setEdgeEnds,
 } from './store.ts';
+
+/**
+ * Pruefung neuer Endpunkte bei `edge.update` (FL-61): `next` sind die vollstaendigen neuen Endpunkte, `edgeId` die
+ * umgehaengte Edge (zaehlt selbst nicht als Dublette oder belegte Verbindung). `false` = Change verwerfen.
+ */
+export type EdgeEndsCheck = (next: Connection, edgeId: string) => boolean;
+
+const endsChecks = new WeakMap<Store, EdgeEndsCheck>();
+
+/**
+ * Hinterlegt den Check fuer Endpunkt-Updates. Ohne Check prueft der Store nur, dass beide Nodes existieren.
+ * Der Check laeuft nur fuer `origin` `user`/`api`; Undo (`history`) und `remote` stellen bekannte Zustaende her.
+ */
+export function setEdgeEndsCheck(store: Store, check: EdgeEndsCheck | undefined): void {
+  if (check) endsChecks.set(store, check);
+  else endsChecks.delete(store);
+}
 
 export interface ApplyOptions {
   /** Default: `'api'`. */
@@ -75,9 +99,10 @@ const NODE_KEYS = [
   'connectable',
   'layout',
 ] as const;
-const EDGE_KEYS = ['type', 'label', 'animated', 'markerEnd', 'data'] as const;
+const EDGE_KEYS = ['type', 'label', 'animated', 'markerEnd', 'data', 'reconnectable'] as const;
+const END_KEYS = ['source', 'sourceHandle', 'target', 'targetHandle'] as const;
 
-function indexEdge(store: Store, e: FlowEdge): void {
+function indexEdge(store: Store, e: { id: string; source: string; target: string }): void {
   for (const nid of [e.source, e.target]) {
     let set = store.edgesByNode.get(nid);
     if (!set) {
@@ -164,11 +189,41 @@ function applyNodeUpdate(store: Store, id: string, patch: NodePatch): FlowChange
   return { type: 'node.update', id, patch: { ...patch }, prev };
 }
 
-function applyEdgeUpdate(store: Store, id: string, patch: EdgePatch): FlowChange | null {
+function applyEdgeUpdate(
+  store: Store,
+  id: string,
+  patch: EdgePatch,
+  check: EdgeEndsCheck | undefined,
+): FlowChange | null {
   const s = store.edges.get(id);
   if (!s) return null;
   const cur = s.props.peek();
+  const curEnds = s.ends.peek();
   const prev: EdgePatch = {};
+  const applied: EdgePatch = { ...patch };
+
+  // Endpunkte: nur nicht-leere Strings zaehlen (andere Werte fallen aus dem Patch);
+  // ungueltige Enden verwerfen den ganzen Change.
+  const nextEnds: Connection = { ...curEnds };
+  let moved = false;
+  for (const k of END_KEYS) {
+    if (!Object.hasOwn(patch, k)) continue;
+    const v = patch[k];
+    if (typeof v !== 'string' || v === '') {
+      delete applied[k];
+      continue;
+    }
+    prev[k] = curEnds[k];
+    if (v !== curEnds[k]) {
+      nextEnds[k] = v;
+      moved = true;
+    }
+  }
+  if (moved) {
+    if (!store.nodes.has(nextEnds.source) || !store.nodes.has(nextEnds.target)) return null;
+    if (check && !check(nextEnds, id)) return null;
+  }
+
   const next: Record<string, unknown> = { ...cur };
   for (const k of EDGE_KEYS) {
     if (!Object.hasOwn(patch, k)) continue;
@@ -178,7 +233,14 @@ function applyEdgeUpdate(store: Store, id: string, patch: EdgePatch): FlowChange
     else next[k] = v;
   }
   s.props.value = next as typeof cur;
-  return { type: 'edge.update', id, patch: { ...patch }, prev };
+  if (moved) {
+    unindexEdge(store, { id, ...curEnds });
+    setEdgeEnds(s, nextEnds);
+    indexEdge(store, { id, ...nextEnds });
+    // Gleicher Inhalt, neues Array: strukturelle Effects (Index, Handle-Markierung, Culling) laufen neu.
+    store.edgeIds.value = [...store.edgeIds.peek()];
+  }
+  return { type: 'edge.update', id, patch: applied, prev };
 }
 
 /**
@@ -193,6 +255,8 @@ export function applyChanges(
 ): ChangeSet | null {
   let list = expandCascade(store, [...changes]);
   if (opts.filterChanges) list = opts.filterChanges(list);
+  const origin = opts.origin ?? 'api';
+  const check = origin === 'user' || origin === 'api' ? endsChecks.get(store) : undefined;
 
   const applied: FlowChange[] = [];
 
@@ -240,7 +304,7 @@ export function applyChanges(
           removeEdge(store, c.id, applied);
           break;
         case 'edge.update': {
-          const a = applyEdgeUpdate(store, c.id, c.patch);
+          const a = applyEdgeUpdate(store, c.id, c.patch, check);
           if (a) applied.push(a);
           break;
         }
@@ -251,7 +315,7 @@ export function applyChanges(
   if (applied.length === 0) return null;
   const set: ChangeSet = {
     changes: applied,
-    origin: opts.origin ?? 'api',
+    origin,
     transient: opts.transient ?? false,
   };
   opts.emit?.(set);

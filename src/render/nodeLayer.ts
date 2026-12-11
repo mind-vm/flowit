@@ -207,8 +207,9 @@ export function mountNodeLayer(ctx: FlowContext, registry: Registry): NodeLayer 
       }
     });
   });
-  // Inkrementell: nur die Nodes der geaenderten Edges.
-  const edgeEnds = new Map<string, [string, string]>();
+  // Inkrementell: nur die Nodes der geaenderten Edges. Endpunkt-Updates (FL-61) setzen `edgeIds` neu; verglichen
+  // werden daher auch die Handles (Umhaengen am selben Node).
+  const edgeEnds = new Map<string, [string, string, string, string]>();
   const stopConnected = effect(() => {
     const ids = store.edgeIds.value;
     untracked(() => {
@@ -224,12 +225,19 @@ export function mountNodeLayer(ctx: FlowContext, registry: Registry): NodeLayer 
         const e = store.edges.get(eid);
         if (!e) continue;
         const old = edgeEnds.get(eid);
-        if (old && old[0] === e.source && old[1] === e.target) continue;
+        if (
+          old &&
+          old[0] === e.source &&
+          old[1] === e.target &&
+          old[2] === e.sourceHandle &&
+          old[3] === e.targetHandle
+        )
+          continue;
         if (old) {
           touched.add(old[0]);
           touched.add(old[1]);
         }
-        edgeEnds.set(eid, [e.source, e.target]);
+        edgeEnds.set(eid, [e.source, e.target, e.sourceHandle, e.targetHandle]);
         touched.add(e.source);
         touched.add(e.target);
       }

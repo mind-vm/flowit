@@ -47,7 +47,8 @@ const unionRect = (a: Rect, b: Rect, margin: number): Rect => {
 export function syncIndex(store: Store, culling: CullingApi, estimate: SizeEstimate): () => void {
   const rectOf = (id: string) => nodeRectOf(store, estimate, id);
   const nodeStops = new Map<string, () => void>();
-  const edgeKnown = new Set<string>();
+  /** Bekannte Edges mit ihren Endpunkt-Nodes (Endpunkt-Updates, FL-61, setzen `edgeIds` neu). */
+  const edgeKnown = new Map<string, [string, string]>();
 
   const updateEdge = (eid: string): void => {
     const e = store.edges.get(eid);
@@ -93,14 +94,17 @@ export function syncIndex(store: Store, culling: CullingApi, estimate: SizeEstim
     const ids = store.edgeIds.value;
     untracked(() => {
       const keep = new Set(ids);
-      for (const id of [...edgeKnown]) {
+      for (const id of [...edgeKnown.keys()]) {
         if (keep.has(id)) continue;
         edgeKnown.delete(id);
         culling.edges.remove(id);
       }
       for (const id of ids) {
-        if (edgeKnown.has(id)) continue;
-        edgeKnown.add(id);
+        const e = store.edges.get(id);
+        if (!e) continue;
+        const old = edgeKnown.get(id);
+        if (old && old[0] === e.source && old[1] === e.target) continue;
+        edgeKnown.set(id, [e.source, e.target]);
         updateEdge(id);
       }
     });

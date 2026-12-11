@@ -105,6 +105,8 @@ export function mountEdgeLayer(ctx: FlowContext): EdgeLayer {
     stops.push(
       effect(() => {
         const props = state.props.value;
+        // Decorators haengen oft an den Endpunkten (Blueprint-Pinfarbe): Umhaengen (FL-61) zeichnet neu.
+        state.ends.value;
         setClass(g, 'is-animated', props.animated === true);
         setClass(g, 'is-selected', state.selected.value);
         setClass(label, 'is-selected', state.selected.value);

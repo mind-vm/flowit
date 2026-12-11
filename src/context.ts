@@ -4,6 +4,13 @@
  * Die Typen stehen in `types.ts`; hier entsteht die Instanz. Folge-PRs aendern diese Datei nicht,
  * sondern registrieren sich an `ctx.pointer`, `ctx.gestures`, `ctx.keymap`, den Decorator-/Validator-Arrays
  * oder ersetzen Member von `ctx.viewportApi`.
+ *
+ * Etappe 3 (P38): `ctx.routing` (FL-65) haengt am Store und erreicht so `EdgeType.path`; der Check fuer
+ * Endpunkt-Updates (FL-61) nutzt `checkConnection` aus `interaction/connect.ts` (dieselben Regeln wie beim Verbinden).
+ * Overlay-Griffe fuer Reconnect (P39) brauchen keinen eigenen Punkt: `layers.overlay` und `store.connection` genuegen.
+ * Dokumenttausch fuer Subflows (P42) laeuft ueber `flow.fromJSON`: ein ChangeSet, Plugins und Kontext bleiben
+ * installiert, Node-/Edge-States und ihre Elemente werden neu aufgebaut, der Viewport kommt aus dem JSON, `history`
+ * leert sich. Ein eigener Hook ist dafuer nicht noetig.
  */
 
 import { computed, effect, signal, untracked } from '@preact/signals-core';
@@ -12,7 +19,10 @@ import { fitViewport } from './geometry/bounds.ts';
 import { clampZoom, zoomAt } from './geometry/coords.ts';
 import { createSpatialIndex } from './geometry/spatial.ts';
 import { CORE, localeOf, translator } from './i18n.ts';
+import { checkConnection } from './interaction/connect.ts';
+import { setEdgeEndsCheck } from './store/changes.ts';
 import { nodeRectOf, resolveEstimate } from './store/spatial.ts';
+import { setRoutingContext } from './store/store.ts';
 import type {
   ChangeSet,
   CullingApi,
@@ -24,6 +34,7 @@ import type {
   KeyHandler,
   PointerApi,
   Rect,
+  RoutingContext,
   Store,
   ViewportApi,
 } from './types.ts';
@@ -215,6 +226,20 @@ function focusNode(c: FlowContext, id: string): void {
   });
 }
 
+/** Routing-Kontext (FL-65) ueber den Spatial Index; liest `ctx.culling` spaet, weil P23 dessen Member ersetzt. */
+function createRouting(ctx: () => FlowContext): RoutingContext {
+  return {
+    obstacles(area) {
+      const idx = ctx().culling.nodes;
+      return idx.query(area).flatMap((id) => {
+        const rect = idx.get(id);
+        return rect ? [{ id, rect }] : [];
+      });
+    },
+    nodeRect: (id) => ctx().culling.nodeRect(id) ?? undefined,
+  };
+}
+
 export interface ContextHandle {
   ctx: FlowContext;
   /** Entfernt Listener des Kontexts (Keymap). */
@@ -273,6 +298,7 @@ export function createContext(deps: ContextDeps): ContextHandle {
     },
     pointer: deps.pointer,
     viewportApi: defaultViewportApi(() => ctx),
+    routing: createRouting(() => ctx),
     measureNode: deps.measureNode,
     locale,
     t,
@@ -284,6 +310,16 @@ export function createContext(deps: ContextDeps): ContextHandle {
   };
 
   if (!deps.options.ariaLabel) layers.root.setAttribute('aria-label', t('editor'));
+
+  // Store-Haken (Etappe 3): Routing-Kontext fuer `EdgeType.path`, Connect-Regeln fuer Endpunkt-Updates.
+  setRoutingContext(deps.store, ctx.routing);
+  setEdgeEndsCheck(deps.store, (c, edgeId) => {
+    const r = checkConnection(ctx, c, { edgeId });
+    // `replace` (replaceOnMax) wuerde andere Edges entfernen; das muss der Aufrufer im selben ChangeSet tun.
+    if (r.ok && r.replace.length === 0) return true;
+    console.warn(`[flowit] edge.update "${edgeId}" verworfen: ${r.code ?? 'max'}`);
+    return false;
+  });
 
   // Keymap-Dispatch: nur bei Fokus im Container und nicht in Eingabeelementen; spaeter registrierte Handler zuerst.
   const onKeyDown = (e: KeyboardEvent) => {
@@ -304,6 +340,8 @@ export function createContext(deps: ContextDeps): ContextHandle {
     ctx,
     destroy() {
       layers.root.removeEventListener('keydown', onKeyDown);
+      setEdgeEndsCheck(deps.store, undefined);
+      setRoutingContext(deps.store, undefined);
       keymap.clear();
     },
   };

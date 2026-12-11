@@ -397,7 +397,7 @@ export interface BlueprintNodeData {
 | FL-29 | Core-Budget darf für die Texte auf bis zu 24 kB gzip steigen (`scripts/size.mjs`), bleibt aber schlank: kompakte Texttabellen, Englisch Default, Deutsch als zweite Tabelle; Plugins tragen ihre eigenen Texte im Plugin-Bundle. | Teamlead, 10.12.2026 |
 | FL-30 | Sprache = `lang` des nächsten Vorfahren (bzw. Option `locale` bei `createFlow`), Default Englisch; nur `en`/`de`; eigene Texte per Option `messages` überschreibbar. Die Demos unter `examples/` setzen `<html lang="de">`. Das native `change`-Event der Web Component feuert nur für nicht-transiente Änderungen (für `hx-trigger="change"` ohne eval-Filter). | Teamlead, 10.12.2026 |
 | FL-31..FL-43 | Etappe 2 (Culling, Spatial Index, LOD, Budgets, Blueprint-Palette, Reroute, Kommentar-Rahmen): siehe [plan-etappe2.md](plan-etappe2.md) Kap. 2. | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
-| FL-61..FL-73 | Etappe 3 (Edge-Reconnect, Export SVG/PNG, orthogonales Routing, Subflows mit Breadcrumbs, Laufprotokoll und Runner): siehe [plan-etappe3.md](plan-etappe3.md) Kap. 2. | Benutzer, 11.12.2026 |
+| FL-61..FL-74 | Etappe 3 (Edge-Reconnect, Export SVG/PNG, orthogonales Routing, Subflows mit Breadcrumbs, Laufprotokoll und Runner): siehe [plan-etappe3.md](plan-etappe3.md) Kap. 2. | Benutzer, 11.12.2026 |
 
 ---
 
@@ -475,7 +475,8 @@ Status (Stand 10.12.2026):
 | P33 | gemergt (Plugin `layout`, Richtungen, Node-Hinweise), Doku [layout.md](layout.md) | #36 |
 | P36 | gemergt (Plugin `status`, Node-Status, laufende Edges, Meldungen am Node), Doku [status.md](status.md) | #37 |
 | P32 | gemergt (`llms.txt`, `llms-full.txt`, Skill `skills/flowit/`, Rezepte, Release-Vorbereitung 0.2.0) | #39 |
-| P38..P45 | geplant (Etappe 3, Schnitt in [plan-etappe3.md](plan-etappe3.md)) | – |
+| P38 | in Arbeit (Verträge Etappe 3, Endpunkt-Updates im Store) | – |
+| P39..P45 | geplant (Etappe 3, Schnitt in [plan-etappe3.md](plan-etappe3.md)) | – |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

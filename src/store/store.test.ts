@@ -1,7 +1,7 @@
 import { effect } from '@preact/signals-core';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChangeSet, FlowChange, FlowEdge, FlowNode } from '../types.ts';
-import { applyChanges, invertChanges } from './changes.ts';
+import { applyChanges, invertChanges, setEdgeEndsCheck } from './changes.ts';
 import { fromJSON, parseFlowJSON, toJSON } from './serialize.ts';
 import {
   batch,
@@ -209,6 +209,7 @@ describe('invertChange', () => {
       [{ type: 'edge.add', edge: edge('e3', 'a', 'c') }],
       [{ type: 'edge.remove', id: 'e1', prev: edge('e1', 'a', 'b') }],
       [{ type: 'edge.update', id: 'e1', patch: { label: 'x', markerEnd: 'arrow' }, prev: {} }],
+      [{ type: 'edge.update', id: 'e1', patch: { target: 'c', targetHandle: 'in2' }, prev: {} }],
     ];
     for (const changes of cases) {
       const store = setup();
@@ -402,5 +403,149 @@ describe('Serialisierung', () => {
     expect(store.nodeIds.value).toEqual(['a', 'b']);
     expect(store.edgeIds.value).toEqual(['e1']);
     expect(connectedEdgeIds(store, 'a')).toEqual(['e1']);
+  });
+});
+
+describe('edge.update mit Endpunkten (FL-61)', () => {
+  const resolveEdgeType = () => ({
+    path: (p: { sourceX: number; targetX: number; targetY: number }) => ({
+      d: `M${p.sourceX} L${p.targetX},${p.targetY}`,
+      labelX: 0,
+      labelY: 0,
+    }),
+  });
+  /** Store mit Resolver und gemessenen Handles (in links, out rechts, je 10x10). */
+  function measured() {
+    const store = createStore({ resolveEdgeType });
+    applyChanges(store, [
+      { type: 'node.add', node: node('a') },
+      { type: 'node.add', node: node('b', 100) },
+      { type: 'node.add', node: node('c', 200) },
+      { type: 'edge.add', edge: edge('e1', 'a', 'b') },
+    ]);
+    for (const id of ['a', 'b', 'c']) {
+      const st = store.nodes.get(id);
+      if (!st) throw new Error(id);
+      st.handles.value = [
+        { id: 'in', kind: 'target', side: 'left', x: -5, y: 15, width: 10, height: 10 },
+        { id: 'in2', kind: 'target', side: 'left', x: -5, y: 35, width: 10, height: 10 },
+        { id: 'out', kind: 'source', side: 'right', x: 145, y: 15, width: 10, height: 10 },
+      ];
+    }
+    return store;
+  }
+
+  it('haengt im selben EdgeState um: Pfad, edgesByNode, Endpunkte, prev', () => {
+    const store = measured();
+    const st = store.edges.get('e1');
+    expect(st?.path.value?.d).toBe('M150 L100,20');
+    const set = applyChanges(store, [
+      { type: 'edge.update', id: 'e1', patch: { target: 'c', targetHandle: 'in2' }, prev: {} },
+    ]);
+    expect(set?.changes).toEqual([
+      {
+        type: 'edge.update',
+        id: 'e1',
+        patch: { target: 'c', targetHandle: 'in2' },
+        prev: { target: 'b', targetHandle: 'in' },
+      },
+    ]);
+    expect(store.edges.get('e1')).toBe(st);
+    expect(st?.target).toBe('c');
+    expect(st?.ends.value).toEqual({
+      source: 'a',
+      sourceHandle: 'out',
+      target: 'c',
+      targetHandle: 'in2',
+    });
+    expect(st?.path.value?.d).toBe('M150 L200,40');
+    expect(connectedEdgeIds(store, 'b')).toEqual([]);
+    expect(connectedEdgeIds(store, 'c')).toEqual(['e1']);
+    expect(connectedEdgeIds(store, 'a')).toEqual(['e1']);
+    expect(getEdge(store, 'e1')).toMatchObject({ target: 'c', targetHandle: 'in2' });
+  });
+
+  it('setzt edgeIds neu (gleicher Inhalt), damit strukturelle Effects laufen', () => {
+    const store = measured();
+    let runs = 0;
+    const stop = effect(() => {
+      store.edgeIds.value;
+      runs++;
+    });
+    applyChanges(store, [{ type: 'edge.update', id: 'e1', patch: { label: 'x' }, prev: {} }]);
+    expect(runs).toBe(1);
+    applyChanges(store, [{ type: 'edge.update', id: 'e1', patch: { source: 'c' }, prev: {} }]);
+    expect(runs).toBe(2);
+    expect(store.edgeIds.value).toEqual(['e1']);
+    stop();
+  });
+
+  it('verwirft Enden auf fehlende Nodes und ignoriert nicht-String-Werte', () => {
+    const store = measured();
+    expect(
+      applyChanges(store, [
+        { type: 'edge.update', id: 'e1', patch: { target: 'zzz', label: 'x' }, prev: {} },
+      ]),
+    ).toBeNull();
+    expect(getEdge(store, 'e1')).toMatchObject({ target: 'b' });
+    expect(getEdge(store, 'e1')?.label).toBeUndefined();
+    const set = applyChanges(store, [
+      { type: 'edge.update', id: 'e1', patch: { target: undefined, label: 'y' }, prev: {} },
+    ]);
+    expect(set?.changes[0]).toMatchObject({ patch: { label: 'y' }, prev: { label: undefined } });
+    expect(getEdge(store, 'e1')?.target).toBe('b');
+  });
+
+  it('Undo stellt Endpunkte, Pfad und Index in einem Change wieder her', () => {
+    const store = measured();
+    const set = applyChanges(store, [
+      {
+        type: 'edge.update',
+        id: 'e1',
+        patch: { source: 'c', target: 'b', targetHandle: 'in2', label: 'neu' },
+        prev: {},
+      },
+    ]);
+    expect(set?.changes).toHaveLength(1);
+    applyChanges(store, invertChanges(set?.changes ?? []), { origin: 'history' });
+    expect(getEdge(store, 'e1')).toEqual(edge('e1', 'a', 'b'));
+    expect(store.edges.get('e1')?.path.value?.d).toBe('M150 L100,20');
+    expect(connectedEdgeIds(store, 'c')).toEqual([]);
+  });
+
+  it('Check aus setEdgeEndsCheck laeuft nur fuer user/api', () => {
+    const store = measured();
+    const calls: string[] = [];
+    setEdgeEndsCheck(store, (c, id) => {
+      calls.push(`${id}:${c.target}/${c.targetHandle}`);
+      return c.targetHandle !== 'in2';
+    });
+    const patch = { target: 'c', targetHandle: 'in2' };
+    expect(applyChanges(store, [{ type: 'edge.update', id: 'e1', patch, prev: {} }])).toBeNull();
+    expect(calls).toEqual(['e1:c/in2']);
+    // Gleiche Endpunkte (nur Label): kein Check.
+    applyChanges(store, [{ type: 'edge.update', id: 'e1', patch: { label: 'l' }, prev: {} }]);
+    expect(calls).toHaveLength(1);
+    // History/Remote stellen bekannte Zustaende her: kein Check.
+    expect(
+      applyChanges(store, [{ type: 'edge.update', id: 'e1', patch, prev: {} }], {
+        origin: 'history',
+      }),
+    ).not.toBeNull();
+    expect(calls).toHaveLength(1);
+    setEdgeEndsCheck(store, undefined);
+  });
+
+  it('toJSON/fromJSON nach dem Umhaengen', () => {
+    const store = measured();
+    applyChanges(store, [
+      { type: 'edge.update', id: 'e1', patch: { target: 'c', reconnectable: false }, prev: {} },
+    ]);
+    const json = toJSON(store);
+    expect(json.edges).toEqual([{ ...edge('e1', 'a', 'c'), reconnectable: false }]);
+    const other = createStore();
+    fromJSON(other, json);
+    expect(toJSON(other)).toEqual(json);
+    expect(connectedEdgeIds(other, 'c')).toEqual(['e1']);
   });
 });

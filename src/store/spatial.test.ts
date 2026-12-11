@@ -113,3 +113,24 @@ describe('nodeRectOf / resolveEstimate', () => {
     expect(nodeRectOf(store, est, 'x')).toBeNull();
   });
 });
+
+describe('syncIndex: Endpunkt-Update (FL-61)', () => {
+  it('aktualisiert das Edge-Rechteck nach dem Umhaengen', () => {
+    const { store, culling, stop } = setup();
+    applyChanges(store, [
+      { type: 'node.add', node: node('a', 0) },
+      { type: 'node.add', node: node('b', 200) },
+      { type: 'node.add', node: node('c', 1000) },
+      { type: 'edge.add', edge: edge('e1', 'a', 'b') },
+    ]);
+    expect(culling.edges.get('e1')?.width).toBe(350 + 2 * EDGE_MARGIN);
+    applyChanges(store, [{ type: 'edge.update', id: 'e1', patch: { target: 'c' }, prev: {} }]);
+    expect(culling.edges.get('e1')?.width).toBe(1150 + 2 * EDGE_MARGIN);
+    // Danach folgt das Rechteck dem neuen Ziel-Node, nicht mehr dem alten.
+    applyChanges(store, [
+      { type: 'node.update', id: 'c', patch: { position: { x: 2000, y: 0 } }, prev: {} },
+    ]);
+    expect(culling.edges.get('e1')?.width).toBe(2150 + 2 * EDGE_MARGIN);
+    stop();
+  });
+});

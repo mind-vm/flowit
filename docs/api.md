@@ -32,6 +32,8 @@ const flow = createFlow(container, options);
 | `panOnScroll` | Mausrad pannt statt zu zoomen (Strg/Cmd+Rad zoomt) |
 | `connectionRadius` | Fangradius beim Verbinden in px, Default 20 |
 | `replaceOnMax` | Ziehen auf ein belegtes Handle mit `maxConnections: 1` ersetzt die alte Edge |
+| `edgesReconnectable` | Griffe zum Umhängen an der ausgewählten Edge (seit Etappe 3, P39). Default `true`; `false` schaltet die Bedienung ab (siehe [Edge umhängen](#edge-umhängen)) |
+| `reconnectToEmpty` | Umhängen ins Leere: `'cancel'` (Default, Edge bleibt), `'delete'` (Edge löschen, mit `beforedelete`-Rückfrage) oder `'palette'` (Blueprint: Suchmenü, der neue Node bekommt das gezogene Ende; ohne Palette wie `'cancel'`) |
 | `culling` | Viewport-Culling (ab 0.2.0): `'auto'` (Default, ab 1.000 Nodes), `true`, `false` oder `{ threshold, overscan, maxHidden, mountsPerFrame }` (Defaults 1000 / 0,1 / 3000 / 150). Nodes außerhalb des Sichtbereichs sind nicht im DOM; selektierte, fokussierte, gezogene und gepinnte Nodes bleiben gemountet. `false` stellt das Verhalten vor 0.2.0 her, siehe [Performance](performance.md) |
 | `estimatedNodeSize` | Schätzgröße `{ width, height }` (oder Funktion je Node) für Nodes ohne Messung und ohne `width/height`; Default 150×40 |
 
@@ -46,7 +48,7 @@ HandleDef { id, kind: 'source' | 'target', side: 'top' | 'right' | 'bottom' | 'l
 
 `data` ist ein beliebiges, JSON-serialisierbares Nutzdatenobjekt. `markerEnd` ist `'arrow'`, `'arrow-closed'` oder
 `'none'`. Edges verbinden immer ein `source`-Handle mit einem `target`-Handle. `reconnectable: false` verbietet das
-Umhängen der Enden per Bedienung (die Bedienung folgt in Etappe 3, P39; `updateEdge` per API ist nicht betroffen).
+Umhängen der Enden per Bedienung ([Edge umhängen](#edge-umhängen)); `updateEdge` per API ist nicht betroffen.
 
 Eigene Edge-Types: `edgeTypes: { name: { path(p, ctx?) } }` liefert `{ d, labelX, labelY }`. Das optionale `ctx`
 (`RoutingContext`, seit Etappe 3) bietet `obstacles(rect)` (Nodes, deren Rechteck `rect` schneidet, als `{ id, rect }`)
@@ -67,6 +69,25 @@ behält ID, `data`, Label, Auswahl und Status; der Change ist ein `edge.update` 
 Endpunkte prüft der Store wie beim Verbinden (Node und Handle vorhanden, Richtung, kein Self-Loop, `connectable`, keine
 Dublette, `maxConnections`, Validatoren, `isValidConnection`, Blueprint-Pin-Typen); ungültige werden mit einer Warnung
 in der Konsole verworfen. Undo (`history`) und `remote` werden nicht erneut geprüft.
+
+### Edge umhängen
+
+Seit Etappe 3 (P39, FL-62) hat die einzige ausgewählte Edge an beiden Enden Griffe (`.flowit-reconnect-grip` im
+Overlay, unabhängig vom Culling). Einen Griff auf ein anderes Handle ziehen hängt dieses Ende um; das andere Ende bleibt.
+Treffer und Vorschau wie beim Verbinden (Handle unter dem Zeiger, sonst nächstes passendes im Fangradius
+`connectionRadius`), dieselben Regeln (`isValidConnection`, Validatoren, `maxConnections`, Blueprint-Pin-Typen, Reroute
+als Ziel). Ergebnis:
+
+- gültiges Handle: `reconnect`, dann **ein** ChangeSet (`origin: 'user'`) mit `edge.update` der Endpunkte; mit
+  `replaceOnMax` stehen die nötigen `edge.remove` davor. ID, `data`, Label, Auswahl und Status bleiben, Undo ist ein Schritt.
+- ungültiges Handle: `connectreject` wie beim Verbinden, die Edge bleibt.
+- ins Leere: nach `reconnectToEmpty` (`'cancel'`, `'delete'`, `'palette'`).
+- Esc bricht ab.
+
+Danach immer `reconnectend` mit `result` (`'reconnected'`, `'cancelled'`, `'deleted'`, `'palette'`). Keine Griffe bei
+`readonly`, `edgesReconnectable: false` oder `reconnectable: false` an der Edge. Die Griffe haben wie Handles eine
+Trefferfläche für Touch (28 px). Styles: `.flowit-reconnect-dot` (Tokens `--flowit-handle-bg`, `--flowit-accent`);
+die umgehängte Edge trägt während der Geste `is-reconnecting`.
 
 Viewport: `setViewport(v, { duration })`, `zoomIn()`, `zoomOut()`, `zoomTo(z)`, `fitView(opts)`,
 `ensureVisible(id, { focus, padding, duration })` (pannt minimal, bis der Node sichtbar ist; mountet ihn bei Culling),
@@ -161,15 +182,18 @@ Die Web Component spiegelt jedes Event als `CustomEvent('flowit:<name>', { detai
 
 Plugin `status` (additiv, nur mit installiertem Plugin): `statuschange` und `statusclick`, siehe [status.md](status.md).
 
-Reserviert für Etappe 3 (Typen vorhanden, noch nicht ausgelöst): `reconnectstart` `{ edge, end }`, `reconnect`
-`{ edge, prev, next }`, `reconnectend` `{ edge, end, result }` (Umhängen per Ziehen) sowie `subflowenter` und
-`subflowleave` `{ flowId, path }` (Navigation in Subflows).
+Umhängen (seit Etappe 3, P39): `reconnectstart` `{ edge, end }` (`end` = gezogenes Ende), `reconnect`
+`{ edge, prev, next }` (gültig, vor dem `edge.update`), `reconnectend` `{ edge, end, result }`, siehe
+[Edge umhängen](#edge-umhängen). Reserviert (Typen vorhanden, noch nicht ausgelöst): `subflowenter` und `subflowleave`
+`{ flowId, path }` (Navigation in Subflows).
 
 ## Tastatur
 
 Mit Fokus im Editor: Pfeiltasten verschieben die Auswahl (mit Shift in größeren Schritten), Entf/Rück löscht,
 Enter/Leertaste wählt den fokussierten Node (mit Shift: umschalten), Esc hebt die Auswahl auf oder bricht eine
-Verbindung ab. Mit den Plugins kommen Strg+C/X/V/D (`clipboard`) und Strg+Z, Strg+Shift+Z, Strg+Y (`history`)
+Verbindung ab. Ist genau eine Edge ausgewählt, greift <kbd>R</kbd> ihr Ziel-Ende und <kbd>Shift</kbd>+<kbd>R</kbd> ihr
+Quell-Ende; Pfeiltasten und Tab/Shift+Tab wählen das nächste bzw. vorige gültige Handle (nach Abstand, angesagt als
+„Node n von N: Titel, Handle“, der Node wird ins Bild geholt), Enter hängt um, Esc bricht ab. Mit den Plugins kommen Strg+C/X/V/D (`clipboard`) und Strg+Z, Strg+Shift+Z, Strg+Y (`history`)
 dazu. Eigene Tasten: `ctx.keymap.register('Mod+k', handler)` in einem Plugin ([Plugins](plugins.md)).
 
 ## Texte und Sprache
@@ -200,6 +224,7 @@ Light DOM, damit Tabler-Styles greifen. Attribute:
 | `readonly`, `fit-view` | Flags |
 | `blueprint` | Blueprint-Modus; Pin-Typen in einem Script mit `data-pin-types` |
 | `replace-on-max` | Ziehen auf ein belegtes Handle mit `maxConnections: 1` ersetzt die alte Edge (Option `replaceOnMax`; mit `blueprint` ohnehin an, `replace-on-max="false"` schaltet ab) |
+| `reconnect-to-empty` | `cancel` (Default), `delete` oder `palette`: Umhängen ins Leere (Option `reconnectToEmpty`) |
 | `plugins` | Plugins als Liste: `controls minimap box-select helper-lines history clipboard context-menu node-resizer`. Unbekannte Tokens und nicht geladene Plugins melden `flowit:error` |
 | `height` | CSS-Länge (`480px`, `60vh`, `calc(100vh - 8rem)`); setzt `--flowit-wc-height` per CSSOM, also ohne `style=` und damit auch unter strikter CSP. Default 400px. Ungültige Werte melden `flowit:error` |
 | `name` | Feldname des versteckten `<input>` mit dem aktuellen FlowJSON |

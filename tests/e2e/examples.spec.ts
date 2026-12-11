@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 /** Jede Demo der Übersicht öffnet ohne Konsolenfehler, in Light und Dark. */
 test('Übersicht listet alle Demos', async ({ page }) => {
   await page.goto('/examples/');
-  await expect(page.locator('[data-demo]')).toHaveCount(22);
+  await expect(page.locator('[data-demo]')).toHaveCount(24);
 });
 
 test('alle Demos der Übersicht laufen in Light und Dark ohne Konsolenfehler', async ({

@@ -2,6 +2,9 @@
  * Blueprint-Palette (Such-/Erstellmenue, FL-40): Pin ins Leere ziehen oder Leertaste oeffnet ein Menue mit
  * Suchfeld; die Auswahl legt den Node an und verbindet ihn (ein ChangeSet, ein Undo-Schritt).
  *
+ * Reconnect ins Leere (P39, `reconnectToEmpty: 'palette'`) oeffnet dasselbe Menue am festen Ende der Edge; die Auswahl
+ * legt den Node an und haengt das gezogene Ende per `edge.update` an ihn (ein ChangeSet, die Edge behaelt ihre ID).
+ *
  * Markup ist Tabler-`dropdown-menu` per DOM-API in `layers.ui`. Tastatur wie bei einer Combobox: der Fokus bleibt im
  * Suchfeld, Pfeile bewegen die Markierung, Enter waehlt, Escape schliesst.
  */
@@ -58,6 +61,12 @@ const TEXTS: Tables = {
 const MAX_HITS = 50;
 
 /** Cleanup-Funktion mit `open`, damit `blueprint()` `openPalette` am Plugin-Objekt anbieten kann. */
+/** Umzuhaengendes Ende einer Edge (Reconnect ins Leere, P39). */
+interface Regrab {
+  id: string;
+  end: 'source' | 'target';
+}
+
 export interface PaletteInstall {
   (): void;
   open(at: XY, from?: HandleRef): void;
@@ -140,7 +149,7 @@ export function installPalette(
     return { rem, fontSize, ...(measure ? { measure } : {}) };
   };
 
-  const create = (hit: PaletteHit, ref: HandleRef | undefined, at: XY) => {
+  const create = (hit: PaletteHit, ref: HandleRef | undefined, at: XY, rc?: Regrab) => {
     const gen = ctx.options.generateId ?? createId;
     const id = gen();
     const tpl = hit.template;
@@ -157,7 +166,18 @@ export function installPalette(
     };
     const changes: FlowChange[] = [{ type: 'node.add', node }];
     let connected = false;
-    if (ref && hit.pinId) {
+    if (rc && hit.pinId) {
+      // Reconnect: das gezogene Ende kommt an den neuen Node; der Store prueft die Endpunkte (FL-61).
+      const prev = flow.getEdge(rc.id);
+      if (prev) {
+        const patch =
+          rc.end === 'target'
+            ? { target: id, targetHandle: hit.pinId }
+            : { source: id, sourceHandle: hit.pinId };
+        changes.push({ type: 'edge.update', id: rc.id, patch, prev: {} });
+        connected = true;
+      }
+    } else if (ref && hit.pinId) {
       const [source, sourceHandle, target, targetHandle] =
         ref.kind === 'source'
           ? [ref.nodeId, ref.handleId, id, hit.pinId]
@@ -188,12 +208,13 @@ export function installPalette(
     }
     flow.applyChanges(changes, 'user');
     if (!flow.getNode(id)) return;
+    if (rc) connected = flow.getEdge(rc.id)?.[rc.end] === id;
     flow.setSelection({ nodes: [id] });
     ctx.announce(t(connected ? 'palette.added' : 'palette.addedOnly', { title: tpl.title }));
   };
 
   /** Oeffnet das Menue an der Flow-Position `at` (Bildschirmposition `px` relativ zum Root). */
-  const open = (at: XY, ref?: HandleRef, px?: XY) => {
+  const open = (at: XY, ref?: HandleRef, px?: XY, rc?: Regrab) => {
     close();
     if (store.readonly.peek()) return;
     let from: PaletteFrom | undefined;
@@ -251,7 +272,7 @@ export function installPalette(
 
     const pick = (hit: PaletteHit) => {
       close(true);
-      create(hit, ref, at);
+      create(hit, ref, at, rc);
     };
 
     const render = () => {
@@ -371,6 +392,20 @@ export function installPalette(
     open(position, from, { x: event.clientX - rr.left, y: event.clientY - rr.top });
   });
 
+  // Reconnect ins Leere (P39): Menue am Loslass-Punkt, gefiltert nach dem Pin-Typ des festen Endes.
+  const offRc = flow.on('reconnectend', ({ edge, end, result }) => {
+    if (result !== 'palette') return;
+    const rr = root.getBoundingClientRect();
+    const p = last
+      ? { x: last.x - rr.left, y: last.y - rr.top }
+      : { x: rr.width / 2, y: rr.height / 2 };
+    const fixed: HandleRef =
+      end === 'target'
+        ? { nodeId: edge.source, handleId: edge.sourceHandle, kind: 'source' }
+        : { nodeId: edge.target, handleId: edge.targetHandle, kind: 'target' };
+    open(flow.screenToFlow(p), fixed, p, { id: edge.id, end });
+  });
+
   const offKeys: (() => void)[] = [];
   const key = options.quickAddKey === undefined ? ' ' : options.quickAddKey;
   if (key !== false) {
@@ -393,6 +428,7 @@ export function installPalette(
 
   const cleanup = (() => {
     offEnd();
+    offRc();
     for (const off of offKeys) off();
     root.removeEventListener('pointermove', onMove);
     close();

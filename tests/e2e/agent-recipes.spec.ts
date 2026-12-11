@@ -4,8 +4,8 @@ import { docShot, expect, test } from './fixtures';
 test.describe('agent-recipes', () => {
   test('alle Rezepte bauen auf, ohne Konsolenfehler', async ({ page, consoleErrors }) => {
     await page.goto('/examples/agent-recipes/');
-    await expect(page.locator('.flowit')).toHaveCount(7);
-    for (const id of ['#a-form', '#r-b', '#r-c', '#r-d', '#r-e', '#r-f', '#r-g']) {
+    await expect(page.locator('.flowit')).toHaveCount(8);
+    for (const id of ['#a-form', '#r-b', '#r-c', '#r-d', '#r-e', '#r-f', '#r-g', '#r-h']) {
       await expect(page.locator(`${id} .flowit-node`).first()).toBeVisible();
     }
     expect(consoleErrors).toEqual([]);
@@ -99,5 +99,50 @@ test.describe('agent-recipes', () => {
     await page.goto('/examples/agent-recipes/');
     await expect(page.locator('#r-f .flowit-node').first()).toBeVisible();
     await docShot(page, 'docs/screenshots/p32/agent-recipes-desktop-light.png');
+  });
+
+  test('h: Griff umhaengen, ID bleibt, gesperrte Edge ohne Griffe', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.goto('/examples/agent-recipes/');
+    await expect(page.locator('#r-h .flowit-node')).toHaveCount(3);
+    type G = {
+      recipes: {
+        h: {
+          setSelection(s: { edges: string[] }): void;
+          getEdge(id: string): { target: string; data?: unknown } | undefined;
+        };
+      };
+    };
+    await page.evaluate(() =>
+      (window as unknown as G).recipes.h.setSelection({ edges: ['fixed'] }),
+    );
+    await expect(page.locator('#r-h .flowit-reconnect')).toBeHidden();
+    await page.evaluate(() => (window as unknown as G).recipes.h.setSelection({ edges: ['e1'] }));
+    const box = async (sel: string) => {
+      const b = (await page.locator(sel).boundingBox()) as {
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+      };
+      return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+    };
+    await page.locator('#r-h').scrollIntoViewIfNeeded();
+    const from = await box('#r-h .flowit-reconnect-grip[data-end="target"] .flowit-reconnect-dot');
+    const to = await box('#r-h .flowit-node[data-id="b"] .flowit-handle[data-handle="in"]');
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    expect(
+      await page.evaluate(() => (window as unknown as G).recipes.h.getEdge('e1')),
+    ).toMatchObject({
+      target: 'b',
+      data: { weight: 2 },
+    });
+    await expect(page.locator('#h-log')).toHaveText('e1: reconnected -> b');
+    expect(consoleErrors).toEqual([]);
   });
 });

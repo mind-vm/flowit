@@ -63,6 +63,10 @@
 
         <h2 class="h4">(g) Right-angled edges that avoid nodes</h2>
         <div class="flowit-demo-canvas mb-4" id="r-g"></div>
+
+        <h2 class="h4">(h) Edge umhängen (reconnect)</h2>
+        <p class="text-secondary">Last result: <code id="h-log">–</code></p>
+        <div class="flowit-demo-canvas mb-4" id="r-h"></div>
       </div>
     </div>
     <script src="/dist/flowit.iife.js"></script>
@@ -254,6 +258,30 @@
           edges: [{ id: 'e1', source: 'in', sourceHandle: 'out', target: 'out', targetHandle: 'in', label: 'around' }],
         });
         window.recipes.g = flow;
+      }
+
+      {
+        // (h) Edge umhängen (reconnect): users drag the grips of a selected edge; the edge keeps its ID.
+        const { createFlow, plugins } = Flowit;
+        const flow = createFlow(document.getElementById('r-h'), {
+          plugins: [plugins.history.history()], fitView: true,
+          reconnectToEmpty: 'cancel', // dropped in empty space: 'cancel' keeps the edge, 'delete' removes it
+          nodes: [
+            { id: 'src', type: 'default', position: { x: 0, y: 60 }, data: { label: 'Source' } },
+            { id: 'a', type: 'default', position: { x: 280, y: 0 }, data: { label: 'Step A' } },
+            { id: 'b', type: 'default', position: { x: 560, y: 60 }, data: { label: 'Step B' } },
+          ],
+          edges: [
+            { id: 'e1', source: 'src', sourceHandle: 'out', target: 'a', targetHandle: 'in', data: { weight: 2 } },
+            { id: 'fixed', source: 'a', sourceHandle: 'out', target: 'b', targetHandle: 'in', reconnectable: false },
+          ],
+        });
+        // One `edge.update` per move (ID, data and undo step stay); persist via `changes` as usual.
+        flow.on('reconnectend', ({ edge, result }) => {
+          document.getElementById('h-log').textContent = `${edge.id}: ${result} -> ${edge.target}`;
+        });
+        // The same move from code: flow.updateEdge('e1', { target: 'b', targetHandle: 'in' });
+        window.recipes.h = flow;
       }
     </script>
   </body>

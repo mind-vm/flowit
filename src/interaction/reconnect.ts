@@ -22,25 +22,12 @@ import type {
   FlowEventMap,
   HandleRef,
   Interaction,
-  PaneGestureSession,
   Side,
   Store,
   XY,
 } from '../types.ts';
 import { type ConnectionResult, createDraft, findTarget, START_SLOP, toFlowAt } from './connect.ts';
 import { deleteSelection } from './keyboard.ts';
-
-declare module '../types.ts' {
-  interface FlowOptions {
-    /** Griffe zum Umhaengen an der ausgewaehlten Edge (P39, FL-62). `false` schaltet sie ab. Default: `true`. */
-    edgesReconnectable?: boolean;
-    /**
-     * Reconnect ins Leere (FL-62): `'cancel'` (Edge bleibt, Default), `'delete'` (Edge loeschen, wie Entf) oder
-     * `'palette'` (Blueprint: Such-/Erstellmenue, der neue Node bekommt das gezogene Ende; ohne Palette wie cancel).
-     */
-    reconnectToEmpty?: 'cancel' | 'delete' | 'palette';
-  }
-}
 
 export type ReconnectEnd = 'source' | 'target';
 export type ReconnectResult = FlowEventMap['reconnectend']['result'];
@@ -176,47 +163,48 @@ export const reconnect: Interaction = (ctx) => {
     el instanceof Element ? el.closest<SVGGElement>('.flowit-reconnect-grip') : null;
   const gripEdge = (g: SVGGElement) => (g.parentNode as SVGGElement).dataset.id ?? '';
 
-  const offGesture = ctx.pointer.register({
-    id: 'reconnect',
-    priority: 200,
-    targets: ['pane'],
-    start(e) {
-      const g = gripOf(e.target);
-      const id = g ? gripEdge(g) : '';
-      if (!g || !canReconnect(ctx, id)) return null;
-      const end: ReconnectEnd = g.dataset.end === 'source' ? 'source' : 'target';
-      let s: ReconnectSession | null = null;
-      const upd = (ev: PointerEvent) => {
-        const p = toFlowAt(ctx, ev);
-        s?.set(findTarget(ctx, (s as ReconnectSession).from, ev, p), p);
-      };
-      const finish = (ev: PointerEvent | null) => {
-        if (active === session) active = null;
-        if (ev) upd(ev);
-        s?.end(!!ev);
-        s = null;
-      };
-      const session: PaneGestureSession = {
-        move(ev) {
+  // Griff-Geste direkt am Overlay, nicht ueber den Pointer-Arbiter: der saehe einen Pane-Tap und leerte die Auswahl
+  // (doppeltes `selectionchange`). `stopPropagation` haelt den Root-Listener des Arbiters heraus.
+  const onDown = (e: PointerEvent) => {
+    const g = gripOf(e.target);
+    const id = g ? gripEdge(g) : '';
+    if (!g || e.button || !canReconnect(ctx, id)) return;
+    e.stopPropagation();
+    active?.cancel();
+    const end: ReconnectEnd = g.dataset.end === 'source' ? 'source' : 'target';
+    let s: ReconnectSession | null = null;
+    const upd = (ev: PointerEvent) => {
+      const p = toFlowAt(ctx, ev);
+      s?.set(findTarget(ctx, s.from, ev, p), p);
+    };
+    const finish = (ev: PointerEvent | null) => {
+      for (const [n, f] of on) window.removeEventListener(n, f);
+      if (active === me) active = null;
+      if (ev) upd(ev);
+      s?.end(!!ev);
+      s = null;
+    };
+    const mine = (ev: PointerEvent) => ev.pointerId === e.pointerId;
+    const on = [
+      [
+        'pointermove',
+        (ev: PointerEvent) => {
+          if (!mine(ev)) return;
           if (!s) {
             if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) <= START_SLOP) return;
             s = beginReconnect(ctx, id, end);
-            active = session;
           }
           upd(ev);
         },
-        end: (ev) => finish(s ? ev : null),
-        cancel: () => finish(null),
-      };
-      return session;
-    },
-  });
-
-  // Klick auf einen Griff ist fuer den Arbiter ein Klick ins Leere (Auswahl leer): Edge wieder auswaehlen.
-  const offTap = ctx.pointer.onTap(({ type, event }) => {
-    const g = gripOf(event.target);
-    if (type === 'click' && g) flow.setSelection({ edges: [gripEdge(g)] });
-  });
+      ],
+      ['pointerup', (ev: PointerEvent) => mine(ev) && finish(ev)],
+      ['pointercancel', () => finish(null)],
+    ] as const;
+    const me = { cancel: () => finish(null) };
+    active = me;
+    for (const [n, f] of on) window.addEventListener(n, f);
+  };
+  layers.overlay.addEventListener('pointerdown', onDown);
 
   /** Tastatur: `R` (Ziel-Ende) bzw. `Shift+R` (Quell-Ende) an der einzigen ausgewaehlten Edge. */
   const keyStart = (end: ReconnectEnd) => (): boolean => {
@@ -279,8 +267,7 @@ export const reconnect: Interaction = (ctx) => {
   };
 
   const offs = [
-    offGesture,
-    offTap,
+    () => layers.overlay.removeEventListener('pointerdown', onDown),
     ctx.keymap.register('r', keyStart('target')),
     ctx.keymap.register('Shift+r', keyStart('source')),
     ctx.keymap.register('Escape', () => {

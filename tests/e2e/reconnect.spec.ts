@@ -218,9 +218,16 @@ test('Loslassen im Leeren: cancel laesst die Edge, Klick auf den Griff behaelt d
 }) => {
   await open(page);
   await select(page, 'e1');
+  await page.evaluate(() => {
+    const w = window as never as W & { sel: number };
+    w.sel = 0;
+    w.flow.on('selectionchange', () => w.sel++);
+  });
   const g = await grip(page, 'target');
   await page.mouse.click(g.x, g.y);
   await expect(page.locator('.flowit-reconnect')).toBeVisible();
+  // Kein Leeren und Neuwaehlen: der Klick auf den Griff aendert die Auswahl nicht.
+  expect(await page.evaluate(() => (window as never as { sel: number }).sel)).toBe(0);
   await drag(page, g, { x: g.x + 40, y: g.y + 260 });
   expect(await edges(page)).toContain('e1:src.out>a.in');
   expect((await events(page)).at(-1)).toBe('reconnectend:cancelled');

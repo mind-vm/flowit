@@ -17,6 +17,7 @@ benannte Exporte. Die Gesamtdemo (`examples/full/`) nutzt alle zusammen.
 | `history` | `history({ maxSize, mergeMs, onChange })` | Undo/Redo (Strg+Z, Strg+Shift+Z, Strg+Y); API `undo`, `redo`, `canUndo`, `subscribe` | `history` |
 | `blueprint` | `blueprint({ pinTypes, allowCycles, palette, quickAddKey, reroute })` | Exec-/Daten-Pins, Suchmenü, Reroute, [Blueprint](blueprint.md) | `blueprint`, `blueprint-comfort` |
 | `lod` | `lod({ simple, far, hysteresis, color })` | Detailstufen nach Zoom: `simple` (< 0,6) nur Titel, `far` (< 0,3) reine Übersicht | `stress` (`?lod=1`), `full` |
+| `routing` | `routing({ padding, radius, bendPenalty, spread, name, maxObstacles })`, API `refresh()` | Edge-Type `orthogonal`: rechtwinklige Pfade, die Nodes ausweichen, siehe [Routing](routing.md) | `routing` |
 | `comment` | `comment({ colors, defaultColor, key })`, API `createAround(ids, data?)` | Kommentar-Rahmen: gruppiert Nodes optisch und bewegt sie mit; Taste `c` legt einen Rahmen um die Auswahl | `blueprint-comfort`, `full` |
 
 ### `lod`
@@ -28,6 +29,14 @@ einzelne Nodes lassen sich dort weder ziehen noch verbinden, bis man hineinzoomt
 (Zurückschalten mit 10 % Hysterese). Die Farbe eines Nodes in der Übersicht kommt aus `color(node)`, sonst aus
 `data.color` (Tabler-Farbname, Blueprint). Mit der Web Component: `plugins="lod"`. Ohne Culling kostet ein Stufenwechsel
 bei 2.000 Nodes 226–647 ms, siehe [Performance](performance.md).
+
+### `routing`
+
+Registriert den Edge-Type `orthogonal` (über `flow.registerEdgeType`): `defaultEdgeType: 'orthogonal'` oder
+`type: 'orthogonal'` je Edge. Pfade laufen rechtwinklig um Nodes herum (Abstand `padding`, Ecken mit `radius`, `0` =
+eckig), parallele Edges im selben Kanal werden um `spread` aufgefächert. Beim Ziehen routen nur die Edges der gezogenen
+Nodes neu; Edges, die ein verschobener Node jetzt blockiert, folgen nach dem Loslassen gestückelt im Leerlauf. Bei LOD
+`far` gilt `smoothstep`. Nur JS (kein Token der Web Component). Details und Grenzen: [Routing](routing.md).
 
 ### `comment`
 

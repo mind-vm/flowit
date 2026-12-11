@@ -110,14 +110,20 @@ test('1.000 Edges: initiales Routen, Neuberechnen aller und Drag ohne Long Task 
     w.__mo.disconnect();
     return w.__mut;
   });
-  report('routing refresh 1000 Edges (gleiches Ergebnis)', { ...refresh, wallMs: refreshMs, mutations });
+  report('routing refresh 1000 Edges (gleiches Ergebnis)', {
+    ...refresh,
+    wallMs: refreshMs,
+    mutations,
+  });
   expect(mutations).toBe(0);
 
   // 3. Alle 1.000 gemounteten Edges neu: Plugin mit anderem Radius neu installieren (registerEdgeType zaehlt das
   //    Registry-Signal hoch, jede Edge rechnet neu, die Eintraege werden gestueckelt gerechnet und geweckt).
   await settle(page);
   const sample = () =>
-    page.evaluate(() => document.querySelector('.flowit-edge[data-id="e5_5"] .flowit-edge-path')?.getAttribute('d'));
+    page.evaluate(() =>
+      document.querySelector('.flowit-edge[data-id="e5_5"] .flowit-edge-path')?.getAttribute('d'),
+    );
   const rounded = await sample();
   await startLongTasks(page);
   const t2 = Date.now();

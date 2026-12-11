@@ -78,8 +78,10 @@ einer Palette auf die Fläche und rechnet `clientX/Y` minus `container.getBoundi
 Serialisierung: `toJSON()` und `fromJSON(json)`. `fromJSON` lehnt andere Versionen als `1` ab; Edges auf fehlende
 Nodes oder Handles werden verworfen und gemeldet.
 
-Lebenszyklus: `use(plugin)` (liefert die Deinstallation), `registerNodeType(name, type)`, `on(name, cb)`
-(liefert die Abmeldung), `off`, `destroy()`.
+Lebenszyklus: `use(plugin)` (liefert die Deinstallation), `registerNodeType(name, type)`,
+`registerEdgeType(name, type)` (seit Etappe 3, für Plugins wie [`routing`](routing.md); ersetzt einen vorhandenen Typ,
+vorhandene Edges dieses Typs und Edges über `defaultEdgeType` zeichnen sofort neu), `on(name, cb)` (liefert die
+Abmeldung), `off`, `destroy()`.
 
 ## Node-Typen
 

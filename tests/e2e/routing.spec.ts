@@ -20,7 +20,9 @@ const open = async (page: Page, theme = 'light') => {
 
 const d = (page: Page, id: string) =>
   page.evaluate(
-    (e) => document.querySelector(`.flowit-edge[data-id="${e}"] .flowit-edge-path`)?.getAttribute('d') ?? '',
+    (e) =>
+      document.querySelector(`.flowit-edge[data-id="${e}"] .flowit-edge-path`)?.getAttribute('d') ??
+      '',
     id,
   );
 
@@ -28,8 +30,12 @@ const d = (page: Page, id: string) =>
 const hits = (page: Page, edge: string, node: string) =>
   page.evaluate(
     ([e, n]) => {
-      const p = document.querySelector(`.flowit-edge[data-id="${e}"] .flowit-edge-path`) as SVGPathElement;
-      const r = (document.querySelector(`.flowit-node[data-id="${n}"]`) as HTMLElement).getBoundingClientRect();
+      const p = document.querySelector(
+        `.flowit-edge[data-id="${e}"] .flowit-edge-path`,
+      ) as SVGPathElement;
+      const r = (
+        document.querySelector(`.flowit-node[data-id="${n}"]`) as HTMLElement
+      ).getBoundingClientRect();
       const m = p.getScreenCTM() as DOMMatrix;
       const len = p.getTotalLength();
       let count = 0;
@@ -57,14 +63,17 @@ async function drag(page: Page, id: string, dx: number, dy: number) {
 }
 
 for (const theme of ['light', 'dark']) {
-  test(`Edge weicht dem Node zwischen Quelle und Ziel aus (${theme})`, async ({ page, consoleErrors }) => {
+  test(`Edge weicht dem Node zwischen Quelle und Ziel aus (${theme})`, async ({
+    page,
+    consoleErrors,
+  }) => {
     await open(page, theme);
     await expect(page.locator('html')).toHaveAttribute('data-bs-theme', theme);
     const path = await d(page, 'e1');
     expect(path).not.toContain('C'); // kein Bezier
     expect(await hits(page, 'e1', 'x')).toBe(0);
     // Auch die uebrigen Edges laufen durch keinen fremden Node.
-    for (const [e, n] of [
+    for (const [e, n] of <const>[
       ['e2', 'y'],
       ['e3', 'y'],
       ['e4', 'x'],
@@ -117,13 +126,20 @@ test('Drag einer Quelle routet deren Edges sofort, ohne die anderen anzufassen',
   expect(consoleErrors).toEqual([]);
 });
 
-test('LOD far: smoothstep statt Routing, danach wieder geroutet', async ({ page, consoleErrors }) => {
+test('LOD far: smoothstep statt Routing, danach wieder geroutet', async ({
+  page,
+  consoleErrors,
+}) => {
   await open(page);
   const routed = await d(page, 'e1');
   const storePath = () =>
-    page.evaluate(() => (window as unknown as W).flowCtx.store.edges.get('e1')?.path.value?.d ?? '');
+    page.evaluate(
+      () => (window as unknown as W).flowCtx.store.edges.get('e1')?.path.value?.d ?? '',
+    );
   expect(await storePath()).toBe(routed);
-  await page.evaluate(() => (window as unknown as W).flow.setViewport({ x: 300, y: 200, zoom: 0.2 }));
+  await page.evaluate(() =>
+    (window as unknown as W).flow.setViewport({ x: 300, y: 200, zoom: 0.2 }),
+  );
   await expect(page.locator('.flowit-edges')).toHaveClass(/is-lod-far/);
   const far = await storePath();
   expect(far).not.toBe(routed);

@@ -99,7 +99,7 @@ Viewport: `setViewport(v, { duration })`, `zoomIn()`, `zoomOut()`, `zoomTo(z)`, 
 `ensureVisible(id, { focus, padding, duration })` (pans minimally, mounts the node when culled), `screenToFlow(p)`,
 `flowToScreen(p)` (container-relative coordinates; use for drag and drop from outside).
 Serialize: `toJSON()`, `fromJSON(json)` (rejects other versions; drops edges to missing nodes/handles with a console warning).
-Lifecycle: `use(plugin)` (returns uninstall), `registerNodeType(name, type)`, `on(name, cb)` (returns unsubscribe), `off`, `destroy()`.
+Lifecycle: `use(plugin)` (returns uninstall), `registerNodeType(name, type)`, `registerEdgeType(name, type)` (replaces an existing type; existing edges of that type, also via `defaultEdgeType`, redraw at once), `on(name, cb)` (returns unsubscribe), `off`, `destroy()`.
 Added by plugins: `flow.layout(opts)` (plugin layout), `flow.setNodeStatus(...)` etc. (plugin status). They do not exist without the plugin.
 
 Every document change is a Change object with the previous value (`prev`):
@@ -285,6 +285,13 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
   Use with large flows and keep culling on.
 - `layout({ direction, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l' })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.
 - `status({ edgesFollowNodes: false, announce: true, announceMs: 600 })`: run state on nodes/edges (section 8.2).
+- `routing({ padding: 16, radius: 8, bendPenalty: 24, spread: 6, name: 'orthogonal', maxObstacles: 150 })`: registers the edge type
+  `orthogonal`: right-angled paths that go around nodes (A* on a sparse grid; cost = length + `bendPenalty` per bend). Use per edge
+  `type: 'orthogonal'` or `defaultEdgeType: 'orthogonal'`. `radius: 0` = sharp corners; `spread` fans out parallel edges in the same
+  channel; label at the middle of the longest segment. API `refresh()` (reroute all, e.g. after node content grew without a change), `pending`.
+  While dragging, only the edges of the dragged nodes reroute; edges blocked by a moved node reroute after release, in idle chunks.
+  At `lod` level `far`, without a route, or with more than `maxObstacles` nodes in the search area it draws `smoothstep`. Paths are
+  runtime state, never in FlowJSON. JS only (no web component token). Details: docs/routing.md.
 - `format`: no editor behavior; carries `validate`, `graph`, `layoutGraph` (also on `Flowit.*`).
 
 ### 8.1 Blueprint
@@ -459,6 +466,7 @@ doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; 
   2,000 nodes). Put state on the overlay, a node or an edge. Read the transform with `flow.getViewport()`, not `viewport.style.transform`.
 - Everything that touches all mounted nodes at once costs time: `lod` level switch without culling (2,000 nodes: 226-647 ms once), box-select of more than 1,000 nodes
   (about 80 ms once), `setStatuses` on 1,000 visible nodes without culling (500-700 ms paint once).
+- `routing` with 1,000 edges: routing runs in chunks of about 8 ms (idle time), first `smoothstep`, then the routed path; no long task > 50 ms.
 - Targets (10,000 nodes / 10,000 edges): first render < 2 s, no long task > 50 ms in pan/zoom/drag, hover <= 5 ms.
 
 ## 14. Common mistakes
@@ -483,5 +491,6 @@ doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; 
 18. Forgetting the `version: 1` field in a hand-written document.
 19. Using `status` as persistent data: it is runtime state, not in `toJSON()`, and not undoable.
 20. Expecting drag or connect in `lod` level `far` (zoom < 0.3): it is an overview only; zoom in.
-21. Missing a11y label: set `aria-label` on `<flowit-editor>` or `ariaLabel` in `createFlow`.
-22. Forgetting dark mode: do not hard-code colors; use Tabler classes and `--flowit-*` tokens.
+21. Setting `defaultEdgeType: 'orthogonal'` without installing `routing()`: the type is unknown and edges fall back to `bezier`. Also: edges routed around a node do not move away while that node is being dragged; they reroute after release (by design, FL-67).
+22. Missing a11y label: set `aria-label` on `<flowit-editor>` or `ariaLabel` in `createFlow`.
+23. Forgetting dark mode: do not hard-code colors; use Tabler classes and `--flowit-*` tokens.

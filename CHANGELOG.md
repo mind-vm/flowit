@@ -3,11 +3,14 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
-## Unveröffentlicht
+## 0.5.0 – 2026-12-11
+
+Etappe 4 (P46..P49): Go-Engine als eigenes Modul im Repository (siehe `go/engine v0.1.0` unten) und Runner-Protokoll
+mit Lauf-ID vom Client und SSE-Start per POST. Plan: `docs/plan-etappe4.md`.
 
 ### Neu
 - Go-Engine als eigenes Go-Modul `go/engine/` (`github.com/mind-vm/flowit/go/engine`, P46, FL-81..FL-86; nicht Teil
-  des npm-Pakets, eigene Tags `go/engine/vX.Y.Z`, noch kein Release): `RunMessage` wie `src/engine/protocol.ts`,
+  des npm-Pakets, eigene Tags `go/engine/vX.Y.Z`, erstes Release `go/engine/v0.1.0`): `RunMessage` wie `src/engine/protocol.ts`,
   FlowJSON-Typen in `go/engine/flowjson` (Reihenfolge und unbekannte Felder bleiben erhalten), API `engine.New`,
   `Start`/`Run`, `Run.Messages`/`OnMessage`, `Stop`, `Step`, `Resume`, `State`, `Wait`. Dataflow vollständig nach
   `docs/runner.md`. Konformitäts-Harness liest `tests/engine-cases/*.json` direkt.
@@ -44,7 +47,7 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 - Doku: `docs/go-engine.md` (Anleitung Go-Engine), Rezept (m) „Runner against a Go server over SSE“, `go/engine/README.md`
   verweist darauf.
 
-## go/engine v0.1.0 – Datum offen
+## go/engine v0.1.0 – 2026-12-11
 
 Erstes Release der Go-Module (Tags `go/engine/v0.1.0` und `go/engine/ws/v0.1.0`, FL-82; unabhängig von den
 npm-Versionen). Anleitung: `docs/go-engine.md`.

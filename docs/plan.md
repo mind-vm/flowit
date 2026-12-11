@@ -483,7 +483,8 @@ Status (Stand 10.12.2026):
 | – | Release 0.3.0 (Etappe 3 Teil 1) | #49 |
 | P42..P45 | gemergt (Etappe 3 Teil 2: Subflows, Runner, Pipeline, Web Component; Schnitt in [plan-etappe3.md](plan-etappe3.md)) | #51..#55 |
 | – | Release 0.4.0 (Etappe 3 abgeschlossen) | #56 |
-| P46..P49 | geplant (Etappe 4: Go-Engine, Schnitt in [plan-etappe4.md](plan-etappe4.md)) | – |
+| P46..P49 | gemergt (Etappe 4: Go-Engine, Schnitt in [plan-etappe4.md](plan-etappe4.md)) | #58..#61 |
+| – | Release 0.5.0, `go/engine` v0.1.0, `go/engine/ws` v0.1.0 | #62 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

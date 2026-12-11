@@ -23,7 +23,8 @@ Framework-freier, node-basierter Graph-Editor für das Web – im Stil von React
 die **Gesamtdemo** (Tabler-Seite mit Palette, Editor, Inspector, Speichern/Laden, Standard- und Blueprint-Modus)
 unter `/examples/full/` (jetzt mit Kommentar-Rahmen, Suchmenü im Blueprint-Modus und Detailstufen). Neu in 0.2.0:
 `blueprint-comfort` (Suchmenü, Reroute, Kommentar-Rahmen) und die Stress-Demo mit 10.000 Nodes, Culling und LOD
-(`/examples/stress/?nodes=10000&edges=10000&lod=1`). Neu in 0.4.0: `pipeline` (Subflows, Runner, Status, Export zusammen), `subflows` und `runner`.
+(`/examples/stress/?nodes=10000&edges=10000&lod=1`). Neu in 0.5.0: `runner/go.html` (Runner gegen den Go-Beispielserver per SSE, SSE mit POST-Start und WebSocket).
+Neu in 0.4.0: `pipeline` (Subflows, Runner, Status, Export zusammen), `subflows` und `runner`.
 Neu in 0.3.0: `reconnect` (Edges umhängen), `routing`
 (rechtwinklige Edges, die Nodes ausweichen) und `export` (SVG/PNG).
 Die Demo **Pipeline** (`/examples/pipeline/`) zeigt Etappe 3 im Zusammenspiel: eine Datenpipeline als Blueprint mit

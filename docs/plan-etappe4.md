@@ -95,7 +95,8 @@ Status (Stand 11.12.2026):
 | P46 | gemergt | #58 |
 | P47 | gemergt | #59 |
 | P48 | gemergt | #60 |
-| P49 | in Arbeit (dieser PR) | – |
+| P49 | gemergt | #61 |
+| – | Release 0.5.0, Tags `go/engine/v0.1.0` und `go/engine/ws/v0.1.0` | #62 |
 
 Dateigrenzen:
 

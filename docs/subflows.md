@@ -1,0 +1,99 @@
+# Unter-Flows mit Breadcrumb
+
+Plugin `subflows` (Etappe 3, P42, FL-68 und FL-70). Ein Node vom Typ `subflow` verweist auf ein anderes Dokument
+(eigenes FlowJSON). Doppelklick öffnet es **in derselben Editor-Instanz**, ein Breadcrumb zeigt den Pfad und führt zurück.
+Flowit legt keine Ablage fest: der Host lädt (`resolve`) und speichert (`save`). Demo: `examples/subflows/`.
+
+```js
+const { createFlow, plugins } = Flowit; // ESM: import { createFlow, subflows, history } from '@mind-vm/flowit'
+const docs = { order: { version: 1, nodes: [/* … */], edges: [], viewport: { x: 0, y: 0, zoom: 1 } } };
+const hist = plugins.history.history();
+const sf = plugins.subflows.subflows({
+  resolve: (flowId) => fetch(`/flows/${flowId}`).then((r) => r.json()), // oder structuredClone(docs[flowId])
+  save: (flowId, json) => fetch(`/flows/${flowId}`, { method: 'PUT', body: JSON.stringify(json) }).then((r) => {
+    if (!r.ok) throw new Error(r.statusText); // Wechsel abbrechen
+  }),
+  history: hist, // Undo je Ebene
+});
+const flow = createFlow(el, {
+  plugins: [hist, sf],
+  nodes: [
+    { id: 'o', type: 'subflow', position: { x: 0, y: 0 }, data: { flowId: 'order', label: 'Bestellung' } },
+  ],
+});
+await sf.refresh(); // Pins aller Subflow-Nodes aus den Unter-Flows holen (sonst beim ersten Verlassen)
+```
+
+## Node-Typen
+
+| Typ | Wo | `data` | Wirkung |
+|---|---|---|---|
+| `subflow` | Eltern-Flow | `{ flowId, label?, color?, icon?, pins? }` | Verweis auf einen Unter-Flow. `pins` pflegt das Plugin; Eingänge links, Ausgänge rechts. Knopf ↗ öffnet (Touch). |
+| `subflow-input` | Unter-Flow | `{ label?, dataType?, color? }` oder `{ pins: [{ id, label?, dataType? }] }` | Eingang: seine Handles (rechts) werden Eingangs-Pins am Subflow-Node |
+| `subflow-output` | Unter-Flow | wie `subflow-input` | Ausgang: seine Handles (links) werden Ausgangs-Pins |
+
+- **Ein Pin je Node** (ohne `data.pins`): Handle `out` (Eingang) bzw. `in` (Ausgang) im Unter-Flow; am Subflow-Node
+  heißt der Pin wie die **Node-ID**, Beschriftung `data.label`, Pin-Typ `data.dataType`.
+- **Mehrere Pins** (`data.pins`): jede `id` gilt innen und außen; IDs müssen im Unter-Flow eindeutig sein (Doppelte werden
+  mit Warnung ignoriert).
+- Reihenfolge am Subflow-Node: Eingänge, dann Ausgänge, je nach Position von oben nach unten.
+- **Blueprint:** `dataType` wird durchgereicht (`'exec'`, `'number'` …): Pin-Form und -Farbe, Kompatibilität und
+  Kardinalität (Exec-Ausgang und Daten-Eingang je eine Verbindung) gelten am Subflow-Node wie an Blueprint-Nodes.
+  Innerhalb des Unter-Flows prüft das Blueprint-Plugin nur Ein-/Ausgänge mit `data.pins`.
+- Optik: Card wie Blueprint-Nodes (Klassen `flowit-bp-*`), zusätzlich `flowit-subflow` bzw. `flowit-subflow-port`.
+
+## Optionen
+
+| Option | Default | Bedeutung |
+|---|---|---|
+| `resolve(flowId)` | – (Pflicht) | liefert das FlowJSON (auch als Promise). Wirft/lehnt ab: Wechsel abgebrochen (`onError` mit `code: 'resolve'`) |
+| `save(flowId, json)` | – | vor **jedem** Wechsel mit dem Stand der aktuellen Ebene; wirft/lehnt ab: man bleibt auf der Ebene (`code: 'save'`) |
+| `title(flowId, json)` | – | Titel im Breadcrumb; sonst `data.label` des Subflow-Nodes, sonst `flowId` |
+| `rootId` | `'root'` | Flow-ID des Start-Dokuments (für `save` und `path()`) |
+| `rootTitle` | „Hauptablauf“ / „Main flow“ | Titel des Start-Dokuments |
+| `breadcrumb` | `'top-left'` | `'top-left'` (in `.flowit-ui`), ein eigenes `HTMLElement` des Hosts oder `false` |
+| `history` | – | Instanz des Plugins `history`: Undo-Verlauf je Ebene |
+| `fitView` | `true` | erstes Öffnen eines Unter-Flows passt den Ausschnitt ein; danach gilt der gemerkte Viewport |
+| `onError(e)` | – | `{ code: 'save' \| 'resolve' \| 'cycle', flowId, error? }` |
+
+## API und Events
+
+| Methode | Wirkung |
+|---|---|
+| `enter(flowId, title?)` | öffnet einen Unter-Flow; `Promise<boolean>` (`false` bei Fehler, Zyklus oder laufendem Wechsel) |
+| `leave(levels = 1)` | geht Ebenen zurück |
+| `goTo(index)` | springt zur Ebene `index` des Pfads (0 = Start-Dokument) |
+| `path()` | Flow-IDs von der Wurzel bis zur aktuellen Ebene |
+| `refresh()` | lädt die Unter-Flows aller Subflow-Nodes der Ebene und gleicht deren Pins an (ein ChangeSet, ein Undo-Schritt); liefert die Zahl der Changes |
+
+Events am Flow: `subflowenter` `{ flowId, path }` nach dem Öffnen, `subflowleave` `{ flowId, path }` je verlassener Ebene
+(`path` = Pfad danach; ein Sprung über zwei Ebenen löst zwei aus). Jeder Wechsel ist ein `flow.fromJSON` und damit ein
+`changes`-Event mit dem neuen Dokument.
+
+## Verhalten
+
+- **Bedienung:** Doppelklick oder Enter auf dem fokussierten Subflow-Node oder Knopf ↗ öffnet. Zurück per Klick auf eine
+  Ebene im Breadcrumb oder Alt+Pfeil hoch. Nach dem Zurückkehren hat der Subflow-Node, über den man kam, den Fokus.
+- **Speichern:** Vor jedem Wechsel `save(flowId, flow.toJSON())` der aktuellen Ebene, auch ohne Änderung. Während eines
+  Wechsels sind weitere Wechsel gesperrt (`nav.is-busy`, `aria-busy`).
+- **Pins:** Beim Verlassen werden die Pins aus den `subflow-input`/`-output`-Nodes abgeleitet und an **alle**
+  Subflow-Nodes der Eltern-Ebene mit derselben `flowId` geschrieben (`data.pins`). Edges an entfallenen Pins (oder an Pins,
+  deren Richtung wechselte) werden **entfernt**, im selben ChangeSet wie der Ebenenwechsel, mit `console.warn` und Ansage
+  („2 Verbindungen entfernt“). Bei einem Sprung über mehrere Ebenen werden Zwischenebenen, deren Pins sich änderten,
+  ebenfalls gespeichert; schlägt das fehl, endet der Sprung auf dieser Ebene.
+- **Viewport je Ebene:** Eltern-Ebenen kommen mit dem Ausschnitt beim Verlassen zurück, schon besuchte Unter-Flows mit dem
+  zuletzt gesehenen; das erste Öffnen passt ein (`fitView`).
+- **Undo je Ebene** (mit `history`): Beim Hinabsteigen wird der Verlauf der Ebene gesichert (`history.snapshot()`) und
+  beim Zurückkehren wiederhergestellt (`restore`). Ein erneut geöffneter Unter-Flow bekommt seinen Verlauf nur zurück, wenn
+  `resolve` dasselbe Dokument liefert wie beim Verlassen. Undo wirkt nie über Ebenen hinweg. Ohne `history` kein Undo.
+- **Zyklen:** Steht die `flowId` schon im Pfad (A enthält B enthält A), wird das Öffnen abgelehnt (`onError` mit
+  `code: 'cycle'`, Ansage, `console.warn`).
+- **A11y:** Breadcrumb als `nav` mit `aria-label` („Pfad der Unter-Flows“), Liste `ol.breadcrumb` (Tabler), aktuelle
+  Ebene mit `aria-current="page"`, frühere Ebenen als Buttons. Wechsel und Fehler werden über die Live-Region angesagt.
+- Status (Plugin `status`), Auswahl und Laufzeitzustand gehören zur Ebene und gehen beim Wechsel verloren.
+
+## Grenzen
+
+- Nur per JavaScript; Web-Component-Attribut folgt (P45).
+- Zyklen werden beim Öffnen erkannt, nicht beim Anlegen eines Subflow-Nodes.
+- Texte: Schlüssel `subflows.*` über `messages` überschreibbar (`subflows.nav`, `subflows.root`, `subflows.open` …).

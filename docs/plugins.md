@@ -14,11 +14,12 @@ benannte Exporte. Die Gesamtdemo (`examples/full/`) nutzt alle zusammen.
 | `nodeResizer` | `nodeResizer({ minWidth, minHeight, maxWidth, maxHeight, visible, resizable, limits, fitContent })` | Größe per Griff ändern; mit `fitContent` (Default `true`) nie kleiner als der Inhalt | `comfort-node` |
 | `clipboard` | `clipboard({ offset, pasteAtPointer })` | Strg+C/X/V/D; API `copy`, `cut`, `paste(pos)`, `duplicate` | `comfort-menu` |
 | `contextMenu` | `contextMenu({ items, selectOnOpen })` | Kontextmenü für Node, Edge, Fläche | `comfort-menu` |
-| `history` | `history({ maxSize, mergeMs, onChange })` | Undo/Redo (Strg+Z, Strg+Shift+Z, Strg+Y); API `undo`, `redo`, `canUndo`, `subscribe` | `history` |
+| `history` | `history({ maxSize, mergeMs, onChange })` | Undo/Redo (Strg+Z, Strg+Shift+Z, Strg+Y); API `undo`, `redo`, `canUndo`, `subscribe`, `snapshot`/`restore` | `history` |
 | `blueprint` | `blueprint({ pinTypes, allowCycles, palette, quickAddKey, reroute })` | Exec-/Daten-Pins, Suchmenü, Reroute, [Blueprint](blueprint.md) | `blueprint`, `blueprint-comfort` |
 | `lod` | `lod({ simple, far, hysteresis, color })` | Detailstufen nach Zoom: `simple` (< 0,6) nur Titel, `far` (< 0,3) reine Übersicht | `stress` (`?lod=1`), `full` |
 | `routing` | `routing({ padding, radius, bendPenalty, spread, name, maxObstacles })`, API `refresh()` | Edge-Type `orthogonal`: rechtwinklige Pfade, die Nodes ausweichen, siehe [Routing](routing.md) | `routing` |
 | `comment` | `comment({ colors, defaultColor, key })`, API `createAround(ids, data?)` | Kommentar-Rahmen: gruppiert Nodes optisch und bewegt sie mit; Taste `c` legt einen Rahmen um die Auswahl | `blueprint-comfort`, `full` |
+| `subflows` | `subflows({ resolve, save, title, rootId, rootTitle, breadcrumb, history, fitView, onError })`, API `enter`, `leave`, `goTo`, `path`, `refresh` | Unter-Flows als eigene Dokumente, Navigation mit Breadcrumb, [Unter-Flows](subflows.md) | `subflows` |
 | `runner` | `runner({ transport, engine, url, control, lockWhileRunning, clearOnRun, outputBadge, onMessage })`, API `run`, `step`, `stop`, `state`, `outputs` | Flow ausführen: Laufprotokoll von einer Engine (lokal, SSE, WebSocket) ins Plugin `status`, [Runner](runner.md) | `runner` |
 | `engine` | `createEngine({ nodeTypes, typeOf })` (kein `FlowPlugin`) | JS-Referenz-Engine für `runner`, Dataflow und Controlflow (Exec-Pins), [Runner](runner.md) | `runner` |
 | `export` | `exporter({ area, padding, scale, background, theme, includeStatus })`, API `toSVG`, `toSVGString`, `toPNG`, `download` | Flow als Vektor-SVG (ohne `foreignObject`) oder PNG, [Export](export.md) | `export` |
@@ -76,6 +77,20 @@ Rechteck mit Titel, Blueprint mit Kopf und Pins), `flow.toPNG(opts)` ein PNG-`Bl
 Bereich (`all`, `viewport`, `selection`), Rand, Maßstab, Hintergrund und Theme (`current`, `light`, `dark`) sind
 Optionen; Farben kommen aus den `--flowit-*`-Tokens. Eigene Node-Typen zeichnen sich mit `exportSVG(node, api)` selbst.
 Die Fabrik heißt `exporter` (`export` ist reserviert). Nur per JavaScript. Details: [export.md](export.md).
+
+### `subflows`
+
+Node-Typen `subflow` (`data.flowId`), `subflow-input` und `subflow-output`. Doppelklick, Enter oder Knopf ↗ öffnet den
+Unter-Flow in derselben Instanz (`flow.fromJSON`), Breadcrumb oben links (oder im eigenen Container) und Alt+Pfeil hoch
+führen zurück. Vor jedem Wechsel `save` der aktuellen Ebene; schlägt es fehl, bleibt die Ebene. Pins am Subflow-Node
+kommen aus den Ein-/Ausgängen des Unter-Flows (Blueprint-Pin-Typen werden durchgereicht), Edges an entfallenen Pins werden
+entfernt. Viewport je Ebene, Undo je Ebene mit `history` (über `snapshot()`/`restore()`), Zyklen werden abgelehnt.
+Events `subflowenter`, `subflowleave`. Nur per JavaScript. Details: [subflows.md](subflows.md).
+
+### `history`: Stand sichern
+
+`hist.snapshot()` liefert eine Kopie von Undo- und Redo-Stapel (opaker Typ `HistorySnapshot`), `hist.restore(s)` setzt
+sie wieder ein, z. B. nach `flow.fromJSON` mit demselben Dokument. `subflows` nutzt das für Undo je Ebene.
 
 ### `runner` und `engine`
 

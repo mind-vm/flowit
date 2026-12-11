@@ -298,6 +298,35 @@ test('Tastatur: R greift das Ziel-Ende, Pfeil waehlt, Enter bestaetigt, Ansage i
   expect(await edges(page)).toContain('e1:src.out>b.in');
 });
 
+test('Tastatur: nie gemounteter Node ausserhalb des Bilds ist Kandidat, Umhaengen funktioniert', async ({
+  page,
+}) => {
+  await open(page);
+  // `far` lag nie im Bild: kein Element, keine gemessenen Handles.
+  await expect(page.locator('.flowit-node[data-id="far"]')).toHaveCount(0);
+  await page.locator('.flowit-edge[data-id="e1"] .flowit-edge-hit').click();
+  await page.keyboard.press('r');
+  await expect(page.locator('.flowit-connection-line')).toBeVisible();
+  const live = page.locator('.flowit-live');
+  const seen: string[] = [];
+  for (let k = 0; k < 10 && !seen.at(-1)?.includes('Fern'); k++) {
+    await page.keyboard.press('ArrowRight');
+    seen.push((await live.textContent()) ?? '');
+  }
+  // Nach Abstand sortiert: der ferne Node kommt zuletzt.
+  expect(seen.at(-1)).toContain('Fern, in');
+  expect(seen.slice(0, -1).join('|')).not.toContain('Fern');
+  // ensureVisible hat ihn gemountet; die Markierung folgt nach dem Mounten.
+  await expect(page.locator('.flowit-node[data-id="far"]')).toBeVisible();
+  await expect(
+    page.locator('.flowit-node[data-id="far"] .flowit-handle[data-handle="in"]'),
+  ).toHaveClass(/is-valid/);
+  await page.keyboard.press('Enter');
+  expect(await edges(page)).toContain('e1:src.out>far.in');
+  await page.waitForTimeout(100);
+  expect(near(await pathEnd(page, 'e1', 'end'), await handle(page, 'far', 'in'))).toBe(true);
+});
+
 test.describe('Touch', () => {
   test.use({ hasTouch: true, viewport: { width: 820, height: 1000 } });
   test('Griff per Touch ziehen', async ({ page }) => {

@@ -114,5 +114,23 @@ insgesamt wirft `toPNG` einen `RangeError` (`[flowit] export: 30000x9000 px > Ca
   ist das kein Problem.
 - Der 10k-Flow (10.000 Nodes, 9.999 Edges, Culling aktiv) braucht für `toSVG` etwa 0,3 s (Chromium, Laptop), das SVG
   hat etwa 5,6 MB; das PNG dazu sprengt bei `scale: 1` die Canvas-Grenze.
-- Nur per JavaScript, kein Token der Web Component. Am Element geht `el.flow.use(Flowit.plugins.export.exporter())`
-  (nach jedem Neuaufbau des Elements erneut).
+## Web Component
+
+Token `export` im Attribut `plugins`; die Methoden stehen am Element (wie beim Plugin `status`). Mit der Core-Datei lädt
+das Element `plugins/export.iife.js` selbst nach. Default-Optionen per `data-plugin-options`:
+
+```html
+<flowit-editor plugins="controls export">
+  <script type="application/json">{ "version": 1, "nodes": [], "edges": [], "viewport": { "x": 0, "y": 0, "zoom": 1 } }</script>
+  <script type="application/json" data-plugin-options>{ "export": { "theme": "light", "padding": 32 } }</script>
+</flowit-editor>
+<script>
+  const ed = document.querySelector('flowit-editor');
+  ed.toSVG();                       // SVGSVGElement
+  ed.toPNG({ scale: 2 }).then((blob) => { /* … */ });
+  ed.download('flow.svg');
+</script>
+```
+
+Ohne das Token liefern `toSVG`/`toSVGString` `undefined`, `toPNG`/`download` lehnen das Promise ab. Demo:
+`examples/web-component/routing.html`.

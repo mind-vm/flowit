@@ -73,6 +73,10 @@
         <p class="text-secondary">Last export: <code id="i-log">–</code></p>
         <div class="flowit-demo-canvas mb-4" id="r-i"></div>
 
+        <h2 class="h4">(j) Subflows with breadcrumb</h2>
+        <p class="text-secondary">Path: <code id="j-log">root</code></p>
+        <div class="flowit-demo-canvas mb-4" id="r-j"></div>
+
         <h2 class="h4">(k) Run the flow on an engine</h2>
         <div class="btn-list mb-2"><button id="k-run" type="button" class="btn btn-primary">Run</button></div>
         <p class="text-secondary">Result: <code id="k-log">–</code></p>
@@ -317,6 +321,38 @@
         });
         window.recipes.i = flow;
       }
+
+      // (j) Subflows: a node opens another document in the same editor; breadcrumb leads back.
+      {
+        const { createFlow, plugins } = Flowit;
+        const docs = { // host storage: one FlowJSON per flowId (in a real app: fetch/PUT)
+          check: { version: 1, viewport: { x: 0, y: 0, zoom: 1 }, edges: [
+            { id: 'c1', source: 'in', sourceHandle: 'out', target: 'test', targetHandle: 'in' },
+            { id: 'c2', source: 'test', sourceHandle: 'out', target: 'out', targetHandle: 'in' },
+          ], nodes: [
+            { id: 'in', type: 'subflow-input', position: { x: 0, y: 0 }, data: { label: 'Order' } },
+            { id: 'test', type: 'default', position: { x: 220, y: 0 }, data: { label: 'Test stock' } },
+            { id: 'out', type: 'subflow-output', position: { x: 440, y: 0 }, data: { label: 'Approved' } },
+          ] },
+        };
+        const hist = plugins.history.history();
+        const sf = plugins.subflows.subflows({
+          resolve: (flowId) => structuredClone(docs[flowId]), // may return a Promise
+          save: (flowId, json) => { docs[flowId] = json; },   // throw to stay on the level
+          history: hist, // undo per level
+        });
+        const flow = createFlow(document.getElementById('r-j'), {
+          plugins: [hist, sf], fitView: true,
+          nodes: [
+            { id: 'shop', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Shop' } },
+            { id: 'chk', type: 'subflow', position: { x: 240, y: 0 }, data: { flowId: 'check', label: 'Check order' } },
+          ],
+        });
+        // Pins come from subflow-input/-output nodes: fill them now, then connect to pin 'in' (= input node ID).
+        sf.refresh().then(() => flow.addEdges({ id: 'e1', source: 'shop', sourceHandle: 'out', target: 'chk', targetHandle: 'in' }));
+        flow.on('subflowenter', ({ path }) => { document.getElementById('j-log').textContent = path.join(' / '); });
+        flow.on('subflowleave', ({ path }) => { document.getElementById('j-log').textContent = path.join(' / '); });
+        window.recipes.j = { flow, sf, docs };
 
       // (k) Runner: execute the flow with the JS reference engine, show status, read the outputs.
       {

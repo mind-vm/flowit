@@ -102,7 +102,8 @@ that end (same snapping and rules as connecting, one ChangeSet `edge.update`, wi
 removed in the same ChangeSet). Invalid handle: `connectreject`, edge unchanged. Dropped in empty space: option
 `reconnectToEmpty` (`'cancel'` keeps the edge, `'delete'` deletes it via `beforedelete`, `'palette'` opens the Blueprint search
 menu and the new node gets the dragged end). Escape cancels. Keyboard: select one edge, `R` grabs the target end, `Shift+R` the
-source end, arrow keys / Tab pick the next valid handle (announced), Enter confirms, Escape cancels. No grips when `readonly`,
+source end, arrow keys / Tab pick the next valid handle (by distance, announced; culled nodes that were never mounted count too, their
+handles are estimated from the node type's `handles` and the node is mounted by `ensureVisible`), Enter confirms, Escape cancels. No grips when `readonly`,
 `edgesReconnectable: false` or the edge has `reconnectable: false`. Events `reconnectstart`, `reconnect`, `reconnectend` (section 6).
 Viewport: `setViewport(v, { duration })`, `zoomIn()`, `zoomOut()`, `zoomTo(z)`, `fitView(opts)`,
 `ensureVisible(id, { focus, padding, duration })` (pans minimally, mounts the node when culled), `screenToFlow(p)`,
@@ -260,7 +261,8 @@ Plugin status: `statuschange` `{ id, kind: 'node'|'edge', status, prev }`, `stat
 Reconnect: `reconnectstart` `{ edge, end: 'source'|'target' }` (`end` = dragged end), `reconnect` `{ edge, prev, next }`
 (`Connection`s, valid, before the `edge.update`), `reconnectend` `{ edge, end, result: 'reconnected'|'cancelled'|'deleted'|'palette' }`.
 An invalid target also fires `connectreject`; `connectstart`/`connectend` are not fired while reconnecting.
-Reserved (types exist, not fired yet): `subflowenter` / `subflowleave` `{ flowId, path }` (subflow navigation).
+Plugin `subflows`: `subflowenter` `{ flowId, path }` after opening a subflow, `subflowleave` `{ flowId, path }` per level left
+(`path` = flow IDs from the root after the change; a jump over two levels fires two). Section 8.4.
 
 Web component extras: native `change` (CustomEvent, `detail` = ChangeSet, bubbles) after every non-transient change, hidden field already
 updated; `flowit:error` `{ message, error }` for invalid JSON, unknown/unloaded plugin, invalid `height`.
@@ -273,8 +275,8 @@ trigger filters in brackets (they need eval); attach a plain `addEventListener` 
 
 Install: `createFlow(el, { plugins: [p1, p2] })` or `flow.use(p)` (returns uninstall). IIFE: `Flowit.plugins.<camelName>.<factory>()`;
 ESM: named exports. Web component: tokens in `plugins="..."` (kebab-case, options in `<script type="application/json" data-plugin-options>{"minimap":{"position":"top-right"}}</script>`).
-Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout`, plus attribute `blueprint`.
-Not available as token (JS only): `node-toolbar`, `comment`, `export`, `runner`, `engine`, custom `items` of `context-menu`, `palette` of blueprint.
+Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout routing export`, plus attribute `blueprint`.
+Not available as token (JS only): `node-toolbar`, `comment`, `subflows`, `runner`, `engine`, custom `items` of `context-menu`, `palette` of blueprint.
 
 - `controls({ position: 'bottom-left', showZoom, showFitView, showLock, orientation: 'vertical'|'horizontal', showLayout, fitViewOptions, labels })`:
   zoom +/-, fit view, lock (toggles `readonly`); `showLayout: true` adds an "Arrange" button (needs `layout`).
@@ -289,7 +291,8 @@ Not available as token (JS only): `node-toolbar`, `comment`, `export`, `runner`,
 - `context-menu`: `contextMenu({ items(info), selectOnOpen: true })`: right-click menu for node, edge, pane. `items` returns
   `{ label, onSelect, icon, shortcut, disabled, danger, separatorBefore }[]` (JS only). Default entries: delete, select all, fit view,
   and with `clipboard` copy/cut/paste/duplicate; with `layout` "Arrange".
-- `history({ maxSize: 100, mergeMs: 500, onChange })`: undo/redo (Mod+Z, Mod+Shift+Z, Mod+Y); API `undo()`, `redo()`, `canUndo()`, `canRedo()`, `clear()`, `subscribe(cb)`.
+- `history({ maxSize: 100, mergeMs: 500, onChange })`: undo/redo (Mod+Z, Mod+Shift+Z, Mod+Y); API `undo()`, `redo()`, `canUndo()`, `canRedo()`, `clear()`, `subscribe(cb)`,
+  `snapshot()` / `restore(s)` (copy and restore the undo/redo stacks, type `HistorySnapshot`; `subflows` uses it for undo per level).
 - `blueprint({ pinTypes, allowCycles: { data, exec }, palette, quickAddKey: ' ', reroute: true })`: blueprint mode (section 8.1).
 - `comment({ colors, defaultColor: 'yellow', key: 'c' })`, API `createAround(ids, { title, color })`: comment frames that group nodes visually and move them along.
   A frame is a normal node of type `comment` (`zIndex` -1, `width`/`height`, `data: { title, color }`). JS only.
@@ -303,13 +306,16 @@ Not available as token (JS only): `node-toolbar`, `comment`, `export`, `runner`,
   channel; label at the middle of the longest segment. API `refresh()` (reroute all, e.g. after node content grew without a change), `pending`.
   While dragging, only the edges of the dragged nodes reroute; edges blocked by a moved node reroute after release, in idle chunks.
   At `lod` level `far`, without a route, or with more than `maxObstacles` nodes in the search area it draws `smoothstep`. Paths are
-  runtime state, never in FlowJSON. JS only (no web component token). Details: docs/routing.md.
+  runtime state, never in FlowJSON. Web component: token `routing` plus attribute `default-edge-type="orthogonal"` (or `type` per edge);
+  options via data-plugin-options `{ "routing": { "radius": 0 } }`. Details: docs/routing.md.
 - `format`: no editor behavior; carries `validate`, `graph`, `layoutGraph` (also on `Flowit.*`).
 - `export`: `exporter({ area, padding, scale, background, theme, includeStatus, pixelRatio, maxPixels })`: adds `flow.toSVG()`,
   `flow.toSVGString()`, `flow.toPNG()`, `flow.download(name)` (section 8.3). The factory is `exporter` (`export` is a reserved word).
+- `subflows({ resolve, save, title, rootId: 'root', rootTitle, breadcrumb: 'top-left', history, fitView: true, onError })`: subflow nodes
+  that open another document in the same editor, with breadcrumb (section 8.4). API `enter`, `leave`, `goTo`, `path`, `refresh`.
 - `runner({ transport, engine, url, control, lockWhileRunning, clearOnRun, outputBadge, onMessage })`: runs the flow on an engine and
-  shows the run through plugin `status` (section 8.4).
-- `engine`: `createEngine({ nodeTypes, typeOf })`, the JS reference engine (not a `FlowPlugin`, own file `plugins/engine.iife.js`; section 8.4).
+  shows the run through plugin `status` (section 8.5).
+- `engine`: `createEngine({ nodeTypes, typeOf })`, the JS reference engine (not a `FlowPlugin`, own file `plugins/engine.iife.js`; section 8.5).
 
 ### 8.1 Blueprint
 
@@ -386,9 +392,43 @@ await flow.download('flow.png');                                          // nam
   `api.text(x, y, content, attrs?)`, `api.token('--flowit-node-bg')` (computed value in the export theme), `api.rect`. The plugin
   finds every registered type through `ctx.nodeType` (`nodeTypes` option or `flow.registerNodeType`, before or after install); handles are still drawn by the export.
 - PNG rasterizes the SVG via `Image` + canvas: no tainting (`getImageData` works). Page-only web fonts fall back to the next font.
-- JS only (no web component token). API also on the plugin object.
+- Web component: token `export` (loaded on demand with the core file), methods on the element: `el.toSVG(opts)`, `el.toSVGString(opts)`,
+  `el.toPNG(opts)`, `el.download(name, opts)`; defaults via data-plugin-options `{ "export": { "theme": "light" } }`. Without the token
+  `toSVG`/`toSVGString` return `undefined`, `toPNG`/`download` reject. API also on the plugin object.
 
-### 8.4 Runner and engine (run a flow)
+### 8.4 Subflows
+
+```js
+const hist = Flowit.plugins.history.history();
+const sf = Flowit.plugins.subflows.subflows({
+  resolve: (flowId) => fetch(`/flows/${flowId}`).then((r) => r.json()), // FlowJSON or Promise<FlowJSON>
+  save: async (flowId, json) => { const r = await fetch(`/flows/${flowId}`, { method: 'PUT', body: JSON.stringify(json) }); if (!r.ok) throw new Error('save'); },
+  history: hist,                                   // undo per level
+  onError: (e) => console.log(e.code, e.flowId),   // 'save' | 'resolve' | 'cycle'
+});
+const flow = createFlow(el, { plugins: [hist, sf], nodes: [
+  { id: 's', type: 'subflow', position: { x: 0, y: 0 }, data: { flowId: 'order', label: 'Order' } },
+] });
+await sf.refresh(); // fill data.pins from the subflows (else on first leave)
+```
+- Subflows are separate documents (FlowJSON per `flowId`); the host stores them. Opening swaps the document with `flow.fromJSON`
+  in the same editor (plugins stay; selection and status are per level). `save(flowId, flow.toJSON())` runs before every switch;
+  if it throws/rejects, the switch is cancelled and `onError({ code: 'save' })` fires.
+- Node types: `subflow` (`data: { flowId, label?, color?, icon?, pins? }`; `pins` is maintained by the plugin), `subflow-input`
+  and `subflow-output` inside the subflow (`data: { label?, dataType? }` = one pin, or `data: { pins: [{ id, label?, dataType? }] }`).
+  One pin: inner handle `out` (input node) / `in` (output node), pin ID on the subflow node = the node ID. Several pins: `id` is used
+  inside and outside. Inputs become target pins on the left, outputs source pins on the right, ordered by y. `dataType` passes
+  through (blueprint pin shape/color/compat, exec out and data in max 1 connection).
+- Open: double-click, Enter on the focused node, or the ↗ button on the node. Back: breadcrumb (`nav[aria-label]` with
+  `ol.breadcrumb`, top-left in `.flowit-ui`, or `breadcrumb: hostElement`, or `false`), Alt+ArrowUp, `sf.leave(n)`, `sf.goTo(index)`.
+- On leave, pins of all `subflow` nodes with that `flowId` in the parent are updated; edges to pins that no longer exist are
+  removed in the same ChangeSet (console warning + live announcement). Intermediate levels with changed pins are saved too.
+- Viewport per level is remembered; first open of a subflow fits the view (`fitView: false` keeps the JSON viewport). Undo per
+  level needs `history` (snapshot/restore); undo never crosses levels.
+- Cycles (flowId already in `sf.path()`) are rejected with `onError({ code: 'cycle' })`. Texts: `subflows.*` keys via `messages`.
+- JS only (no web component attribute yet). Details: docs/subflows.md.
+
+### 8.5 Runner and engine (run a flow)
 
 ```js
 const { createEngine } = Flowit.plugins.engine;
@@ -418,7 +458,7 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
 - Run state goes to plugin `status` only (not FlowJSON, no undo). A server engine (e.g. Go) follows the same protocol and the
   conformance cases in `tests/engine-cases/`. Details: docs/runner.md.
 
-### 8.5 Writing a plugin
+### 8.6 Writing a plugin
 
 ```js
 function counter() {
@@ -474,11 +514,12 @@ Attributes:
 - `aria-label`: label of the editor.
 - `culling`: `auto` (default), `on`, `off`.
 - `layout-direction`: `LR`, `RL`, `TB`, `BT` for plugin `layout`.
+- `default-edge-type`: edge type for edges without `type` (option `defaultEdgeType`), e.g. `orthogonal` with token `routing`, or `smoothstep`.
 Language follows `lang` of the element or an ancestor.
 
 Children: start document as `<script type="application/json">` (no nonce needed, never executed), pin types `data-pin-types`, plugin options
 `data-plugin-options` (keyed by token). Properties: `value` (FlowJSON object or string; get/set), `flow` (Flow instance, `null` until attached), `nodeTypes`,
-`messages` (rebuilds), `readonly`. Status methods when `status` is on. The element builds after parsing; setting an observed attribute rebuilds it from the current document.
+`messages` (rebuilds), `readonly`. Status methods when `status` is on; `toSVG`, `toSVGString`, `toPNG`, `download` when `export` is on. The element builds after parsing; setting an observed attribute rebuilds it from the current document.
 Form use: the hidden input `name` always has the current JSON (it is submitted with the form); read it with `new FormData(form).get('flow')`.
 
 ## 10. Theming
@@ -553,7 +594,7 @@ doc, err := flowit.ParseForm(r, "flow")   // reads the field, Parse + Validate; 
 6. State kept in the DOM of a node: lost when culling unmounts it. Keep it in `node.data` (`ctx.setData`).
 7. `updateNode(id, { data })` replaces the whole `data`; use `updateNodeData(id, patch)` for a merge.
 8. Saving on every `changes` event: drags fire transient sets per frame. Check `!transient` (and `origin === 'user'` if wanted), or use the web component `change` event.
-9. Calling `flow.layout`/`flow.setNodeStatus`/`flow.toPNG` (or `runner().run()` without `status`) without the plugin: they do not exist. Install `layout()` / `status()` / `exporter()` first (or tokens `layout` / `status`).
+9. Calling `flow.layout`/`flow.setNodeStatus`/`flow.toPNG` (or `runner().run()` without `status`) without the plugin: they do not exist. Install `layout()` / `status()` / `exporter()` first (or tokens `layout` / `status` / `export`).
 10. Plugin script before the core, or core and plugin files from different builds: install fails. Core first, same build.
 11. Plugin/web component loaded after the page needs it, without `defer` ordering: use `defer` for all Flowit scripts, in order.
 12. Querying node elements with `querySelector` in big flows: culled nodes are not in the DOM. Use `flow.getNodes()` or `flow.ensureVisible(id)`.

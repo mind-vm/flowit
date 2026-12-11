@@ -6,7 +6,7 @@
 
 - [Full reference for agents](https://raw.githubusercontent.com/mind-vm/flowit/main/llms-full.txt): loading, createFlow, node types, FlowJSON, events, plugins, web component, theming, performance, common mistakes
 - [Skill: flowit](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/SKILL.md): when to use Flowit, which integration to pick, checklist before handing in
-- [Recipes](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/reference/recipes.md): runnable examples (form + htmx, blueprint, builder + layout, run status, custom node, custom plugin, orthogonal edges, reconnect, download as PNG, run with an engine)
+- [Recipes](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/reference/recipes.md): runnable examples (form + htmx, blueprint, builder + layout, run status, custom node, custom plugin, orthogonal edges, reconnect, download as PNG, subflows, run with an engine)
 - [README](https://raw.githubusercontent.com/mind-vm/flowit/main/README.md): overview, quick start, demos
 
 ## Docs
@@ -18,6 +18,7 @@
 - [Status](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/status.md): show run state on nodes and edges
 - [Runner](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/runner.md): run flows with an engine (JS reference engine or a server over SSE/WebSocket), run protocol, semantics, conformance cases
 - [Routing](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/routing.md): right-angled edges that avoid nodes (plugin routing, edge type orthogonal)
+- [Subflows](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/subflows.md): subflow nodes that open another document in the same editor, breadcrumb, pins from subflow inputs/outputs, save/resolve by the host
 - [Export](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/export.md): the flow as vector SVG or PNG, custom node drawing with exportSVG
 - [Loading](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/loading.md): one file, core + plugins, dynamic loading, CSP, nonce, SRI
 - [Blueprint](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/blueprint.md): pin types, rules, palette, reroute

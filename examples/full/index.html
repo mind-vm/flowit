@@ -24,7 +24,7 @@
       .full-palette-hint { font-size: 0.75rem; }
 
       /* Node-Typen im Standardmodus: Farbstreifen links */
-      .flowit-node.is-kind { border-left: 4px solid var(--kind, var(--tblr-secondary, #6c7a91)); }
+      .flowit-node.is-kind { background: linear-gradient(to right, var(--kind, var(--tblr-secondary, #6c7a91)) 4px, var(--flowit-node-bg) 4px); }
       .flowit-node.is-kind-start { --kind: var(--tblr-green, #2fb344); }
       .flowit-node.is-kind-task { --kind: var(--tblr-blue, #066fd1); }
       .flowit-node.is-kind-decision { --kind: var(--tblr-orange, #f76707); }

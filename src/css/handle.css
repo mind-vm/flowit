@@ -12,20 +12,21 @@
   margin: calc(var(--flowit-handle-size) / -2) 0 0 calc(var(--flowit-handle-size) / -2);
   transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out;
 }
+/* Bezug ist die Padding-Box: um die Rahmenbreite nach aussen, damit der Handle mittig auf der Kante sitzt. */
 .flowit-handle:not(.is-placed)[data-side="left"] {
   top: 50%;
-  left: 0;
+  left: calc(-1 * var(--flowit-node-border-width));
 }
 .flowit-handle:not(.is-placed)[data-side="right"] {
   top: 50%;
-  left: 100%;
+  left: calc(100% + var(--flowit-node-border-width));
 }
 .flowit-handle:not(.is-placed)[data-side="top"] {
-  top: 0;
+  top: calc(-1 * var(--flowit-node-border-width));
   left: 50%;
 }
 .flowit-handle:not(.is-placed)[data-side="bottom"] {
-  top: 100%;
+  top: calc(100% + var(--flowit-node-border-width));
   left: 50%;
 }
 /* groessere Treffer-Flaeche fuer Touch, sichtbare Groesse bleibt */

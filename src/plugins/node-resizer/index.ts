@@ -27,6 +27,24 @@ export interface NodeResizerOptions {
   resizable?: (node: FlowNode) => boolean;
   /** Pro Node eigene Grenzen (ueberschreiben die Optionen). */
   limits?: (node: FlowNode) => Partial<ResizeLimits> | undefined;
+  /**
+   * `true` (Default): nie kleiner als der Inhalt. Mindestbreite ist die `min-content`-Breite, Mindesthoehe die
+   * Inhaltshoehe bei der jeweiligen Breite. `false`: nur `minWidth`/`minHeight`, Inhalt darf ueberlaufen.
+   */
+  fitContent?: boolean;
+}
+
+/** Inhaltsgroesse des Node-Elements in Flow-Pixeln: bei `width` gegeben die Hoehe dort, sonst `min-content`. */
+function contentSize(el: HTMLElement, width?: number): { width: number; height: number } {
+  const s = el.style;
+  const prev = [s.width, s.height, s.minWidth, s.minHeight];
+  s.minWidth = '0';
+  s.minHeight = '0';
+  s.height = 'auto';
+  s.width = width === undefined ? 'min-content' : `${width}px`;
+  const size = { width: el.offsetWidth, height: el.offsetHeight };
+  [s.width, s.height, s.minWidth, s.minHeight] = prev as [string, string, string, string];
+  return size;
 }
 
 const DIRS: ResizeDir[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
@@ -94,6 +112,8 @@ function mount(ctx: FlowContext, options: NodeResizerOptions): () => void {
     const pos = state.position.peek();
     const start = { x: pos.x, y: pos.y, width: size.width, height: size.height };
     const limits = limitsOf(node);
+    const fit = options.fitContent ?? true;
+    if (fit) limits.minWidth = Math.max(limits.minWidth, contentSize(el).width);
     const x0 = e.clientX;
     const y0 = e.clientY;
     const emit = (set: ChangeSet) => ctx.emit('changes', set);
@@ -106,7 +126,16 @@ function mount(ctx: FlowContext, options: NodeResizerOptions): () => void {
     });
     const current = (ev: PointerEvent) => {
       const z = store.viewport.peek().zoom;
-      return resizeRect(start, dir, (ev.clientX - x0) / z, (ev.clientY - y0) / z, limits);
+      const dx = (ev.clientX - x0) / z;
+      const dy = (ev.clientY - y0) / z;
+      const r = resizeRect(start, dir, dx, dy, limits);
+      if (!fit) return r;
+      // Schmaler heisst oft hoeher (Umbruch): Mindesthoehe bei der neuen Breite messen.
+      const minHeight = contentSize(el, r.width).height;
+      if (r.height >= minHeight) return r;
+      if (dir.includes('n') || dir.includes('s'))
+        return resizeRect(start, dir, dx, dy, { ...limits, minHeight });
+      return { ...r, height: minHeight }; // nur Breite gezogen: nach unten wachsen
     };
     const restore = (doEmit: boolean) =>
       applyChanges(store, [change(start)], {

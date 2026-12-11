@@ -36,6 +36,7 @@ Ohne `--tblr-*` gelten die Fallback-Werte in `flowit.css` (neutrale Grautöne, B
 | `--flowit-grid-color`, `--flowit-grid-gap` | Hintergrundmuster |
 | `--flowit-node-bg`, `--flowit-node-color` | Node-Fläche und -Text |
 | `--flowit-node-border`, `--flowit-node-radius`, `--flowit-node-shadow` | Rahmen, Radius, Schatten |
+| `--flowit-node-border-width` | Rahmenbreite (Default `1px`); Handles sitzen mittig auf der Außenkante. Breiteren Rahmen über dieses Token setzen, nicht per `border-width`, sonst rutschen die Handles nach innen |
 | `--flowit-accent` | Auswahl, Fokus, Verbindungslinie (`--tblr-primary`) |
 | `--flowit-danger` | Löschen, ungültige Verbindung |
 | `--flowit-edge-color`, `--flowit-edge-width` | Edges |

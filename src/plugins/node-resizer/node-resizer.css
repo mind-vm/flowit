@@ -9,7 +9,9 @@
   top: 0;
   left: 0;
   box-sizing: border-box;
-  border: 1px solid var(--flowit-resizer-color);
+  /* Linie als Schatten statt Rahmen: ohne Rahmen ist die Padding-Box die Aussenkante, die Griffe sitzen exakt darauf
+     (ein echter 1px-Rahmen wird bei 125 %/150 % Skalierung gerundet und verschiebt sie). */
+  box-shadow: inset 0 0 0 1px var(--flowit-resizer-color);
   border-radius: var(--flowit-node-radius);
   pointer-events: none;
 }

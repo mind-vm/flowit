@@ -6,6 +6,7 @@
   --flowit-node-bg: var(--tblr-bg-surface, #fff);
   --flowit-node-color: var(--tblr-body-color, #182433);
   --flowit-node-border: var(--tblr-border-color-translucent, #dce1e7);
+  --flowit-node-border-width: 1px;
   --flowit-node-radius: var(--tblr-border-radius-lg, 8px);
   --flowit-node-shadow: var(--tblr-shadow-card, 0 1px 2px 0 rgba(24, 36, 51, 0.12));
   --flowit-accent: var(--tblr-primary, #066fd1);

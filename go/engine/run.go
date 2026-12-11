@@ -45,6 +45,7 @@ type Run struct {
 	credits  int
 	running  int
 	ended    bool
+	begun    bool // begin ist gelaufen (vorher ist der Lauf nie `paused`)
 
 	// Protokoll für History, Messages und Wait.
 	logMu sync.Mutex
@@ -63,11 +64,27 @@ type Run struct {
 	queue   []queued
 	stopped bool
 	pending []RunMessage
+	tasks   map[int]task    // laufende Node-Aufrufe nach Token
+	nextTok int             // nächstes Token für launch
+	ran     map[string]bool // Nodes, die mindestens einmal `running` waren
+
+	// Nur Controlflow (control.go):
+	pulls   map[string]*pullState // reine Nodes: höchstens eine Auswertung je Lauf
+	lastOut map[string]Values     // letzte Ausgabe je Exec-Node
+	chains  int                   // Ketten (Start-Nodes), die noch laufen
 }
 
+// queued ist ein bereiter Node in der Warteschlange: Eingänge stehen fest, k bekommt das Ergebnis.
 type queued struct {
 	id string
 	in Values
+	k  func(Values, error)
+}
+
+// task ist ein laufender Node-Aufruf; k läuft in der Lauf-Goroutine, nachdem Ausgaben und Status gemeldet sind.
+type task struct {
+	id string
+	k  func(Values, error)
 }
 
 type evKind int
@@ -80,7 +97,7 @@ const (
 
 type event struct {
 	kind     evKind
-	node     string
+	tok      int
 	out      Values
 	err      error
 	progress float64
@@ -152,6 +169,8 @@ func newRun(parent context.Context, e *Engine, flow flowjson.Flow, o RunOptions)
 		values:   map[int]any{},
 		hasVal:   map[int]bool{},
 		dead:     map[int]bool{},
+		tasks:    map[int]task{},
+		ran:      map[string]bool{},
 	}
 }
 
@@ -167,7 +186,7 @@ func (r *Run) State() State {
 	switch {
 	case r.ended:
 		return StateDone
-	case r.stepMode && r.running == 0 && r.credits == 0:
+	case r.begun && r.stepMode && r.running == 0 && r.credits == 0:
 		return StatePaused
 	default:
 		return StateRunning
@@ -284,6 +303,7 @@ func (r *Run) send(ev event) {
 func (r *Run) loop() {
 	r.mu.Lock()
 	r.begin()
+	r.begun = true
 	r.pump()
 	r.mu.Unlock()
 	r.flush()
@@ -391,7 +411,7 @@ func (r *Run) begin() {
 		return
 	}
 	if r.g.control {
-		r.end(RunMessage{Type: TypeRunError, Message: ErrControlflowUnsupported})
+		r.startControl()
 		return
 	}
 	r.left = len(r.g.nodes)
@@ -413,8 +433,10 @@ func (r *Run) end(m RunMessage) {
 	r.emit(m)
 }
 
-// finish beendet den Lauf: bei Stop laufende/wartende Nodes `skipped`, im Dataflow alle übrigen `skipped`, aktive
-// Edges `error`, dann `run.end` oder `run.error`.
+// finish beendet den Lauf: bei Stop laufende/wartende Nodes `skipped`; im Dataflow alle übrigen `skipped`, im
+// Controlflow nur die nicht gelaufenen Exec-Nachfolger von `error`- und `skipped`-Nodes (nicht ausgelöste Exec-Nodes
+// und nicht gezogene reine Nodes erscheinen nicht im Protokoll); aktive Edges `error`; dann `run.end` oder
+// `run.error`.
 func (r *Run) finish() {
 	if r.ended {
 		return
@@ -429,9 +451,13 @@ func (r *Run) finish() {
 			}
 		}
 	}
-	for _, n := range r.g.nodes {
-		if !terminal(r.status[n.ID]) {
-			r.set(n.ID, StatusSkipped)
+	if r.g.control {
+		r.skipExecSuccessors()
+	} else {
+		for _, n := range r.g.nodes {
+			if !terminal(r.status[n.ID]) {
+				r.set(n.ID, StatusSkipped)
+			}
 		}
 	}
 	for i := range r.g.edges {
@@ -467,18 +493,30 @@ func (r *Run) pump() {
 		}
 		q := r.queue[0]
 		r.queue = r.queue[1:]
-		r.launch(q.id, q.in)
+		r.launch(q)
 	}
 }
 
-// launch setzt einen Node auf `running` und führt seinen Typ in einer eigenen Goroutine aus.
-func (r *Run) launch(id string, in Values) {
+// enqueue stellt einen Node mit feststehenden Eingängen in die Warteschlange (der Status `queued` ist schon gemeldet);
+// pump startet ihn, im Einzelschritt erst mit einem Schritt. k bekommt das Ergebnis.
+func (r *Run) enqueue(id string, in Values, k func(Values, error)) {
+	r.queue = append(r.queue, queued{id: id, in: in, k: k})
+}
+
+// launch setzt einen Node auf `running` und führt seinen Typ in einer eigenen Goroutine aus. Jeder Aufruf bekommt ein
+// eigenes Token, damit ein Exec-Node, den zwei Ketten auslösen, zweimal laufen kann.
+func (r *Run) launch(q queued) {
+	id, in := q.id, q.in
 	node := r.g.byID[id]
+	tok := r.nextTok
+	r.nextTok++
+	r.tasks[tok] = task{id: id, k: q.k}
+	r.ran[id] = true
 	r.running++
 	r.set(id, StatusRunning)
 	name := r.e.typeOf(*node)
 	t := r.e.types[name]
-	ctx := nodeCtx{r: r, node: node}
+	ctx := nodeCtx{r: r, node: node, tok: tok}
 	go func() {
 		var out Values
 		var err error
@@ -487,29 +525,33 @@ func (r *Run) launch(id string, in Values) {
 		} else {
 			out, err = call(t, ctx, in)
 		}
-		r.send(event{kind: evResult, node: id, out: out, err: err})
+		r.send(event{kind: evResult, tok: tok, out: out, err: err})
 	}()
 }
 
+// handle verarbeitet ein Ereignis eines Node-Aufrufs. Ergebnis: Fehler → `error` (Meldung = Fehlertext); sonst
+// `node.output` je Daten-Ausgang (nach Handle sortiert, Exec-Ausgänge nie), `done`; danach eingehende aktive Edges
+// abschließen und die Fortsetzung der Betriebsart aufrufen.
 func (r *Run) handle(ev event) {
-	if r.ended || r.status[ev.node] != StatusRunning {
+	t, ok := r.tasks[ev.tok]
+	if r.ended || !ok {
 		return // nach Stop oder Ende verworfen
 	}
 	switch ev.kind {
 	case evProgress:
 		p := ev.progress
-		r.status[ev.node] = StatusRunning
-		r.emit(RunMessage{Type: TypeNodeStatus, ID: ev.node, Status: StatusRunning, Progress: &p})
+		r.status[t.id] = StatusRunning
+		r.emit(RunMessage{Type: TypeNodeStatus, ID: t.id, Status: StatusRunning, Progress: &p})
 	case evMessage:
-		r.setMsg(ev.node, StatusRunning, ev.text)
+		r.setMsg(t.id, StatusRunning, ev.text)
 	case evResult:
+		delete(r.tasks, ev.tok)
 		r.running--
-		id := ev.node
+		id := t.id
 		if ev.err != nil {
 			r.setMsg(id, StatusError, ev.err.Error())
 			r.settle(id, false)
-			r.distribute(id, nil)
-			r.fin()
+			t.k(nil, ev.err)
 			return
 		}
 		exec := r.g.pins[id].Out
@@ -525,8 +567,7 @@ func (r *Run) handle(ev event) {
 		}
 		r.set(id, StatusDone)
 		r.settle(id, true)
-		r.distribute(id, ev.out)
-		r.fin()
+		t.k(ev.out, nil)
 	}
 }
 
@@ -545,7 +586,16 @@ func (r *Run) ready(id string) {
 		return
 	}
 	r.set(id, StatusQueued)
-	r.queue = append(r.queue, queued{id: id, in: r.gather(id)})
+	r.enqueue(id, r.gather(id, r.edgeValue), func(out Values, _ error) {
+		// Fehler: out ist nil, alle Ausgänge fehlen, die Ziele werden `skipped`.
+		r.distribute(id, out)
+		r.fin()
+	})
+}
+
+// edgeValue ist der Wert einer Edge im Dataflow.
+func (r *Run) edgeValue(i int) (any, bool) {
+	return r.values[i], r.hasVal[i]
 }
 
 func (r *Run) skip(id string) {
@@ -598,8 +648,9 @@ func (r *Run) distribute(id string, out Values) {
 }
 
 // gather setzt die Eingänge zusammen: Inline-Werte `data.values`, dann Lauf-Eingaben, dann Edge-Werte am Ziel-Handle;
-// mehrere Edges mit Wert auf denselben Eingang ergeben ein Array in Dokumentreihenfolge der Edges.
-func (r *Run) gather(id string) Values {
+// mehrere Edges mit Wert auf denselben Eingang ergeben ein Array in Dokumentreihenfolge der Edges. value liefert den
+// Wert einer eingehenden Edge (Index in g.edges) oder false, wenn sie keinen trägt.
+func (r *Run) gather(id string, value func(int) (any, bool)) Values {
 	in := Values{}
 	if vals, ok := r.g.byID[id].Data["values"].(map[string]any); ok {
 		for k, v := range vals {
@@ -610,21 +661,23 @@ func (r *Run) gather(id string) Values {
 		in[k] = v
 	}
 	var list []int
+	var vals []any
 	count := map[string]int{}
 	for _, i := range r.g.ins[id] {
-		if r.hasVal[i] {
+		if v, ok := value(i); ok {
 			list = append(list, i)
+			vals = append(vals, v)
 			count[r.g.edges[i].TargetHandle]++
 		}
 	}
 	arrays := map[string][]any{}
-	for _, i := range list {
+	for j, i := range list {
 		h := r.g.edges[i].TargetHandle
 		if count[h] > 1 {
-			arrays[h] = append(arrays[h], r.values[i])
+			arrays[h] = append(arrays[h], vals[j])
 			in[h] = arrays[h]
 		} else {
-			in[h] = r.values[i]
+			in[h] = vals[j]
 		}
 	}
 	return in

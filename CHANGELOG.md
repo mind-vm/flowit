@@ -10,7 +10,12 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   des npm-Pakets, eigene Tags `go/engine/vX.Y.Z`, noch kein Release): `RunMessage` wie `src/engine/protocol.ts`,
   FlowJSON-Typen in `go/engine/flowjson` (Reihenfolge und unbekannte Felder bleiben erhalten), API `engine.New`,
   `Start`/`Run`, `Run.Messages`/`OnMessage`, `Stop`, `Step`, `Resume`, `State`, `Wait`. Dataflow vollständig nach
-  `docs/runner.md`; Controlflow folgt mit P47. Konformitäts-Harness liest `tests/engine-cases/*.json` direkt.
+  `docs/runner.md`. Konformitäts-Harness liest `tests/engine-cases/*.json` direkt.
+- Go-Engine: Controlflow (P47): Exec-Pins im Blueprint und an Subflow-Ports (auch Ein-Pin-Format), Ketten Tiefe zuerst,
+  Exec-Ausgänge in Pin-Reihenfolge, reine Nodes bei Bedarf und höchstens einmal je Lauf gezogen, Fehler beenden nur
+  ihre Kette, nicht gelaufene Exec-Nachfolger `skipped`; Stop, Kontext-Abbruch und Einzelschritt auch im Controlflow.
+  Alle 14 Konformitätsfälle grün; die vorläufige Meldung `unsupported: controlflow` (`ErrControlflowUnsupported`)
+  entfällt.
 - `npm run check:go` (`go vet` und `go test` in allen Go-Modulen unter `go/`), Teil von `npm run check`; CI baut
   `go/engine`.
 

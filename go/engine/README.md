@@ -14,11 +14,22 @@ Nur Standardbibliothek, Go ≥ 1.24. Versionen als Tags `go/engine/vX.Y.Z` (FL-8
 
 ## Status
 
-- **P46 (dieser Stand):** Modul, `flowjson`-Typen, `RunMessage`, Konformitäts-Harness, Dataflow vollständig
-  (inkl. Stop und Einzelschritt im Dataflow). Flows mit Exec-Pins enden vorerst mit `run.error`
-  `unsupported: controlflow`.
-- **P47:** Controlflow (Exec-Pins, auch an Subflow-Ports): alle Fälle grün.
-- **P48:** Transporte `sse` und `ws`, Beispielserver.
+- **P46:** Modul, `flowjson`-Typen, `RunMessage`, Konformitäts-Harness, Dataflow.
+- **P47 (dieser Stand):** Dataflow und Controlflow vollständig, alle 14 Konformitätsfälle grün. Controlflow: Exec-Pins
+  (Blueprint und Subflow-Ports, auch im Ein-Pin-Format), Start-Nodes parallel, Ketten Tiefe zuerst, Exec-Ausgänge in
+  Pin-Reihenfolge (Rückgabe `false` feuert nicht), Daten-Eingänge bei Bedarf gezogen, reine Nodes höchstens einmal je
+  Lauf, letzte Ausgabe je Exec-Node, nicht gelaufene Exec-Nachfolger von Fehlern `skipped`. Stop, Kontext-Abbruch,
+  Einzelschritt und Zyklen in beiden Betriebsarten.
+- **P48 (folgt):** Transporte `sse` und `ws`, Beispielserver `cmd/flowit-run`.
+
+## Ausführung
+
+Eine Goroutine je Lauf hält den Zustand und erzeugt alle Nachrichten; Node-Typen laufen je Aufruf in einer eigenen
+Goroutine (unabhängige Nodes und Ketten parallel) und melden ihr Ergebnis zurück. Im Controlflow sind die Wartestellen
+der JS-Engine (`await` in `fire`/`pull`) Fortsetzungen, die die Lauf-Goroutine nach dem Ergebnis aufruft. Bereite Nodes
+beider Betriebsarten gehen durch dieselbe Warteschlange: im Einzelschritt startet je `Step()` genau einer, zuerst
+bereit, zuerst dran (gleichzeitig bereit gewordene in Dokumentreihenfolge). Ein Exec-Node, den zwei Ketten auslösen,
+läuft zweimal; jeder Aufruf hat seinen eigenen Kontext.
 
 ## Kurz
 

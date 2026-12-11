@@ -92,8 +92,9 @@ Status (Stand 11.12.2026):
 | PR | Status | PR-Nr. |
 |---|---|---|
 | – | Plan Etappe 4 | #57 |
-| P46 | in Arbeit (dieser PR) | – |
-| P47..P49 | geplant | – |
+| P46 | gemergt | #58 |
+| P47 | in Arbeit (dieser PR) | – |
+| P48..P49 | geplant | – |
 
 Dateigrenzen:
 

@@ -15,7 +15,7 @@ const children = [
   spawn(
     join(root, 'node_modules', '.bin', 'vite'),
     ['--host', '0.0.0.0', '--port', port, '--strictPort'],
-    { cwd: root, stdio: 'inherit' },
+    { cwd: root, stdio: 'inherit', shell: process.platform === 'win32' },
   ),
 ];
 

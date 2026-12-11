@@ -1,5 +1,5 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 
 const port = Number(process.env.FLOWIT_PORT ?? 5317);
@@ -16,7 +16,7 @@ const rawDist = (): Plugin => ({
       const path = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
       if (!path.startsWith('/dist/') || !path.endsWith('.js')) return next();
       const file = join(dist, path.slice('/dist/'.length));
-      if (!file.startsWith(`${dist}/`) || !existsSync(file) || !statSync(file).isFile())
+      if (!file.startsWith(`${dist}${sep}`) || !existsSync(file) || !statSync(file).isFile())
         return next();
       res.setHeader('content-type', 'text/javascript');
       res.setHeader('cache-control', 'no-cache');

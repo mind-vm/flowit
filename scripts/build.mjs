@@ -379,7 +379,11 @@ async function buildCss() {
 /** d.ts per tsc plus Einstiegsdatei `types/flowit.d.ts`. */
 async function buildTypes() {
   const tsc = join(root, 'node_modules', '.bin', 'tsc');
-  const r = spawnSync(tsc, ['-p', 'tsconfig.build.json'], { cwd: root, stdio: 'inherit' });
+  const r = spawnSync(tsc, ['-p', 'tsconfig.build.json'], {
+    cwd: root,
+    stdio: 'inherit',
+    shell: process.platform === 'win32',
+  });
   if (r.status !== 0) throw new Error('tsc (d.ts) fehlgeschlagen');
   const lines = ["export * from './index.js';"];
   for (const p of plugins) lines.push(`export * from './plugins/${p}/index.js';`);

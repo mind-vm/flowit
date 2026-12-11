@@ -31,7 +31,7 @@ Umfang nach Benutzerwunsch (11.12.2026):
 
 ---
 
-## 2. Entscheidungen FL-61..FL-76
+## 2. Entscheidungen FL-61..FL-80
 
 | Nr. | Entscheidung |
 |---|---|
@@ -51,6 +51,10 @@ Umfang nach Benutzerwunsch (11.12.2026):
 | FL-74 | **Core-Budget 30 kB gzip** (Core-ESM und Core-IIFE, vorher 28 kB, FL-28/FL-56): P38 bringt den Core-IIFE auf 28,5 kB (Endpunkt-Updates im Store, Prüfung, Routing-Kontext, Events), P39 (Reconnect, FL-62) gehört ebenfalls in den Core. IIFE gesamt (70 kB), CSS (7 kB) und Plugin-Grenzen bleiben. Teamlead, 11.12.2026. |
 | FL-75 | **Core-Budget 31 kB gzip** (Core-ESM und Core-IIFE, vorher 30 kB, FL-74): P39 (Reconnect) und P41 (`registerEdgeType`) bringen den Core über 30 kB; P40 ergänzt `ctx.nodeType`. IIFE gesamt, CSS und Plugin-Grenzen bleiben. Benutzer, 11.12.2026. |
 | FL-76 | **Budget IIFE gesamt 75 kB gzip** (vorher 70 kB): `flowit.iife.js` bündelt alle Plugins; mit `export` (P40) liegt es bei ca. 71,6 kB. Wer klein laden will, nutzt Core-IIFE und einzelne Plugin-Dateien (P37). Core-, CSS- und Plugin-Grenzen bleiben. Teamlead, 11.12.2026. |
+| FL-77 | **Budgets Etappe 3 Teil 2** (Benutzer: Wachstum ist in Ordnung, 11.12.2026): Core-ESM und Core-IIFE 32 kB gzip (Web Component mit `subflows`/`runner`/`engine`, Reconnect-Kandidaten), `flowit.iife.js` 84 kB (mit `subflows`, `runner`, `engine`). CSS 7 kB und Plugin-Grenzen bleiben. |
+| FL-78 | **Subflows (P42):** Pins des Subflow-Nodes stehen zwischengespeichert in `data.pins` (Dokument ohne Resolver ladbar); `subflow-input` hat nur Ausgänge, `subflow-output` nur Eingänge, Exec über `dataType: 'exec'`. Edges an entfallenen Pins werden beim Verlassen bzw. `refresh()` im selben ChangeSet entfernt (Warnung, Ansage). `save` vor jedem Wechsel; schlägt es fehl, bleibt die Ebene (`subflowerror`). Undo je Ebene über `history.snapshot()`/`restore()`. Zyklen beim Öffnen abgelehnt, beim Anlegen gemeldet. |
+| FL-79 | **Semantik der Engine (P43, verbindlich auch für die Go-Engine, `tests/engine-cases/`):** Controlflow, sobald ein Node Exec-Pins hat, sonst Dataflow. Ein Fehler bricht den Lauf nicht ab: abhängige Nodes `skipped`, unabhängige Zweige laufen weiter; `run.end` ohne `error`, sonst `run.error` (`failed`, `stopped`, `cycle`). Reine Nodes laufen höchstens einmal je Lauf. Edge-Ende `done`, wenn das Ziel `done` ist, sonst `error`. Zyklen (Daten und Exec) werden vor dem Start abgelehnt. Stop: laufende und wartende Nodes `skipped`. |
+| FL-80 | **Runner und Ebenen (P45a):** Der Runner zeigt den Status nur auf der Ebene, auf der der Lauf gestartet wurde, und stellt ihn bei `subflowenter`/`subflowleave` wieder her (statt den Wechsel während eines Laufs zu verbieten). Web Component: `value` lesen und setzen gilt immer dem Start-Dokument; Setzen in einem Unter-Flow speichert die Ebene und kehrt zur Wurzel zurück. Events `runmessage`, `runstatechange`, `subflowerror` in `FlowEventMap`. |
 
 ---
 
@@ -122,7 +126,13 @@ Status (Stand 11.12.2026):
 | P40 | gemergt (Plugin `export`) | #47 |
 | – | gemergt (routing: keine Long Tasks auf langsameren CPUs) | #48 |
 | – | Release 0.3.0 | #49 |
-| P42..P45 | geplant | – |
+| P42 | gemergt (Plugin `subflows`) | #51 |
+| P43 | gemergt (Laufprotokoll, `runner`, Referenz-Engine) | #52 |
+| P44 | gemergt (Demo Pipeline) | #53 |
+| P45a | gemergt (Web Component, Events, Palette per Element) | #54 |
+| – | gemergt (Web Component `routing`/`export`, Reconnect-Kandidaten) | #50 |
+| – | gemergt (Exec-Pins an Subflow-Ports, Export-Titel, Reconnect-Griffe) | #55 |
+| P45 | Release 0.4.0 | #56 |
 
 **Release vorgezogen (Benutzer, 11.12.2026):** 0.3.0 erscheint mit P38..P41; Subflows (P42), Runner (P43), Pipeline-Demo
 (P44) und P45 folgen als 0.4.0.
@@ -181,6 +191,10 @@ Dateigrenzen:
 - Subflows inline aufklappen statt Navigation.
 - Yjs-Store-Backend, Awareness.
 - Persistenz-Helfer (Autosave), Schema-Migrationen.
+- Subflow-Ausführung in der Engine (heute über einen Node-Typ des Hosts mit zweiter Engine-Instanz, siehe Demo
+  `examples/pipeline/`); Einzelschritt in Unter-Flows.
+- Erlaubte Exec-Schleifen und Neuauswertung reiner Nodes in Schleifen; Endstatus `warning` aus Node-Typen (`ctx.warn`).
+- Go-Engine als eigenes Repository gegen `tests/engine-cases/` (FL-73, FL-79).
 
 ---
 

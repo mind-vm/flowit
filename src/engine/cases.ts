@@ -42,6 +42,10 @@ export const CASE_OPS: Record<string, EngineNodeType> = {
       });
     }),
   gate: (i) => (i.open ? { out: i.in } : {}),
+  warn: (i, ctx) => {
+    ctx.warn(String((ctx.node.data as { message?: unknown }).message ?? 'warn'));
+    return { out: i.value };
+  },
   sink: () => ({}),
   start: () => ({}),
   print: (i) => ({ out: i.value }),
@@ -164,7 +168,12 @@ export function checkCase(c: EngineCase, raw: readonly RunMessage[], steps = 0):
   for (const e of c.flow.edges) {
     const exec = pins.get(e.source)?.out.includes(e.sourceHandle);
     const cause = exec
-      ? at((m) => m.type === 'node.status' && m.id === e.source && m.status === 'done')
+      ? at(
+          (m) =>
+            m.type === 'node.status' &&
+            m.id === e.source &&
+            (m.status === 'done' || m.status === 'warning'),
+        )
       : at((m) => m.type === 'node.output' && m.id === e.source && m.handle === e.sourceHandle);
     const effects = [
       at((m) => m.type === 'edge.status' && m.id === e.id),

@@ -101,7 +101,9 @@ func main() {
 ```
 
 `Ctx`: `Context()` (endet bei Stop oder Abbruch des Start-Kontexts), `Node()`, `NodeID()`, `RunID()`, `Progress(0..1)`,
-`Message(text)`, `Log(...)` (an `RunOptions.OnLog`). `RunOptions`: `Inputs`, `Step`, `RunID` (vorgegebene Lauf-ID; leer:
+`Message(text)`, `Log(...)` (an `RunOptions.OnLog`), `Warn(text)` (Endstatus `warning` statt `done`, `message` = letzte
+Warnung; jede Warnung zusätzlich an `OnLog` mit den Argumenten `"warning", text`; siehe
+[Warnungen](runner.md#warnungen); ab `go/engine` v0.2.0). `RunOptions`: `Inputs`, `Step`, `RunID` (vorgegebene Lauf-ID; leer:
 zufällig), `OnMessage` (Callback in Protokollreihenfolge statt Kanal), `OnLog`. `Run`: `ID()`, `Messages()`,
 `History()`, `State()` (`idle`, `running`, `paused`), `Stop()`, `Step()`, `Resume()`, `Done()`, `Wait()`.
 
@@ -242,8 +244,7 @@ sich APIs mit Minor-Versionen ändern; der CHANGELOG hat je Go-Release einen eig
 - Keine Persistenz: Läufe leben im Speicher des Prozesses; ein Neustart oder das Schließen der Verbindung beendet sie.
   Ein Lauf ist an genau einen Strom bzw. eine Verbindung gebunden (kein Wiederverbinden, kein zweiter Zuschauer).
 - Keine Subflow-Auflösung in der Engine: `subflow`-Nodes führt ein eigener Node-Typ aus (z. B. mit einer zweiten
-  Engine-Instanz), wie in `examples/pipeline/`. Keine Exec-Schleifen, kein Endstatus `warning` aus Node-Typen (Ausblick
-  in `plan-etappe4.md`, Kap. 5).
+  Engine-Instanz), wie in `examples/pipeline/`. Keine Exec-Schleifen (Ausblick in `plan-etappe4.md`, Kap. 5).
 - Kein Scheduling, keine Mandanten, keine Begrenzung paralleler Läufe; das bleibt beim Host.
 - Ein Steuerbefehl kann vor dem Strom kommen und wartet höchstens `ControlWait`; ein angelegter Lauf verfällt nach
   `ClaimTimeout`, wenn der Strom nicht kommt.

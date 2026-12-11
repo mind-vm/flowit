@@ -1,0 +1,237 @@
+{
+  "name": "controlflow: Exec-Node mit Warnung",
+  "description": "Ein Exec-Node mit ctx.warn endet mit warning, löst seinen Exec-Ausgang normal aus; die Kette läuft weiter, der Lauf endet mit run.end.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "blueprint",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "start",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "w",
+        "type": "blueprint",
+        "position": {
+          "x": 200,
+          "y": 0
+        },
+        "data": {
+          "op": "warn",
+          "title": "w",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "string"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "string"
+            }
+          ],
+          "values": {
+            "value": "a"
+          },
+          "message": "veraltet"
+        }
+      },
+      {
+        "id": "p",
+        "type": "blueprint",
+        "position": {
+          "x": 400,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "p",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "string"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "string"
+            }
+          ],
+          "values": {
+            "value": "b"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "start",
+        "sourceHandle": "then",
+        "target": "w",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "e2",
+        "source": "w",
+        "sourceHandle": "then",
+        "target": "p",
+        "targetHandle": "exec"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "w",
+      "handle": "out",
+      "value": "a"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "warning",
+      "message": "veraltet"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "p",
+      "handle": "out",
+      "value": "b"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

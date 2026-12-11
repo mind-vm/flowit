@@ -62,6 +62,14 @@ var caseOps = engine.NodeTypes{
 		}
 		return pass(in, "in", "out"), nil
 	},
+	"warn": func(ctx engine.Ctx, in engine.Values) (engine.Values, error) {
+		msg := "warn"
+		if m, ok := ctx.Node().Data["message"]; ok && m != nil {
+			msg = jsString(m)
+		}
+		ctx.Warn(msg)
+		return pass(in, "value", "out"), nil
+	},
 	"sink": func(engine.Ctx, engine.Values) (engine.Values, error) { return engine.Values{}, nil },
 	"start": func(engine.Ctx, engine.Values) (engine.Values, error) {
 		return engine.Values{}, nil

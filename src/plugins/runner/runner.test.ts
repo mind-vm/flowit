@@ -35,6 +35,10 @@ const engine = createEngine({
     fail: () => {
       throw new Error('kaputt');
     },
+    warn: (i, ctx) => {
+      ctx.warn('gekappt');
+      return { out: i.in };
+    },
   },
 });
 
@@ -84,6 +88,23 @@ describe('runner (local)', () => {
     // Die Lauf-ID vergibt der Runner (P49): `running` traegt sie schon vor `run.start`, die Engine uebernimmt sie.
     expect(runIds).toEqual([msgs[0]?.runId, msgs[0]?.runId]);
     expect(msgs.every((m) => m.runId === r.runId)).toBe(true);
+  });
+
+  it('warning aus ctx.warn: Status mit Meldung und Badge, Lauf ok (FL-87)', async () => {
+    const { flow, r } = make(
+      { outputBadge: true },
+      true,
+      [nodes[0] as FlowNode, N('w', 'warn')],
+      [E('a', 'w')],
+    );
+    const res = await r.run();
+    expect(res).toMatchObject({ ok: true, outputs: { w: { out: 2 } } });
+    expect(flow.getStatus('w')).toMatchObject({
+      status: 'warning',
+      message: 'gekappt',
+      badge: '2',
+    });
+    expect(flow.getStatus('a-w').status).toBe('done');
   });
 
   it('vergibt je Lauf eine neue Lauf-ID, auch ohne crypto.randomUUID', async () => {

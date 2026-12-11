@@ -85,7 +85,8 @@ const nodeTypes = {
 
 - `api.el(tag, attrs, ...children)`: SVG-Element im SVG-Namespace (Strings werden Textknoten).
 - `api.text(x, y, content, attrs?)`: `<text>` an der Grundlinie, mit Schriftgröße und Farbe des Themes.
-- `api.token(name)`: berechneter Wert eines Tokens im exportierten Theme (Farben als Hex, sonst der Wert wie im CSS).
+- `api.token(name)`: berechneter Wert eines Tokens im exportierten Theme (deckende Farben als Hex, sonst der berechnete
+  CSS-Wert; unbekannte Tokens `''`).
 - `api.rect`: Rechteck des Nodes in Flow-Koordinaten.
 
 Kein `foreignObject`, kein `innerHTML`. Das Plugin findet den Hook bei Typen aus `createFlow({ nodeTypes })` und bei

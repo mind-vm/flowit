@@ -3,7 +3,7 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
-## Unveröffentlicht
+## 0.5.1 – 2026-12-11
 
 ### Neu
 - Runner, Transport `sse`: neue Option `controlUrl` (Text oder Funktion `(cmd, runId) => url`) sendet `stop`, `step` und

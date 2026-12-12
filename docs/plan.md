@@ -397,6 +397,7 @@ export interface BlueprintNodeData {
 | FL-29 | Core-Budget darf für die Texte auf bis zu 24 kB gzip steigen (`scripts/size.mjs`), bleibt aber schlank: kompakte Texttabellen, Englisch Default, Deutsch als zweite Tabelle; Plugins tragen ihre eigenen Texte im Plugin-Bundle. | Teamlead, 10.12.2026 |
 | FL-30 | Sprache = `lang` des nächsten Vorfahren (bzw. Option `locale` bei `createFlow`), Default Englisch; nur `en`/`de`; eigene Texte per Option `messages` überschreibbar. Die Demos unter `examples/` setzen `<html lang="de">`. Das native `change`-Event der Web Component feuert nur für nicht-transiente Änderungen (für `hx-trigger="change"` ohne eval-Filter). | Teamlead, 10.12.2026 |
 | FL-31..FL-43 | Etappe 2 (Culling, Spatial Index, LOD, Budgets, Blueprint-Palette, Reroute, Kommentar-Rahmen): siehe [plan-etappe2.md](plan-etappe2.md) Kap. 2. | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
+| FL-87..FL-91 | Etappe 5 (Endstatus `warning`, Schleifen-Nodes, Subflow-Ausführung in der Engine, `path` im Laufprotokoll): siehe [plan-etappe5.md](plan-etappe5.md) Kap. 2. | Teamlead (Empfehlung), 11.12.2026 |
 | FL-81..FL-86 | Etappe 4 (Go-Engine als Modul `go/engine/` im flowit-Repository, Versionierung, Konformitätspflicht, Go-API, Transporte, Prüfen): siehe [plan-etappe4.md](plan-etappe4.md) Kap. 2. | Benutzer, 11.12.2026 |
 | FL-61..FL-80 | Etappe 3 (Edge-Reconnect, Export SVG/PNG, orthogonales Routing, Subflows mit Breadcrumbs, Laufprotokoll und Runner): siehe [plan-etappe3.md](plan-etappe3.md) Kap. 2. | Benutzer, 11.12.2026 |
 
@@ -485,6 +486,7 @@ Status (Stand 10.12.2026):
 | – | Release 0.4.0 (Etappe 3 abgeschlossen) | #56 |
 | P46..P49 | gemergt (Etappe 4: Go-Engine, Schnitt in [plan-etappe4.md](plan-etappe4.md)) | #58..#61 |
 | – | Release 0.5.0, `go/engine` v0.1.0, `go/engine/ws` v0.1.0 | #62 |
+| P50..P54 | geplant (Etappe 5, Schnitt in [plan-etappe5.md](plan-etappe5.md)) | – |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

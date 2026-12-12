@@ -109,7 +109,7 @@ Dateigrenzen:
 
 ---
 
-## 5. Ausblick Etappe 4 (nach der Go-Engine, noch nicht geschnitten)
+## 5. Ausblick Etappe 4 (nach der Go-Engine; geschnitten in [plan-etappe5.md](plan-etappe5.md))
 
 Jeder dieser Punkte ändert die Semantik und folgt FL-83 (README, Fall, JS und Go in einem PR):
 

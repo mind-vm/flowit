@@ -10,6 +10,8 @@
  *   reine Nodes (ohne Exec-Pin) dabei hoechstens einmal je Lauf ausgewertet.
  * - Zyklen (Daten und Exec) werden vor dem Start abgelehnt.
  * - `ctx.warn` (FL-87): Endstatus `warning` statt `done`, sonst wie `done` (Ausgaenge, Exec-Ausgaenge, Edge-Ende).
+ * - Schleifen (FL-88, FL-89): eingebaute Typen `loop.for-each` und `loop.while` (nur Controlflow); reine Nodes, die vom
+ *   Durchlauf abhaengen, werden je Durchlauf neu ausgewertet (`loopDeps`).
  * Die Konformitaetsfaelle `tests/engine-cases/*.json` sind die Spezifikation (auch fuer eine Go-Engine).
  */
 
@@ -51,6 +53,8 @@ export interface EngineOptions {
   nodeTypes: Record<string, EngineNodeType>;
   /** Eigene Zuordnung Node -> Name in `nodeTypes`. */
   typeOf?: (node: FlowNode) => string;
+  /** Hoechstzahl der Durchlaeufe je Schleife (FL-88), Default 10000; je Lauf ueberschreibbar. */
+  maxIterations?: number;
 }
 
 export interface EngineRunOptions {
@@ -63,6 +67,8 @@ export interface EngineRunOptions {
   onMessage?: (m: RunMessage) => void;
   /** Ziel von `ctx.log`. */
   onLog?: (nodeId: string, args: unknown[]) => void;
+  /** Hoechstzahl der Durchlaeufe je Schleife fuer diesen Lauf (sonst `EngineOptions.maxIterations`, Default 10000). */
+  maxIterations?: number;
 }
 
 export type EngineRunState = 'running' | 'paused' | 'done';
@@ -164,6 +170,63 @@ export function cycleNodes(
   return out.sort(byCode);
 }
 
+/** Eingebaute Schleifen-Typen (FL-88); der Namensraum `loop.` ist reserviert. */
+export const LOOP_FOR_EACH = 'loop.for-each';
+export const LOOP_WHILE = 'loop.while';
+/** Default fuer `maxIterations`. */
+export const MAX_ITERATIONS = 10000;
+const iterLimit = (n: unknown): number | undefined =>
+  typeof n === 'number' && Number.isInteger(n) && n >= 1 ? n : undefined;
+
+/**
+ * Reine Nodes, die je Durchlauf der Schleife `loop` neu ausgewertet werden (FL-89): alle reinen Nodes, die ueber
+ * Daten-Edges (transitiv, nur ueber reine Nodes) von einem Daten-Ausgang der Schleife (`item`, `index`) oder eines
+ * Exec-Nodes im Koerper abhaengen; bei `loop.while` zusaetzlich alle reinen Nodes, von denen `cond` abhaengt, und
+ * deren reine Nachfolger. Koerper = alle Exec-Nodes, die ueber Exec-Edges vom Pin `body` erreichbar sind.
+ */
+export function loopDeps(
+  flow: Pick<FlowJSON, 'nodes' | 'edges'>,
+  loop: string,
+  whileLoop: boolean,
+): Set<string> {
+  const pins = new Map(flow.nodes.map((n) => [n.id, execPins(n)]));
+  const pure = (id: string) => {
+    const p = pins.get(id);
+    return !!p && p.in.length + p.out.length === 0;
+  };
+  const exec = (e: FlowEdge) => pins.get(e.source)?.out.includes(e.sourceHandle) === true;
+  const seeds = new Set([loop]);
+  const todo = flow.edges.filter((e) => e.source === loop && e.sourceHandle === 'body' && exec(e));
+  while (todo.length) {
+    const e = todo.pop() as FlowEdge;
+    if (seeds.has(e.target) || !pins.has(e.target)) continue;
+    seeds.add(e.target);
+    for (const x of flow.edges) if (x.source === e.target && exec(x)) todo.push(x);
+  }
+  const deps = new Set<string>();
+  if (whileLoop) {
+    const up = [loop];
+    while (up.length) {
+      const id = up.pop() as string;
+      for (const e of flow.edges)
+        if (e.target === id && !exec(e) && pure(e.source) && !deps.has(e.source)) {
+          deps.add(e.source);
+          up.push(e.source);
+        }
+    }
+  }
+  const down = [...seeds, ...deps];
+  while (down.length) {
+    const id = down.pop() as string;
+    for (const e of flow.edges)
+      if (e.source === id && !exec(e) && pure(e.target) && !deps.has(e.target)) {
+        deps.add(e.target);
+        down.push(e.target);
+      }
+  }
+  return deps;
+}
+
 let seq = 0;
 const newRunId = () =>
   `run-${Date.now().toString(36)}-${(++seq).toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -179,6 +242,8 @@ export function createEngine(options: EngineOptions): Engine {
 
   const start = (flow: Pick<FlowJSON, 'nodes' | 'edges'>, o: EngineRunOptions = {}): EngineRun => {
     const runId = o.runId ?? newRunId();
+    const maxIter =
+      iterLimit(o.maxIterations) ?? iterLimit(options.maxIterations) ?? MAX_ITERATIONS;
     const messages: RunMessage[] = [];
     const nodes = flow.nodes;
     const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -196,6 +261,8 @@ export function createEngine(options: EngineOptions): Engine {
     const status = new Map<string, NodeStatus>();
     const edgeSt = new Map<string, string>();
     const ran = new Set<string>();
+    /** Schleifen, deren Durchlaeufe gerade laufen (bei Stop `skipped`, auch wenn sie zwischen zwei Pruefungen `done` sind). */
+    const looping = new Set<string>();
     const abort = new AbortController();
     let ended = false;
     let stopped = false;
@@ -318,7 +385,7 @@ export function createEngine(options: EngineOptions): Engine {
       if (stopped)
         for (const n of nodes) {
           const s = status.get(n.id);
-          if (s === 'running') set(n.id, 'skipped', { message: 'stopped' });
+          if (s === 'running' || looping.has(n.id)) set(n.id, 'skipped', { message: 'stopped' });
           else if (s === 'queued') set(n.id, 'skipped');
         }
       if (control) {
@@ -442,28 +509,102 @@ export function createEngine(options: EngineOptions): Engine {
         }
         return p;
       };
-      const fire = async (id: string): Promise<void> => {
-        if (ended) return;
+      const loops = new Map<string, { kind: string; deps: Set<string> }>();
+      for (const n of nodes) {
+        const kind = typeOf(n);
+        if ((kind === LOOP_FOR_EACH || kind === LOOP_WHILE) && !pure(n.id))
+          loops.set(n.id, { kind, deps: loopDeps({ nodes, edges }, n.id, kind === LOOP_WHILE) });
+      }
+      /** Vergisst die gemerkten Ergebnisse der reinen Nodes, die vom Durchlauf abhaengen (FL-89). */
+      const fresh = (id: string) => {
+        for (const d of loops.get(id)?.deps ?? []) pulls.delete(d);
+      };
+      /** Loest die Exec-Edges `list` nacheinander aus; liefert die IDs der Nodes, die dabei `error`/`skipped` wurden. */
+      const fireAll = async (list: FlowEdge[]): Promise<string[]> => {
+        const failed: string[] = [];
+        for (const e of list) {
+          if (ended) break;
+          edge(e, 'active');
+          failed.push(...(await fire(e.target)));
+        }
+        return failed;
+      };
+      const execOuts = (id: string, pin: string) =>
+        (outs.get(id) ?? []).filter((e) => e.sourceHandle === pin && isExec(e));
+      /**
+       * Fuehrt eine Schleife aus (FL-88). Jede Pruefung ist ein Lauf des Schleifen-Nodes (`queued` → `running` →
+       * `done`, ein Schritt), danach der Durchlauf ueber `body`; die letzte Pruefung endet `done` und feuert `done`.
+       * Die eingehenden Edges bleiben bis zum Ende der Schleife `active`. Bei Aufruf ist der Status `queued`, die
+       * Eingaenge der ersten Pruefung sind gezogen.
+       */
+      const loop = async (id: string, kind: string, first: Out): Promise<string[]> => {
+        looping.add(id);
+        const end = (s: 'done' | 'error' | 'skipped', message?: string) => {
+          looping.delete(id);
+          set(id, s, message ? { message } : undefined);
+          settle(id, s === 'done');
+          return s === 'done' ? fireAll(execOuts(id, 'done')) : Promise.resolve([id]);
+        };
+        let inputs: Out | null = first;
+        let failed: string[] = [];
+        for (let n = 0; ; n++) {
+          if (n > 0) {
+            set(id, 'queued');
+            if (kind === LOOP_WHILE && !failed.length) {
+              fresh(id);
+              inputs = await data(id);
+              if (ended) return [];
+              if (inputs === null) return end('skipped');
+            }
+          }
+          await gate();
+          if (ended) return [];
+          ran.add(id);
+          set(id, 'running');
+          if (failed.length)
+            return end('error', `body: ${[...new Set(failed)].sort(byCode).join(', ')}`);
+          const items = (inputs as Out).items;
+          if (kind === LOOP_FOR_EACH) {
+            if (!Array.isArray(items)) return end('error', 'items is not an array');
+            if (items.length > maxIter) return end('error', 'max iterations');
+            if (n >= items.length) return end('done');
+            fresh(id);
+            const out: Out = { index: n, item: items[n] };
+            emit({ type: 'node.output', runId, id, handle: 'index', value: n });
+            if (out.item !== undefined)
+              emit({ type: 'node.output', runId, id, handle: 'item', value: out.item });
+            last.set(id, out);
+          } else {
+            if (!(inputs as Out).cond) return end('done');
+            if (n >= maxIter) return end('error', 'max iterations');
+          }
+          set(id, 'done');
+          failed = await fireAll(execOuts(id, 'body'));
+          if (ended) return [];
+        }
+      };
+      /** Loest einen Exec-Node aus; liefert die IDs der Nodes seiner Kette, die `error`/`skipped` wurden. */
+      const fire = async (id: string): Promise<string[]> => {
+        if (ended) return [];
+        const lp = loops.get(id);
+        if (lp?.kind === LOOP_WHILE) fresh(id);
         set(id, 'queued');
         const i = await data(id);
-        if (ended) return;
+        if (ended) return [];
         if (i === null) {
           set(id, 'skipped');
           settle(id, false);
-          return;
+          return [id];
         }
+        if (lp) return loop(id, lp.kind, i);
         const out = await exec(id, i);
-        if (out === null) return;
+        if (out === null) return ended ? [] : [id];
         last.set(id, out);
-        for (const pin of pins.get(id)?.out ?? []) {
-          if (out[pin] === false) continue;
-          for (const e of outs.get(id) ?? []) {
-            if (ended) return;
-            if (e.sourceHandle !== pin) continue;
-            edge(e, 'active');
-            await fire(e.target);
-          }
-        }
+        const list: FlowEdge[] = [];
+        for (const pin of pins.get(id)?.out ?? [])
+          if (out[pin] !== false)
+            list.push(...(outs.get(id) ?? []).filter((e) => e.sourceHandle === pin));
+        return fireAll(list);
       };
       const entries = nodes.filter((n) => {
         const p = pins.get(n.id);

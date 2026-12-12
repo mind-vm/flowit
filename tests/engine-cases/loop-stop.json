@@ -1,0 +1,327 @@
+{
+  "name": "controlflow: Abbruch in einer Schleife",
+  "description": "stop() während des ersten Durchlaufs: die Schleife (zwischen zwei Prüfungen done) und der laufende Körper-Node werden skipped (stopped), weitere Durchläufe und done entfallen.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "blueprint",
+        "position": {
+          "x": 7400,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "start",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "each",
+        "type": "blueprint",
+        "position": {
+          "x": 7600,
+          "y": 0
+        },
+        "data": {
+          "op": "loop.for-each",
+          "title": "each",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "items",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "body",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "done",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "item",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            },
+            {
+              "id": "index",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ],
+          "values": {
+            "items": [1, 2, 3]
+          }
+        }
+      },
+      {
+        "id": "wait",
+        "type": "blueprint",
+        "position": {
+          "x": 7800,
+          "y": 0
+        },
+        "data": {
+          "op": "delay",
+          "title": "wait",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "in",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ],
+          "ms": 2000
+        }
+      },
+      {
+        "id": "after",
+        "type": "blueprint",
+        "position": {
+          "x": 8000,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "after",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "start-then-each",
+        "source": "start",
+        "sourceHandle": "then",
+        "target": "each",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "each-body-wait",
+        "source": "each",
+        "sourceHandle": "body",
+        "target": "wait",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "each-item-wait",
+        "source": "each",
+        "sourceHandle": "item",
+        "target": "wait",
+        "targetHandle": "in"
+      },
+      {
+        "id": "each-done-after",
+        "source": "each",
+        "sourceHandle": "done",
+        "target": "after",
+        "targetHandle": "exec"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "options": {
+    "stopAt": "wait"
+  },
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "start-then-each",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "index",
+      "value": 0
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "item",
+      "value": 1
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-wait",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "wait",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-item-wait",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "wait",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "skipped",
+      "message": "stopped"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "wait",
+      "status": "skipped",
+      "message": "stopped"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "skipped"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "start-then-each",
+      "status": "error"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-wait",
+      "status": "error"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-item-wait",
+      "status": "error"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "stopped"
+    }
+  ]
+}

@@ -41,7 +41,8 @@ const result = await run.run();   // { runId, ok, error?, outputs }
   - Ein Exec-Ausgang feuert, sofern die Rückgabe des Nodes ihn nicht mit `false` belegt (`branch` liefert
     `{ true: cond, false: !cond }`).
   - **Daten-Eingänge werden bei Bedarf gezogen**, in Dokumentreihenfolge der Edges: Ein reiner Node (ohne Exec-Pin) wird
-    dabei ausgewertet, und zwar höchstens einmal je Lauf (das Ergebnis wird gemerkt). Kommt der Wert von einem Exec-Node,
+    dabei ausgewertet, und zwar höchstens einmal je Lauf (das Ergebnis wird gemerkt; in Schleifen je Durchlauf, wenn er
+    vom Durchlauf abhängt, siehe [Schleifen](#schleifen)). Kommt der Wert von einem Exec-Node,
     gilt dessen letzte Ausgabe; ist er noch nicht gelaufen, fehlt der Eingang.
   - Exec-Nodes, die nichts auslöst, und reine Nodes, die niemand zieht, laufen nicht und erscheinen nicht im Protokoll.
   - Ein Exec-Node, den zwei Ketten auslösen, läuft zweimal.
@@ -95,11 +96,61 @@ er mit `node.status: warning` statt `done`, `message` ist die **letzte** Warnung
   Warteschlange (zuerst bereit, zuerst dran; gleichzeitig bereit gewordene in Dokumentreihenfolge). `step()` während
   eines freien Laufs schaltet in den Einzelschritt; `resume()` (im Runner: `run()`) läuft frei weiter.
 
+### Schleifen
+
+Schleifen sind eingebaute Node-Typen der Engine (FL-88), keine Zyklen im Graphen. Sie gibt es nur im Controlflow; der
+Node braucht Exec-Pins wie jeder Blueprint-Node: einen Exec-Eingang (ID beliebig) und die Exec-Ausgänge `body` und
+`done`. Der Namensraum `loop.` ist reserviert: Gleichnamige `nodeTypes` des Hosts werden nie aufgerufen.
+
+| Typ | Daten-Eingang | Daten-Ausgänge | Durchlauf |
+|---|---|---|---|
+| `loop.for-each` | `items` (Array) | `index` (ab 0), `item` | je Element; `index` und `item` erscheinen je Durchlauf als `node.output` |
+| `loop.while` | `cond` | – | solange `cond` wahr ist (JS-Truthiness); `cond` wird vor jedem Durchlauf neu gezogen |
+
+```js
+// Blueprint-Node (data.pins wie bei jedem Exec-Node); die Engine braucht keinen Node-Typ dafür
+{ id: 'each', type: 'blueprint', position: { x: 0, y: 0 }, data: { op: 'loop.for-each', title: 'Für jedes', pins: [
+  { id: 'exec', kind: 'target', dataType: 'exec' }, { id: 'items', kind: 'target', dataType: 'array' },
+  { id: 'body', kind: 'source', dataType: 'exec' }, { id: 'done', kind: 'source', dataType: 'exec' },
+  { id: 'item', kind: 'source', dataType: 'any' }, { id: 'index', kind: 'source', dataType: 'number' },
+] } }
+```
+
+- **Ablauf:** Jede Prüfung ist ein Lauf des Schleifen-Nodes wie bei einem Exec-Node (`queued`, bei `loop.while`
+  `cond` ziehen, `running`, bei for-each `node.output` `index`/`item`, `done`). Gibt es einen Durchlauf, löst die
+  Schleife danach die Exec-Edges am Pin `body` aus und wartet, bis ihre Ketten ganz zu Ende sind; dann folgt die nächste
+  Prüfung. Die letzte Prüfung (keine Elemente mehr bzw. `cond` falsch) endet `done` und löst die Kette am Pin `done`
+  aus. Die eingehenden Edges der Schleife bleiben bis zu ihrem Ende `active`.
+- **Grenze:** höchstens `maxIterations` Durchläufe (Default 10000; `createEngine({ maxIterations })` oder je Lauf
+  `start(flow, { maxIterations })`, Go `WithMaxIterations`/`RunOptions.MaxIterations`). Mehr: Schleife `error` mit
+  `max iterations` (`loop.for-each` prüft die Länge von `items` vor dem ersten Durchlauf, `loop.while`, ob `cond` nach
+  `maxIterations` Durchläufen noch wahr ist). `items` kein Array: `error` `items is not an array`. Scheitert ein reiner
+  Vorgänger von `cond`, wird die Schleife `skipped`.
+- **Fehler im Körper:** Endet ein Exec-Node eines Durchlaufs mit `error` oder `skipped`, läuft der Durchlauf zu Ende,
+  dann bricht die Schleife ab: Ihre nächste Prüfung endet `error` mit `body: <ids>` (diese Nodes, sortiert). Weitere Durchläufe entfallen, die
+  `done`-Kette läuft nicht (am Ende `skipped`), der Lauf endet mit `run.error` `failed: …`.
+- **Reine Nodes** (FL-89): Ein reiner Node wird je Durchlauf neu ausgewertet, wenn er über Daten-Edges (transitiv, über
+  reine Nodes) von `item`/`index` der Schleife oder von einem Ausgang eines Exec-Nodes im Körper abhängt; bei
+  `loop.while` außerdem alle reinen Nodes vor `cond` (und ihre reinen Nachfolger), damit `cond` vor jeder Prüfung frisch
+  ist (z. B. ein Node, der eine Variable liest). Alle anderen reinen Nodes laufen weiterhin einmal je Lauf. Nach der
+  Schleife gilt das Ergebnis des letzten Durchlaufs.
+- Exec-Nodes im Körper laufen je Durchlauf; ihre Status, Ausgaben und Edge-Status wiederholen sich (`queued` →
+  `running` → `done` je Durchlauf). Der Runner zeigt so den aktuellen Durchlauf.
+- **Einzelschritt:** Jeder Node-Lauf ist ein Schritt, also auch jede Prüfung der Schleife (bei n Durchläufen n + 1).
+  Zwischen den Prüfungen ist die Schleife `done`, der Lauf also `paused`, sobald der nächste Node wartet. **Stop:** Eine
+  Schleife, die nicht zu Ende ist, wird `skipped` mit `stopped`; es beginnt kein weiterer Durchlauf.
+- Verschachteln geht: Eine Schleife im Körper einer anderen läuft je äußerem Durchlauf ganz durch.
+
+Die genaue Semantik legen die Fälle `tests/engine-cases/loop-*.json` fest ([README](../tests/engine-cases/README.md#schleifen)).
+Demo: `examples/runner/?flow=loop` (Schleife über `[1, 2, 3]`); die Palette der Runner-Demo (Leertaste) hat Vorlagen
+für beide Schleifen-Nodes.
+
 ### Zyklen
 
 Vor dem Start sucht die Engine Zyklen über alle Edges (Daten und Exec, Selbstschleifen zählen). Gibt es einen, laufen
 keine Nodes: Die Zyklus-Nodes bekommen `error` mit Meldung `cycle`, der Lauf endet mit `run.error` und
-`cycle: <ids>`. Schleifen (erlaubte Exec-Zyklen, Blueprint `allowCycles.exec`) führt die Engine in dieser Version nicht aus.
+`cycle: <ids>`. Wiederholung geht über [Schleifen-Nodes](#schleifen); erlaubte Exec-Zyklen (Blueprint
+`allowCycles.exec`) führt die Engine nicht aus.
 
 ## Laufprotokoll
 
@@ -114,6 +165,8 @@ Definiert in `src/engine/protocol.ts` (Typ `RunMessage`, aus dem Core exportiert
 | `node.output` | `id`, `handle`, `value` | Ausgabewert (JSON) |
 | `run.end` | – | Ende ohne Fehler |
 | `run.error` | `message` | Ende mit Fehler: `stopped`, `failed: …`, `cycle: …` (Runner zusätzlich `connection lost`, `connection closed`) |
+
+In Schleifen wiederholen sich `node.status`, `node.output` und `edge.status` derselben IDs je Durchlauf.
 
 Folge je Node: `queued` → `running` (→ Zwischenstände) → `node.output`* → `done` | `warning` | `error`; oder direkt
 `skipped`. Edges: `active`, sobald ein Wert über sie geliefert oder sie ausgelöst wird; sie enden mit dem Ergebnis ihres
@@ -287,8 +340,9 @@ Kein `eval`, keine Abhängigkeiten, ohne DOM (läuft auch in einem Worker oder i
 
 ```js
 const engine = createEngine({
+  maxIterations: 10000,                                     // Grenze je Schleife (Default), je Lauf überschreibbar
   nodeTypes: {
-    // Name = data.op, sonst node.type (eigene Zuordnung: typeOf(node))
+    // Name = data.op, sonst node.type (eigene Zuordnung: typeOf(node)); loop.for-each/loop.while sind eingebaut
     fetch: {
       async run(inputs, ctx) {
         ctx.progress(0.1);                                  // node.status running, progress 0.1
@@ -301,7 +355,7 @@ const engine = createEngine({
     upper: (inputs) => String(inputs.in).toUpperCase(),    // kein Objekt: gilt als { out: wert }
   },
 });
-const run = engine.start(flow.toJSON(), { inputs, step: false, onMessage: (m) => {} });
+const run = engine.start(flow.toJSON(), { inputs, step: false, maxIterations: 100, onMessage: (m) => {} });
 run.stop(); run.step(); run.resume(); run.state; await run.done;   // letzte Nachricht
 const messages = await engine.run(flow.toJSON());                  // alle Nachrichten
 ```

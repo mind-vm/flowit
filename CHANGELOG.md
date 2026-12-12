@@ -13,11 +13,27 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 - Runner: `outputBadge` zeigt das Badge auch an Nodes mit `warning`.
 - Konformitätsfälle: Test-Operation `warn`, neue Fälle `warning.json` (Dataflow) und `warning-exec.json` (Controlflow);
   Regel 4 (Ursache vor Wirkung) nimmt bei Exec-Edges `done` oder `warning` als Ursache.
+- Engine (JS): Schleifen-Nodes `loop.for-each` (Eingang `items`; Ausgänge `item`, `index`) und `loop.while` (Eingang
+  `cond`, vor jedem Durchlauf neu gezogen), je mit Exec-Ausgängen `body` und `done` (P51, FL-88). Ein Durchlauf führt die
+  `body`-Kette ganz aus, dann den nächsten, am Schluss `done`; jede Prüfung ist ein Lauf des Schleifen-Nodes (`queued` →
+  `running` → `done`, ein Schritt im Einzelschritt). Graph-Zyklen bleiben verboten. Grenze `maxIterations`
+  (Default 10000; `createEngine({ maxIterations })` oder je Lauf `start(flow, { maxIterations })`) → Schleife `error`
+  `max iterations`. Fehler im Körper bricht die Schleife ab (`error` `body: <ids>`, `done`-Kette `skipped`). Reine Nodes,
+  die vom Durchlauf abhängen (`item`/`index`, Ausgänge der Körper-Nodes, bei `while` alles vor `cond`), werden je
+  Durchlauf neu ausgewertet, alle anderen weiter einmal je Lauf (FL-89). Status, Ausgaben und Edge-Status wiederholen sich
+  je Durchlauf. Der Namensraum `loop.` ist für eingebaute Typen reserviert.
+- Konformitätsfälle: Option `maxIterations`, Test-Operationen `set`/`get` (Lauf-Variablen), Fälle `loop-for-each`,
+  `loop-while`, `loop-max`, `loop-pure`, `loop-error`, `loop-nested`, `loop-step`, `loop-stop`; README-Abschnitt
+  Schleifen und Regel für wiederholte Nachrichten (Zuordnung nach Zählung).
+- Demo `examples/runner/`: Palette (Leertaste oder Pin ins Leere ziehen) mit Vorlagen für die Schleifen-Nodes und ein
+  Beispiel-Flow mit Schleife (`?flow=loop`).
 
 ### Go (`go/engine`, für v0.2.0)
 - `Ctx.Warn(text string)` mit derselben Semantik wie `ctx.warn` (Endstatus `warning`, `message` = letzte Warnung, jede
   Warnung an `RunOptions.OnLog` mit `"warning", text`). `Ctx` ist ein Interface: Eigene Implementierungen von `Ctx`
   (etwa in Tests) brauchen die neue Methode.
+- Schleifen wie in JS: eingebaute Typen `loop.for-each`/`loop.while` (Konstanten `LoopForEach`, `LoopWhile`),
+  `WithMaxIterations(n)`, `RunOptions.MaxIterations`, Default `MaxIterations` (10000). `items` darf jeder Slice sein.
 
 ## 0.5.1 – 2026-12-11
 

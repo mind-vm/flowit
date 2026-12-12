@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowEdge, FlowNode } from '../types.ts';
-import { createEngine, cycleNodes, execPins } from './engine.ts';
+import { createEngine, cycleNodes, execPins, loopDeps } from './engine.ts';
 import type { RunMessage } from './protocol.ts';
 
 const N = (id: string, op: string, data: Record<string, unknown> = {}): FlowNode => ({
@@ -332,5 +332,153 @@ describe('Hilfsfunktionen', () => {
       'out:running',
     ]);
     expect(l.at(-1)?.type).toBe('run.end');
+  });
+});
+
+describe('Schleifen (FL-88, FL-89)', () => {
+  const X = (id: string, kind: 'target' | 'source') => ({ id, kind, dataType: 'exec' });
+  const each = (id: string, values?: Record<string, unknown>) =>
+    N(id, 'loop.for-each', {
+      pins: [X('exec', 'target'), X('body', 'source'), X('done', 'source')],
+      ...(values ? { values } : {}),
+    });
+  const whileN = (id: string, values?: Record<string, unknown>) =>
+    N(id, 'loop.while', {
+      pins: [X('exec', 'target'), X('body', 'source'), X('done', 'source')],
+      ...(values ? { values } : {}),
+    });
+  const start = N('s', 'start', { pins: [X('then', 'source')] });
+  const work = (id: string) => N(id, 'work', { pins: [X('exec', 'target'), X('then', 'source')] });
+  let calls = 0;
+  const types = {
+    start: () => ({}),
+    work: (i: Record<string, unknown>) => {
+      calls++;
+      return { out: i.value };
+    },
+    'loop.for-each': () => {
+      throw new Error('nie aufgerufen');
+    },
+  };
+  const final = (l: readonly RunMessage[], id: string) =>
+    l.filter((m) => m.type === 'node.status' && m.id === id).at(-1);
+
+  it('maxIterations: Default, Engine-Option und Lauf-Option; for-each prueft die Laenge vorher', async () => {
+    const items = Array.from({ length: 5 }, (_, i) => i);
+    const flow = {
+      nodes: [start, each('l', { items }), work('w')],
+      edges: [E('s', 'l', 'then', 'exec'), E('l', 'w', 'body', 'exec')],
+    };
+    calls = 0;
+    let l = await createEngine({ nodeTypes: types }).run(flow);
+    expect(calls).toBe(5);
+    expect(final(l, 'l')).toMatchObject({ status: 'done' });
+    calls = 0;
+    l = await createEngine({ nodeTypes: types, maxIterations: 4 }).run(flow);
+    expect(calls).toBe(0);
+    expect(final(l, 'l')).toMatchObject({ status: 'error', message: 'max iterations' });
+    expect(final(l, 'w')).toMatchObject({ status: 'skipped' });
+    l = await createEngine({ nodeTypes: types, maxIterations: 4 }).run(flow, { maxIterations: 5 });
+    expect(final(l, 'l')).toMatchObject({ status: 'done' });
+    // ungueltige Werte: Default
+    l = await createEngine({ nodeTypes: types, maxIterations: 0 }).run(flow, { maxIterations: -1 });
+    expect(final(l, 'l')).toMatchObject({ status: 'done' });
+  });
+
+  it('while mit Default-Grenze: 10000 Durchlaeufe ohne Koerper, dann error', async () => {
+    const l = await createEngine({ nodeTypes: types }).run({
+      nodes: [start, whileN('l', { cond: true })],
+      edges: [E('s', 'l', 'then', 'exec')],
+    });
+    expect(final(l, 'l')).toMatchObject({ status: 'error', message: 'max iterations' });
+    expect(l.at(-1)).toMatchObject({ type: 'run.error', message: 'failed: l' });
+  });
+
+  it('items ist kein Array: error; der eingebaute Typ geht vor nodeTypes', async () => {
+    const l = await createEngine({ nodeTypes: types }).run({
+      nodes: [start, each('l', { items: 'abc' })],
+      edges: [E('s', 'l', 'then', 'exec')],
+    });
+    expect(final(l, 'l')).toMatchObject({ status: 'error', message: 'items is not an array' });
+  });
+
+  it('Einzelschritt: jede Pruefung der Schleife ist ein Schritt, dazwischen paused', async () => {
+    const run = createEngine({ nodeTypes: types }).start(
+      {
+        nodes: [start, each('l', { items: [1, 2, 3] }), work('w')],
+        edges: [E('s', 'l', 'then', 'exec'), E('l', 'w', 'body', 'exec')],
+      },
+      { step: true },
+    );
+    let steps = 0;
+    while (run.state !== 'done') {
+      await tick();
+      if (run.state === 'paused') {
+        run.step();
+        steps++;
+      }
+    }
+    expect(steps).toBe(8); // s, dann je Element l und w, zuletzt l
+    expect(short(run.messages).filter((s) => s.endsWith(':running'))).toEqual([
+      's:running',
+      'l:running',
+      'w:running',
+      'l:running',
+      'w:running',
+      'l:running',
+      'w:running',
+      'l:running',
+    ]);
+  });
+
+  it('Stop waehrend eines Durchlaufs: kein weiterer Durchlauf', async () => {
+    let n = 0;
+    const engine = createEngine({
+      nodeTypes: {
+        start: () => ({}),
+        slow: (_i, ctx) =>
+          new Promise((_r, reject) => {
+            n++;
+            ctx.signal.addEventListener('abort', () => reject(new Error('abgebrochen')));
+          }),
+      },
+    });
+    const run = engine.start({
+      nodes: [start, each('l', { items: [1, 2] }), N('w', 'slow', { pins: [X('exec', 'target')] })],
+      edges: [E('s', 'l', 'then', 'exec'), E('l', 'w', 'body', 'exec')],
+    });
+    await tick();
+    run.stop();
+    const l = [...run.messages];
+    await tick();
+    expect(n).toBe(1);
+    expect(final(l, 'l')).toMatchObject({ status: 'skipped', message: 'stopped' });
+    expect(l.at(-1)).toMatchObject({ type: 'run.error', message: 'stopped' });
+  });
+
+  it('loopDeps: abhaengig von item, Koerper-Ausgaben und (while) allem vor cond', () => {
+    const P = (id: string) => N(id, 'p');
+    const nodes = [
+      each('l'),
+      work('w'),
+      P('a'), // haengt von l.item ab
+      P('b'), // haengt von w.out ab
+      P('c'), // unabhaengig
+      P('d'), // haengt von a ab
+      whileN('wh'),
+      P('e'), // vor cond
+      P('f'), // haengt von e ab
+    ];
+    const edges = [
+      E('l', 'w', 'body', 'exec'),
+      E('l', 'a', 'item', 'x'),
+      E('w', 'b', 'out', 'x'),
+      E('c', 'd', 'out', 'y'),
+      E('a', 'd', 'out', 'x'),
+      E('e', 'wh', 'out', 'cond'),
+      E('e', 'f', 'out', 'x'),
+    ];
+    expect([...loopDeps({ nodes, edges }, 'l', false)].sort()).toEqual(['a', 'b', 'd']);
+    expect([...loopDeps({ nodes, edges }, 'wh', true)].sort()).toEqual(['e', 'f']);
   });
 });

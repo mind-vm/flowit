@@ -104,12 +104,26 @@ func main() {
 `Message(text)`, `Log(...)` (an `RunOptions.OnLog`), `Warn(text)` (Endstatus `warning` statt `done`, `message` = letzte
 Warnung; jede Warnung zusätzlich an `OnLog` mit den Argumenten `"warning", text`; siehe
 [Warnungen](runner.md#warnungen); ab `go/engine` v0.2.0). `RunOptions`: `Inputs`, `Step`, `RunID` (vorgegebene Lauf-ID; leer:
-zufällig), `OnMessage` (Callback in Protokollreihenfolge statt Kanal), `OnLog`. `Run`: `ID()`, `Messages()`,
+zufällig), `OnMessage` (Callback in Protokollreihenfolge statt Kanal), `OnLog`, `MaxIterations` (Grenze je Schleife für
+diesen Lauf; < 1: Wert der Engine). `Run`: `ID()`, `Messages()`,
 `History()`, `State()` (`idle`, `running`, `paused`), `Stop()`, `Step()`, `Resume()`, `Done()`, `Wait()`.
 
 Unabhängige Nodes und Ketten laufen parallel (eine Goroutine je Aufruf); die Reihenfolge der Nachrichten ist so streng,
 wie die Semantik und die Konformitätsfälle es verlangen. Controlflow (Exec-Pins im Blueprint und an Subflow-Ports),
 Zyklen-Prüfung vor dem Start, Stop und Einzelschritt gelten wie in [`runner.md`](runner.md#semantik).
+
+**Schleifen** (ab `go/engine` v0.2.0, FL-88/FL-89): Die Typen `loop.for-each` (`engine.LoopForEach`) und `loop.while`
+(`engine.LoopWhile`) sind eingebaut; ein Node mit diesem `data.op` und Exec-Pins (`body`, `done`) braucht keinen
+Eintrag in `NodeTypes` (ein gleichnamiger wird nie aufgerufen). `items` darf jeder Slice sein (`[]any` aus JSON, aber
+auch `[]string` aus einem Node-Typ). Grenze je Schleife: `engine.New(types, engine.WithMaxIterations(1000))`, je Lauf
+`RunOptions.MaxIterations`, Default `engine.MaxIterations` (10000); darüber endet die Schleife mit `error`
+`max iterations`. Semantik (Durchläufe, Neuauswertung reiner Nodes, Fehler im Körper, Stop, Einzelschritt):
+[Schleifen](runner.md#schleifen).
+
+```go
+e := engine.New(types, engine.WithMaxIterations(1000))
+run := e.Start(ctx, flow, engine.RunOptions{MaxIterations: 50}) // dieser Lauf: höchstens 50 Durchläufe je Schleife
+```
 
 ## SSE-Handler einhängen
 
@@ -226,7 +240,7 @@ Vorlage für einen eigenen Server.
 ## Konformität (FL-83)
 
 Die Go-Tests lesen `tests/engine-cases/*.json` direkt (kein Kopieren) und bilden die Test-Operationen aus dem
-[README der Fälle](../tests/engine-cases/README.md) nach; die JS-Engine läuft gegen dieselben Dateien. Alle 14 Fälle sind
+[README der Fälle](../tests/engine-cases/README.md) nach; die JS-Engine läuft gegen dieselben Dateien. Alle 24 Fälle sind
 für beide Engines grün. Regel: Wer Semantik oder Protokoll ändert, ändert README, mindestens einen Fall, JS-Engine und
 Go-Engine im selben PR. Prüfen im Repository: `npm run check:go` (`go vet` und `go test` in allen Go-Modulen unter
 `go/`, Teil von `npm run check`).
@@ -244,7 +258,8 @@ sich APIs mit Minor-Versionen ändern; der CHANGELOG hat je Go-Release einen eig
 - Keine Persistenz: Läufe leben im Speicher des Prozesses; ein Neustart oder das Schließen der Verbindung beendet sie.
   Ein Lauf ist an genau einen Strom bzw. eine Verbindung gebunden (kein Wiederverbinden, kein zweiter Zuschauer).
 - Keine Subflow-Auflösung in der Engine: `subflow`-Nodes führt ein eigener Node-Typ aus (z. B. mit einer zweiten
-  Engine-Instanz), wie in `examples/pipeline/`. Keine Exec-Schleifen (Ausblick in `plan-etappe4.md`, Kap. 5).
+  Engine-Instanz), wie in `examples/pipeline/`. Schleifen nur über die Schleifen-Nodes, keine Zyklen im Graphen;
+  Durchläufe laufen nacheinander, nicht parallel.
 - Kein Scheduling, keine Mandanten, keine Begrenzung paralleler Läufe; das bleibt beim Host.
 - Ein Steuerbefehl kann vor dem Strom kommen und wartet höchstens `ControlWait`; ein angelegter Lauf verfällt nach
   `ClaimTimeout`, wenn der Strom nicht kommt.

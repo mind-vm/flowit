@@ -1,0 +1,467 @@
+{
+  "name": "controlflow: Fehler im Schleifenkörper",
+  "description": "Scheitert ein Node im Körper, endet die nächste Prüfung der Schleife mit error (body: <ids>); weitere Durchläufe entfallen, done wird skipped.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "blueprint",
+        "position": {
+          "x": 4600,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "start",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "each",
+        "type": "blueprint",
+        "position": {
+          "x": 4800,
+          "y": 0
+        },
+        "data": {
+          "op": "loop.for-each",
+          "title": "each",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "items",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "body",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "done",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "item",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            },
+            {
+              "id": "index",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ],
+          "values": {
+            "items": ["a", "b", "c"]
+          }
+        }
+      },
+      {
+        "id": "br",
+        "type": "blueprint",
+        "position": {
+          "x": 5000,
+          "y": 0
+        },
+        "data": {
+          "op": "branch",
+          "title": "br",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "cond",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "true",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "false",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "bad",
+        "type": "blueprint",
+        "position": {
+          "x": 5200,
+          "y": 0
+        },
+        "data": {
+          "op": "fail",
+          "title": "bad",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            }
+          ],
+          "message": "kaputt"
+        }
+      },
+      {
+        "id": "after",
+        "type": "blueprint",
+        "position": {
+          "x": 5400,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "after",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "start-then-each",
+        "source": "start",
+        "sourceHandle": "then",
+        "target": "each",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "each-body-br",
+        "source": "each",
+        "sourceHandle": "body",
+        "target": "br",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "each-index-br",
+        "source": "each",
+        "sourceHandle": "index",
+        "target": "br",
+        "targetHandle": "cond"
+      },
+      {
+        "id": "br-true-bad",
+        "source": "br",
+        "sourceHandle": "true",
+        "target": "bad",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "each-done-after",
+        "source": "each",
+        "sourceHandle": "done",
+        "target": "after",
+        "targetHandle": "exec"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "start-then-each",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "index",
+      "value": 0
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "item",
+      "value": "a"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-br",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "br",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-index-br",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "br",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "br",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-br",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-index-br",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "index",
+      "value": 1
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "item",
+      "value": "b"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-br",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "br",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-index-br",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "br",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "br",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-br",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-index-br",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "br-true-bad",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "bad",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "bad",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "bad",
+      "status": "error",
+      "message": "kaputt"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "br-true-bad",
+      "status": "error"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "error",
+      "message": "body: bad"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "start-then-each",
+      "status": "error"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "skipped"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "failed: bad, each"
+    }
+  ]
+}

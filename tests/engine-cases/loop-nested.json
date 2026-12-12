@@ -1,0 +1,957 @@
+{
+  "name": "controlflow: verschachtelte Schleifen",
+  "description": "Die innere Schleife läuft je Durchlauf der äußeren; ein reiner Node, der von beiden item abhängt, läuft je innerem Durchlauf.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "blueprint",
+        "position": {
+          "x": 5600,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "start",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "outer",
+        "type": "blueprint",
+        "position": {
+          "x": 5800,
+          "y": 0
+        },
+        "data": {
+          "op": "loop.for-each",
+          "title": "outer",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "items",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "body",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "done",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "item",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            },
+            {
+              "id": "index",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ],
+          "values": {
+            "items": [1, 2]
+          }
+        }
+      },
+      {
+        "id": "inner",
+        "type": "blueprint",
+        "position": {
+          "x": 6000,
+          "y": 0
+        },
+        "data": {
+          "op": "loop.for-each",
+          "title": "inner",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "items",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "body",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "done",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "item",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            },
+            {
+              "id": "index",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ],
+          "values": {
+            "items": [10, 20]
+          }
+        }
+      },
+      {
+        "id": "sum",
+        "type": "blueprint",
+        "position": {
+          "x": 6200,
+          "y": 0
+        },
+        "data": {
+          "op": "add",
+          "title": "sum",
+          "pins": [
+            {
+              "id": "a",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "b",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ]
+        }
+      },
+      {
+        "id": "show",
+        "type": "blueprint",
+        "position": {
+          "x": 6400,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "show",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "start-then-outer",
+        "source": "start",
+        "sourceHandle": "then",
+        "target": "outer",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "outer-body-inner",
+        "source": "outer",
+        "sourceHandle": "body",
+        "target": "inner",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "inner-body-show",
+        "source": "inner",
+        "sourceHandle": "body",
+        "target": "show",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "outer-item-sum",
+        "source": "outer",
+        "sourceHandle": "item",
+        "target": "sum",
+        "targetHandle": "a"
+      },
+      {
+        "id": "inner-item-sum",
+        "source": "inner",
+        "sourceHandle": "item",
+        "target": "sum",
+        "targetHandle": "b"
+      },
+      {
+        "id": "sum-out-show",
+        "source": "sum",
+        "sourceHandle": "out",
+        "target": "show",
+        "targetHandle": "value"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "start-then-outer",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "outer",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "outer",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "outer",
+      "handle": "index",
+      "value": 0
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "outer",
+      "handle": "item",
+      "value": 1
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "outer",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-body-inner",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "inner",
+      "handle": "index",
+      "value": 0
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "inner",
+      "handle": "item",
+      "value": 10
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-body-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-item-sum",
+      "status": "active"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-item-sum",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "sum",
+      "handle": "out",
+      "value": 11
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-item-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-item-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "sum-out-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "show",
+      "handle": "out",
+      "value": 11
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-body-show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "sum-out-show",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "inner",
+      "handle": "index",
+      "value": 1
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "inner",
+      "handle": "item",
+      "value": 20
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-body-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-item-sum",
+      "status": "active"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-item-sum",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "sum",
+      "handle": "out",
+      "value": 21
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-item-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-item-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "sum-out-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "show",
+      "handle": "out",
+      "value": 21
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-body-show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "sum-out-show",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-body-inner",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "outer",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "outer",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "outer",
+      "handle": "index",
+      "value": 1
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "outer",
+      "handle": "item",
+      "value": 2
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "outer",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-body-inner",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "inner",
+      "handle": "index",
+      "value": 0
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "inner",
+      "handle": "item",
+      "value": 10
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-body-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-item-sum",
+      "status": "active"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-item-sum",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "sum",
+      "handle": "out",
+      "value": 12
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-item-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-item-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "sum-out-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "show",
+      "handle": "out",
+      "value": 12
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-body-show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "sum-out-show",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "inner",
+      "handle": "index",
+      "value": 1
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "inner",
+      "handle": "item",
+      "value": 20
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-body-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-item-sum",
+      "status": "active"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-item-sum",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "sum",
+      "handle": "out",
+      "value": 22
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-item-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-item-sum",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "sum-out-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "show",
+      "handle": "out",
+      "value": 22
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "inner-body-show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "sum-out-show",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "inner",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "outer-body-inner",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "outer",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "outer",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "outer",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "start-then-outer",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

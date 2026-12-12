@@ -489,6 +489,7 @@ Status (Stand 10.12.2026):
 | P50..P53 | gemergt (Etappe 5: `warning`, Schleifen-Nodes, Subflow-Ausführung in der Engine, Runner je Ebene; Schnitt in [plan-etappe5.md](plan-etappe5.md); Fix `runner-go.spec` #70) | #67..#72 |
 | P54 | gemergt (Release-Vorbereitung Etappe 5) | #73 |
 | – | Release 0.6.0, `go/engine` v0.2.0, `go/engine/ws` v0.2.0 | #74 |
+| – | Restpunkte Etappe 5, Release 0.6.1, `go/engine` v0.3.0, `go/engine/ws` v0.3.0 | #76..#78 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

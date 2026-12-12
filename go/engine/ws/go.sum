@@ -1,4 +1,4 @@
 github.com/coder/websocket v1.8.15 h1:6B2JPeOGlpff2Uz6vOEH1Vzpi0iUz20A+lPVhPHtNUA=
 github.com/coder/websocket v1.8.15/go.mod h1:NX3SzP+inril6yawo5CQXx8+fk145lPDC6pumgx0mVg=
-github.com/mind-vm/flowit/go/engine v0.2.0 h1:20/bwmUKH/HQZ4fce6j+KJRVxEd4qLN+xR1MBsATQIE=
-github.com/mind-vm/flowit/go/engine v0.2.0/go.mod h1:Ire6GMQGDuIwUp/15FEAJfSh3gC+HqjaFlHU2yvQeAM=
+github.com/mind-vm/flowit/go/engine v0.3.0 h1:KukvSdOM2KfOaFSWd+MlJji0cdQGIM0PN7SGc0HiK30=
+github.com/mind-vm/flowit/go/engine v0.3.0/go.mod h1:Ire6GMQGDuIwUp/15FEAJfSh3gC+HqjaFlHU2yvQeAM=

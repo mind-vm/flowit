@@ -135,6 +135,9 @@ type RunOptions struct {
 	// MaxDepth ist die höchste Verschachtelung der Unter-Flows für diesen Lauf (< 1: Wert der Engine, WithMaxDepth,
 	// Default MaxDepth).
 	MaxDepth int
+	// Resolver löst Unter-Flows für diesen Lauf auf (FL-90) und hat Vorrang vor WithResolver; nil: Resolver der Engine.
+	// Passt zu `start(flow, { resolve })` der JS-Engine, etwa für Unter-Flows, die ein Client mit dem Lauf schickt.
+	Resolver Resolver
 }
 
 // Start startet einen Lauf und kehrt sofort zurück. Der Lauf endet mit `run.end` oder `run.error`; wird ctx beendet,

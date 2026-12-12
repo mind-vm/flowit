@@ -103,11 +103,11 @@ func main() {
 `Ctx`: `Context()` (endet bei Stop oder Abbruch des Start-Kontexts), `Node()`, `NodeID()`, `RunID()`, `Progress(0..1)`,
 `Message(text)`, `Log(...)` (an `RunOptions.OnLog`), `Warn(text)` (Endstatus `warning` statt `done`, `message` = letzte
 Warnung; jede Warnung zusätzlich an `OnLog` mit den Argumenten `"warning", text`; siehe
-[Warnungen](runner.md#warnungen); ab `go/engine` v0.2.0). `RunOptions`: `Inputs`, `Step`, `RunID` (vorgegebene Lauf-ID; leer:
-zufällig), `OnMessage` (Callback in Protokollreihenfolge statt Kanal), `OnLog`, `MaxIterations` (Grenze je Schleife für
+[Warnungen](runner.md#warnungen); ab `go/engine` v0.2.0). `RunOptions`: `Inputs`, `Step`, `RunID` (vorgegebene
+Lauf-ID; leer: zufällig), `OnMessage` (Callback in Protokollreihenfolge statt Kanal), `OnLog`, `MaxIterations` (Grenze je Schleife für
 diesen Lauf; < 1: Wert der Engine), `MaxDepth` (Verschachtelung der Unter-Flows für diesen Lauf; < 1: Wert der
-Engine). `Run`: `ID()`, `Messages()`,
-`History()`, `State()` (`idle`, `running`, `paused`), `Stop()`, `Step()`, `Resume()`, `Done()`, `Wait()`.
+Engine), `Resolver` (Unter-Flows für diesen Lauf; Vorrang vor `WithResolver`; nil: der der Engine). `Run`: `ID()`,
+`Messages()`, `History()`, `State()` (`idle`, `running`, `paused`), `Stop()`, `Step()`, `Resume()`, `Done()`, `Wait()`.
 
 Unabhängige Nodes und Ketten laufen parallel (eine Goroutine je Aufruf); die Reihenfolge der Nachrichten ist so streng,
 wie die Semantik und die Konformitätsfälle es verlangen. Controlflow (Exec-Pins im Blueprint und an Subflow-Ports),
@@ -127,7 +127,8 @@ run := e.Start(ctx, flow, engine.RunOptions{MaxIterations: 50}) // dieser Lauf: 
 ```
 
 **Unter-Flows** (ab `go/engine` v0.2.0, FL-90/FL-91): Mit `engine.WithResolver` führt die Engine Nodes vom Typ
-`subflow` (`engine.Subflow`) selbst aus: Der `Resolver` (`func(ctx context.Context, flowID string) (flowjson.Flow,
+`subflow` (`engine.Subflow`) selbst aus, mit `RunOptions.Resolver` nur für einen Lauf (Vorrang vor `WithResolver`, wie
+`start(flow, { resolve })` in JS): Der `Resolver` (`func(ctx context.Context, flowID string) (flowjson.Flow,
 error)`, eigene Goroutine, `ctx` endet bei Stop) liefert das Dokument zu `data.flowId`, der Unter-Flow läuft als eigene
 Ebene. Ports `subflow-input`/`subflow-output` sind dort eingebaut (Pins wie im Plugin `subflows`, `engine.SubflowPorts`).
 Nachrichten innerer Ebenen tragen `RunMessage.Path` (JSON `path`, IDs der Subflow-Nodes von der Wurzel; Wurzel: leer und
@@ -151,6 +152,16 @@ e := engine.New(types,
 	}),
 	engine.WithMaxDepth(8),
 )
+
+// Je Lauf, z. B. für Unter-Flows, die der Client mit diesem Lauf geschickt hat (bundle: map[string]flowjson.Flow):
+run := e.Start(ctx, flow, engine.RunOptions{
+	Resolver: func(_ context.Context, flowID string) (flowjson.Flow, error) {
+		if f, ok := bundle[flowID]; ok {
+			return f, nil
+		}
+		return flowjson.Flow{}, fmt.Errorf("unknown flow %q", flowID)
+	},
+})
 ```
 
 ## SSE-Handler einhängen
@@ -280,7 +291,7 @@ Erste Zeile auf stdout: `flowit-run: listening on http://HOST:PORT`. Der Quellte
 ## Konformität (FL-83)
 
 Die Go-Tests lesen `tests/engine-cases/*.json` direkt (kein Kopieren) und bilden die Test-Operationen aus dem
-[README der Fälle](../tests/engine-cases/README.md) nach; die JS-Engine läuft gegen dieselben Dateien. Alle 24 Fälle sind
+[README der Fälle](../tests/engine-cases/README.md) nach; die JS-Engine läuft gegen dieselben Dateien. Alle 33 Fälle sind
 für beide Engines grün. Regel: Wer Semantik oder Protokoll ändert, ändert README, mindestens einen Fall, JS-Engine und
 Go-Engine im selben PR. Prüfen im Repository: `npm run check:go` (`go vet` und `go test` in allen Go-Modulen unter
 `go/`, Teil von `npm run check`).
@@ -297,9 +308,9 @@ sich APIs mit Minor-Versionen ändern; der CHANGELOG hat je Go-Release einen eig
 
 - Keine Persistenz: Läufe leben im Speicher des Prozesses; ein Neustart oder das Schließen der Verbindung beendet sie.
   Ein Lauf ist an genau einen Strom bzw. eine Verbindung gebunden (kein Wiederverbinden, kein zweiter Zuschauer).
-- Unter-Flows nur mit Resolver (`engine.WithResolver`, ab v0.2.0); woher die Dokumente kommen, legt der Server fest
-  (eigene Ablage oder `flow.flows` wie im Beispielserver). Schleifen nur über die Schleifen-Nodes, keine Zyklen im
-  Graphen; Durchläufe laufen nacheinander, nicht parallel.
+- Unter-Flows nur mit Resolver (`engine.WithResolver` oder `RunOptions.Resolver`, ab v0.2.0); woher die Dokumente
+  kommen, legt der Server fest (eigene Ablage oder `flow.flows` wie im Beispielserver). Schleifen nur über die
+  Schleifen-Nodes, keine Zyklen im Graphen; Durchläufe laufen nacheinander, nicht parallel.
 - Kein Scheduling, keine Mandanten, keine Begrenzung paralleler Läufe; das bleibt beim Host.
 - Ein Steuerbefehl kann vor dem Strom kommen und wartet höchstens `ControlWait`; ein angelegter Lauf verfällt nach
   `ClaimTimeout`, wenn der Strom nicht kommt.

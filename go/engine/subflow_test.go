@@ -102,6 +102,27 @@ func TestSubflowWithoutAndWithResolver(t *testing.T) {
 	}
 }
 
+func TestSubflowRunOptionsResolver(t *testing.T) {
+	root := parseFlow(t, rootFlow)
+	triple := strings.Replace(doubleFlow, `"k":2`, `"k":3`, 1)
+	// Nur je Lauf: ohne WithResolver führt RunOptions.Resolver den Subflow-Node aus.
+	msgs, err := engine.New(subTypes()).Run(context.Background(), root,
+		engine.RunOptions{Resolver: resolverOf(t, map[string]string{"double": doubleFlow})})
+	if err != nil || output(msgs, "s", "y") != 10.0 {
+		t.Fatalf("nur RunOptions: %v, s.y = %v", err, output(msgs, "s", "y"))
+	}
+	// Vorrang vor WithResolver; ein Lauf ohne RunOptions.Resolver nimmt weiter den der Engine.
+	e := engine.New(subTypes(), engine.WithResolver(resolverOf(t, map[string]string{"double": doubleFlow})))
+	msgs, err = e.Run(context.Background(), root, engine.RunOptions{Resolver: resolverOf(t, map[string]string{"double": triple})})
+	if err != nil || output(msgs, "s", "y") != 15.0 {
+		t.Fatalf("Vorrang: %v, s.y = %v", err, output(msgs, "s", "y"))
+	}
+	msgs, err = e.Run(context.Background(), root, engine.RunOptions{})
+	if err != nil || output(msgs, "s", "y") != 10.0 {
+		t.Fatalf("Engine-Resolver: %v, s.y = %v", err, output(msgs, "s", "y"))
+	}
+}
+
 func TestSubflowInputsOnlyAtRoot(t *testing.T) {
 	e := engine.New(subTypes(), engine.WithResolver(resolverOf(t, map[string]string{"double": doubleFlow})))
 	f := parseFlow(t, `{"version":1,"nodes":[{"id":"s","type":"subflow","position":{"x":0,"y":0},"data":{"flowId":"double"}}],"edges":[]}`)

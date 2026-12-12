@@ -63,6 +63,7 @@ type Run struct {
 	nextTok  int          // nächstes Token für launch
 	maxIter  int          // Höchstzahl der Durchläufe je Schleife
 	maxDepth int          // höchste Verschachtelung der Unter-Flows
+	resolver Resolver     // RunOptions.Resolver oder WithResolver (nil: subflow ist ein gewöhnlicher Node-Typ)
 }
 
 // queued ist ein bereiter Node in der Warteschlange: Eingänge stehen fest, k bekommt das Ergebnis. Eine Schleife
@@ -166,7 +167,12 @@ func newRun(parent context.Context, e *Engine, flow flowjson.Flow, o RunOptions)
 	if o.MaxDepth >= 1 {
 		maxDepth = o.MaxDepth
 	}
+	resolver := e.resolver
+	if o.Resolver != nil {
+		resolver = o.Resolver
+	}
 	r := &Run{
+		resolver: resolver,
 		maxIter:  maxIter,
 		maxDepth: maxDepth,
 		id:       id, e: e, opts: o, ctx: ctx, cancel: cancel,
@@ -546,7 +552,7 @@ func (l *level) launch(q queued) {
 	case l.port != nil && node.Type == SubflowOutput:
 		l.reply(tok, l.portOut(node, in, q.via), nil)
 		return
-	case name == Subflow && l.e.resolver != nil:
+	case name == Subflow && l.resolver != nil:
 		l.startSubflow(tok, node, in, q.via)
 		return
 	}

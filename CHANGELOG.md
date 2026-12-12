@@ -5,73 +5,90 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## Unveröffentlicht
 
+Etappe 5 (P50..P54): Endstatus `warning`, Schleifen-Nodes und Unter-Flows, die die Engine selbst ausführt, mit Status
+je Ebene im Runner; JS- und Go-Engine gleich (siehe `go/engine v0.2.0` unten). Plan: `docs/plan-etappe5.md`.
+
+### Achtung beim Update
+- Runner: `outputs` (auch im Ergebnis von `run()`) enthält nur noch die Start-Ebene; vorher mischte ein Lauf mit
+  `resolve` innere Ausgaben hinein (gleiche IDs überschrieben sich). Innere Ausgaben: `outputsAt(path)`.
+- Go: `Ctx` ist ein Interface und hat die neue Methode `Warn(text string)`; eigene Implementierungen von `Ctx` (etwa in
+  Tests) müssen sie ergänzen (siehe `go/engine v0.2.0`).
+- Konformitätsfälle (`tests/engine-cases/`): Format und Vergleich erweitert. Neues Feld `flows` (Unter-Flows, Lauf mit
+  `resolve`), Optionen `maxIterations`/`maxDepth`, Test-Operationen `warn`, `set`, `get`; Nodes und Edges werden je Ebene
+  verglichen (`path` + `id`), wiederholte Nachrichten (Schleifen) nach Zählung zugeordnet; Regel 4 (Ursache vor Wirkung)
+  nimmt bei Exec-Edges `done` oder `warning` als Ursache. Ein eigener Prüfer einer weiteren Engine muss das nachziehen.
+- Laufprotokoll: `node.status`, `edge.status` und `node.output` haben optional `path` (siehe unten). Clients ohne
+  `path`-Auswertung sehen Nachrichten innerer Ebenen wie Nachrichten der Wurzel; nur relevant mit `resolve`.
+
 ### Neu
-- Engine (JS, `Flowit.plugins.engine`): `ctx.warn(text)` (P50, FL-87). Ein Node, der gewarnt hat und ohne Fehler endet,
-  endet mit `node.status: warning` statt `done` (`message` = letzte Warnung, jede Warnung zusätzlich an `onLog` als
-  `'warning', text`). Sonst wie `done`: Ausgänge fließen weiter, Exec-Ausgänge feuern, eingehende Edges enden `done`,
-  der Lauf endet mit `run.end`. Wirft der Node nach einer Warnung, gilt `error`. Laufprotokoll unverändert.
-- Runner: `outputBadge` zeigt das Badge auch an Nodes mit `warning`.
-- Konformitätsfälle: Test-Operation `warn`, neue Fälle `warning.json` (Dataflow) und `warning-exec.json` (Controlflow);
-  Regel 4 (Ursache vor Wirkung) nimmt bei Exec-Edges `done` oder `warning` als Ursache.
-- Engine (JS): Schleifen-Nodes `loop.for-each` (Eingang `items`; Ausgänge `item`, `index`) und `loop.while` (Eingang
-  `cond`, vor jedem Durchlauf neu gezogen), je mit Exec-Ausgängen `body` und `done` (P51, FL-88). Ein Durchlauf führt die
-  `body`-Kette ganz aus, dann den nächsten, am Schluss `done`; jede Prüfung ist ein Lauf des Schleifen-Nodes (`queued` →
-  `running` → `done`, ein Schritt im Einzelschritt). Graph-Zyklen bleiben verboten. Grenze `maxIterations`
+- **Warnungen (P50, FL-87):** `ctx.warn(text)` in Node-Typen der Engine (`Flowit.plugins.engine`). Ein Node, der gewarnt
+  hat und ohne Fehler endet, endet mit `node.status: warning` statt `done` (`message` = letzte Warnung, jede Warnung
+  zusätzlich an `onLog` als `'warning', text`). Sonst wie `done`: Ausgänge fließen weiter, Exec-Ausgänge feuern,
+  eingehende Edges enden `done`, der Lauf endet mit `run.end`. Wirft der Node nach einer Warnung, gilt `error`. Runner:
+  `outputBadge` zeigt das Badge auch an Nodes mit `warning`.
+- **Schleifen (P51, FL-88/FL-89):** eingebaute Node-Typen `loop.for-each` (Eingang `items`; Ausgänge `item`, `index`) und
+  `loop.while` (Eingang `cond`, vor jedem Durchlauf neu gezogen), je mit Exec-Ausgängen `body` und `done`. Ein Durchlauf
+  führt die `body`-Kette ganz aus, dann den nächsten, am Schluss `done`; jede Prüfung ist ein Lauf des Schleifen-Nodes
+  (`queued` → `running` → `done`, ein Schritt im Einzelschritt). Graph-Zyklen bleiben verboten. Grenze `maxIterations`
   (Default 10000; `createEngine({ maxIterations })` oder je Lauf `start(flow, { maxIterations })`) → Schleife `error`
   `max iterations`. Fehler im Körper bricht die Schleife ab (`error` `body: <ids>`, `done`-Kette `skipped`). Reine Nodes,
   die vom Durchlauf abhängen (`item`/`index`, Ausgänge der Körper-Nodes, bei `while` alles vor `cond`), werden je
-  Durchlauf neu ausgewertet, alle anderen weiter einmal je Lauf (FL-89). Status, Ausgaben und Edge-Status wiederholen sich
-  je Durchlauf. Der Namensraum `loop.` ist für eingebaute Typen reserviert.
-- Konformitätsfälle: Option `maxIterations`, Test-Operationen `set`/`get` (Lauf-Variablen), Fälle `loop-for-each`,
-  `loop-while`, `loop-max`, `loop-pure`, `loop-error`, `loop-nested`, `loop-step`, `loop-stop`; README-Abschnitt
-  Schleifen und Regel für wiederholte Nachrichten (Zuordnung nach Zählung).
-- Demo `examples/runner/`: Palette (Leertaste oder Pin ins Leere ziehen) mit Vorlagen für die Schleifen-Nodes und ein
-  Beispiel-Flow mit Schleife (`?flow=loop`).
-- Engine (JS): Unter-Flows selbst ausführen (P52, FL-90). Option `resolve(flowId)` (Wert oder Promise) an
-  `createEngine`: Ein Node vom Typ `subflow` löst `data.flowId` auf und läuft als eigene Ebene; Eingänge des
-  Subflow-Nodes → `subflow-input`-Ports, `subflow-output`-Ports → Ausgänge, Exec über die Exec-Pins (nur innen erreichte
-  Exec-Ausgänge feuern). Der Subflow-Node ist `running`, solange seine Ebene läuft, zählt dabei aber nicht als laufend
-  (`paused` im Einzelschritt; jeder innere Node ist ein Schritt, Stop gilt für alle Ebenen). Fehler: `subflow: <ids>`
-  (Fehler innen), `cycle` (Zyklus über Ebenen), `max depth` (Option `maxDepth`, Default 16, auch je Lauf),
-  `missing flowId`, `resolve: <Meldung>`. Ohne `resolve` unverändert (`subflow` ist ein gewöhnlicher Node-Typ).
-- Laufprotokoll: `node.status`, `edge.status` und `node.output` haben optional `path: string[]` (FL-91, IDs der
-  Subflow-Nodes von der Wurzel bis zur Ebene; Wurzel ohne `path`); `isRunMessage` prüft das Feld. Das Plugin `runner`
-  ordnet die Nachrichten seit P53 ihrer Ebene zu (siehe unten).
-- Konformitätsfälle: Feld `flows` (Unter-Flows nach ID, Lauf mit `resolve`), Option `maxDepth`, Vergleich je Ebene
-  (Node/Edge = `path` + `id`); Fälle `subflow-data`, `subflow-exec`, `subflow-error`, `subflow-cycle`, `subflow-depth`,
-  `subflow-nested`, `subflow-step`, `subflow-stop`, `subflow-loop`; README-Abschnitt Subflows.
-- Runner: Status und Ausgaben je Ebene (P53, FL-80 erweitert, FL-91). Nachrichten mit `path` gehören zur Ebene des
-  Unter-Flows; angezeigt wird die Ebene, die im Plugin `subflows` offen ist, auch beim Wechsel während oder nach dem
-  Lauf (Nodes, Edges, Badges). Gleiche IDs auf verschiedenen Ebenen färben sich nicht mehr gegenseitig ein. `paused` im
-  Einzelschritt wie in der Engine: Ein Subflow-Node, dessen Ebene läuft, zählt nicht als laufend (vorher blieb der Runner
-  `running` und der Einzelschritt hing); gilt für `local`, `sse`, `websocket` und eigene Transporte.
+  Durchlauf neu ausgewertet, alle anderen weiter einmal je Lauf. Status, Ausgaben und Edge-Status wiederholen sich je
+  Durchlauf. Der Namensraum `loop.` ist für eingebaute Typen reserviert.
+- **Unter-Flows in der Engine (P52, FL-90):** Option `resolve(flowId)` (Wert oder Promise) an `createEngine` oder je Lauf
+  an `start(flow, { resolve })` (Vorrang). Ein Node vom Typ `subflow` löst `data.flowId` auf und läuft als eigene Ebene;
+  Eingänge des Subflow-Nodes → `subflow-input`-Ports, `subflow-output`-Ports → Ausgänge, Exec über die Exec-Pins (nur
+  innen erreichte Exec-Ausgänge feuern). Der Subflow-Node ist `running`, solange seine Ebene läuft, zählt dabei aber
+  nicht als laufend (`paused` im Einzelschritt; jeder innere Node ist ein Schritt, Stop gilt für alle Ebenen). Fehler:
+  `subflow: <ids>` (Fehler innen), `cycle` (Zyklus über Ebenen), `max depth` (Option `maxDepth`, Default 16, auch je
+  Lauf), `missing flowId`, `resolve: <Meldung>`. Ohne `resolve` unverändert (`subflow` ist ein gewöhnlicher Node-Typ).
+- **`path` im Laufprotokoll (P52, FL-91):** `node.status`, `edge.status` und `node.output` tragen optional
+  `path: string[]` (IDs der Subflow-Nodes von der Wurzel bis zur Ebene; Wurzel ohne `path`); `isRunMessage` prüft das
+  Feld.
+- **Runner je Ebene (P53, FL-80 erweitert):** Nachrichten mit `path` gehören zur Ebene des Unter-Flows; angezeigt wird
+  die Ebene, die im Plugin `subflows` offen ist, auch beim Wechsel während oder nach dem Lauf (Nodes, Edges, Badges).
+  Gleiche IDs auf verschiedenen Ebenen färben sich nicht mehr gegenseitig ein. `paused` im Einzelschritt wie in der
+  Engine: Ein Subflow-Node, dessen Ebene läuft, zählt nicht als laufend (vorher blieb der Runner `running` und der
+  Einzelschritt hing); gilt für `local`, `sse`, `websocket` und eigene Transporte.
 - Runner: neue Option `resolve` (Funktion oder `true` = `resolve` des Plugins `subflows`): Transport `local` gibt sie je
   Lauf an die Engine, andere Transporte schicken alle erreichbaren Unter-Flows als `flow.flows = { [flowId]: FlowJSON }`
   mit (der Lauf startet nach dem Laden, Befehle bis dahin werden nachgereicht). Neue Option `subflows` (Plugin-Instanz,
   sonst aus `plugins` gefunden), neue Methode `outputsAt(path)`. Web Component: `{ "runner": { "resolve": true } }`.
 - Plugin `subflows`: `nodePath()` (IDs der Subflow-Nodes bis zur offenen Ebene, passend zu `path`) und `load(flowId)`.
-- Engine (JS): `resolve` auch je Lauf (`start(flow, { resolve })`, Vorrang vor `createEngine({ resolve })`).
+- Konformitätsfälle (jetzt 33): `warning`, `warning-exec`; `loop-for-each`, `loop-while`, `loop-max`, `loop-pure`,
+  `loop-error`, `loop-nested`, `loop-step`, `loop-stop`; `subflow-data`, `subflow-exec`, `subflow-error`,
+  `subflow-cycle`, `subflow-depth`, `subflow-nested`, `subflow-step`, `subflow-stop`, `subflow-loop`. README-Abschnitte
+  Schleifen und Subflows.
+- Demo `examples/runner/`: Palette (Leertaste oder Pin ins Leere ziehen) mit Vorlagen für die Schleifen-Nodes und ein
+  Beispiel-Flow mit Schleife (`?flow=loop`).
 - Demo `examples/pipeline/`: keine zweite Engine mehr; die Engine führt den Unter-Flow über `resolve` aus, Status je Ebene
   beim Reinklicken, Einzelschritt auch im Unter-Flow. Gleiche IDs auf beiden Ebenen (`out`, Edge `x1`; der Node
   „Ausgabe“ heißt jetzt `out`). Fehler-Schalter als Eingang `fail`. Mit `?server=…&transport=websocket|sse` gegen den
   Go-Beispielserver.
+- Doku: `docs/runner.md` (Abschnitte Warnungen, Schleifen, Subflows, Unter-Flows mit dem Runner), `docs/subflows.md`
+  (Ausführung über `resolve`), `docs/go-engine.md`, `llms-full.txt`, Skill und Rezepte (k), (l).
 
-### Geändert
-- Runner: `outputs` (auch im Ergebnis von `run()`) enthält nur noch die Start-Ebene; vorher mischte ein Lauf mit
-  `resolve` innere Ausgaben hinein (gleiche IDs überschrieben sich). Innere Ausgaben: `outputsAt(path)`.
+## go/engine v0.2.0 – Datum offen
 
-### Go (`go/engine`, für v0.2.0)
-- `Ctx.Warn(text string)` mit derselben Semantik wie `ctx.warn` (Endstatus `warning`, `message` = letzte Warnung, jede
-  Warnung an `RunOptions.OnLog` mit `"warning", text`). `Ctx` ist ein Interface: Eigene Implementierungen von `Ctx`
-  (etwa in Tests) brauchen die neue Methode.
-- Schleifen wie in JS: eingebaute Typen `loop.for-each`/`loop.while` (Konstanten `LoopForEach`, `LoopWhile`),
-  `WithMaxIterations(n)`, `RunOptions.MaxIterations`, Default `MaxIterations` (10000). `items` darf jeder Slice sein.
-- Unter-Flows wie in JS: `type Resolver func(ctx, flowID) (flowjson.Flow, error)`, `WithResolver(r)`, `WithMaxDepth(n)`,
-  `RunOptions.MaxDepth`, Default `MaxDepth` (16), Konstanten `Subflow`, `SubflowInput`, `SubflowOutput`,
-  `SubflowPorts(node)`. `RunMessage.Path` (JSON `path`, nur an `node.status`/`edge.status`/`node.output` und nur, wenn
-  nicht leer); `Valid` lehnt leere IDs in `path` ab. `sse` und `ws` reichen `path` durch (Tests).
-- Beispielserver `flowit-run` (Modul `ws`): Resolver für Unter-Flows aus dem Feld `flows` des mitgeschickten Flows
-  (je Lauf getrennt, nach dem Lauf entfernt) und die Node-Typen der Pipeline-Demo (P53).
+Go-Gegenstück zu Etappe 5 (Tags `go/engine/v0.2.0` und `go/engine/ws/v0.2.0`, FL-82). Semantik wie die JS-Engine, alle
+33 Konformitätsfälle grün. Anleitung: `docs/go-engine.md`.
+
+- `github.com/mind-vm/flowit/go/engine` v0.2.0:
+  - **Breaking:** `Ctx.Warn(text string)` mit derselben Semantik wie `ctx.warn` (Endstatus `warning`, `message` = letzte
+    Warnung, jede Warnung an `RunOptions.OnLog` mit `"warning", text`). `Ctx` ist ein Interface: Eigene
+    Implementierungen von `Ctx` (etwa in Tests) brauchen die neue Methode.
+  - Schleifen: eingebaute Typen `loop.for-each`/`loop.while` (Konstanten `LoopForEach`, `LoopWhile`),
+    `WithMaxIterations(n)`, `RunOptions.MaxIterations`, Default `MaxIterations` (10000). `items` darf jeder Slice sein.
+  - Unter-Flows: `type Resolver func(ctx, flowID) (flowjson.Flow, error)`, `WithResolver(r)` und je Lauf
+    `RunOptions.Resolver` (Vorrang vor `WithResolver`, wie `start(flow, { resolve })` in JS), `WithMaxDepth(n)`,
+    `RunOptions.MaxDepth`, Default `MaxDepth` (16), Konstanten `Subflow`, `SubflowInput`, `SubflowOutput`,
+    `SubflowPorts(node)`.
+  - `RunMessage.Path` (JSON `path`, nur an `node.status`/`edge.status`/`node.output` und nur, wenn nicht leer); `Valid`
+    lehnt leere IDs in `path` ab. Das Paket `sse` reicht `path` durch.
+- `github.com/mind-vm/flowit/go/engine/ws` v0.2.0: reicht `path` durch; Beispielserver `flowit-run` mit Resolver für
+  Unter-Flows aus dem Feld `flows` des mitgeschickten Flows (je Lauf getrennt, nach dem Lauf entfernt) und den
+  Node-Typen der Pipeline-Demo (`source`, `filter`, `normalize`, `enrich`, `aggregate`, `output`, `log`, `sort`,
+  `bp-reroute`). **Braucht `go/engine` v0.2.0** (Anforderung in `go/engine/ws/go.mod` wird beim Release gehoben).
 
 ## 0.5.1 – 2026-12-11
 

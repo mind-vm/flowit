@@ -145,9 +145,9 @@ bleiben verboten.
 
 ## Subflows
 
-Mit `resolve` (FL-90; JS `createEngine({ resolve })`, Go `engine.WithResolver`) führt die Engine Nodes vom Typ
-`subflow` (Name wie bei allen Nodes aus `data.op`, sonst `node.type`) selbst aus: `data.flowId` nennt den Unter-Flow, die
-Engine löst ihn auf und führt ihn als **eigene Ebene** aus. Ein Node-Typ `subflow` des Hosts wird dann nie aufgerufen;
+Mit `resolve` (FL-90; JS `createEngine({ resolve })` oder je Lauf `start(flow, { resolve })`, Go `engine.WithResolver`
+oder je Lauf `RunOptions.Resolver`) führt die Engine Nodes vom Typ `subflow` (Name wie bei allen Nodes aus `data.op`,
+sonst `node.type`) selbst aus: `data.flowId` nennt den Unter-Flow, die Engine löst ihn auf und führt ihn als **eigene Ebene** aus. Ein Node-Typ `subflow` des Hosts wird dann nie aufgerufen;
 ohne `resolve` ist `subflow` ein gewöhnlicher Node-Typ (fehlt er, `unknown node type`).
 
 - **Ports:** Auf einer inneren Ebene sind `subflow-input` und `subflow-output` (nach `node.type`, `data.op` zählt dort

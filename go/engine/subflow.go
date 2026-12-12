@@ -15,7 +15,7 @@ import (
 //   - Ein Lauf besteht aus Ebenen: der Wurzel und je ausgeführtem Subflow-Node einer inneren Ebene mit eigenem Zustand
 //     (Status, Edges, gezogene reine Nodes, Schleifen). Warteschlange, Einzelschritt, Stop und Nachrichten teilen sich
 //     alle Ebenen; Nachrichten innerer Ebenen tragen `path` (IDs der Subflow-Nodes von der Wurzel).
-//   - Ein Node vom Typ `subflow` (mit WithResolver) ist ein Schritt wie jeder Node: `running`, dann löst der Resolver
+//   - Ein Node vom Typ `subflow` (mit WithResolver oder RunOptions.Resolver) ist ein Schritt wie jeder Node: `running`, dann löst der Resolver
 //     `data.flowId` auf (eigene Goroutine), die innere Ebene startet, und der Subflow-Node bleibt `running`, zählt aber
 //     nicht mehr als laufend (State `paused` im Einzelschritt). Ende der Ebene: Ausgänge der `subflow-output`-Ports als
 //     Ausgänge des Subflow-Nodes, erreichte Exec-Ports feuern seine Exec-Ausgänge; `error` innen → `subflow: <ids>`.
@@ -39,7 +39,7 @@ type Resolver func(ctx context.Context, flowID string) (flowjson.Flow, error)
 
 // WithResolver lässt die Engine Nodes vom Typ `subflow` selbst ausführen: r löst `data.flowId` auf, der Unter-Flow
 // läuft als eigene Ebene. Ein NodeType `subflow` wird dann nie aufgerufen; ohne Resolver ist `subflow` ein
-// gewöhnlicher Node-Typ.
+// gewöhnlicher Node-Typ. RunOptions.Resolver ersetzt r für einen Lauf.
 func WithResolver(r Resolver) Option {
 	return func(e *Engine) { e.resolver = r }
 }
@@ -243,7 +243,7 @@ func (l *level) startSubflow(tok int, n *flowjson.Node, in Values, via string) {
 	t := l.tasks[tok]
 	t.sub = &subflowCall{flowID: flowID, in: in, via: via}
 	l.tasks[tok] = t
-	resolve, ctx := l.e.resolver, l.ctx
+	resolve, ctx := l.resolver, l.ctx
 	go func() {
 		f, err := safeResolve(resolve, ctx, flowID)
 		l.send(event{kind: evResolved, tok: tok, flow: f, err: err})

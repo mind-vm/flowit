@@ -148,8 +148,9 @@ für beide Schleifen-Nodes.
 ### Subflows
 
 Die Engine kann Unter-Flows (Plugin [`subflows`](subflows.md)) selbst ausführen (FL-90): Mit der Option `resolve`
-(Go `engine.WithResolver`) läuft ein Node vom Typ `subflow` (Name aus `data.op`, sonst `node.type`), indem die Engine
-`data.flowId` auflöst und den Unter-Flow als **eigene Ebene** ausführt. Ohne `resolve` bleibt `subflow` ein gewöhnlicher
+(an `createEngine` oder je Lauf an `start`; Go `engine.WithResolver` bzw. `RunOptions.Resolver`) läuft ein Node vom
+Typ `subflow` (Name aus `data.op`, sonst `node.type`), indem die Engine `data.flowId` auflöst und den Unter-Flow als
+**eigene Ebene** ausführt. Ohne `resolve` bleibt `subflow` ein gewöhnlicher
 Node-Typ des Hosts. Mit dem Plugin `runner` geht `resolve` als Runner-Option an die Engine (siehe
 [Unter-Flows mit dem Runner](#unter-flows-mit-dem-runner)); Demo `examples/pipeline/`.
 
@@ -294,9 +295,9 @@ run.outputsAt(['prep']);  // Ausgaben im Unter-Flow des Subflow-Nodes `prep`
   `websocket`, eigene): der Runner lädt vor dem Start alle von der Start-Ebene aus erreichbaren Unter-Flows (je `flowId`
   einmal, rekursiv; was `resolve` nicht liefert, fehlt) und schickt sie im Flow mit:
   `RunRequest.flow.flows = { [flowId]: FlowJSON }`. Ein Server kann sie nutzen (der Go-Beispielserver tut das,
-  [go-engine.md](go-engine.md)) oder ignorieren und selbst auflösen (`engine.WithResolver` mit eigener Ablage). Ohne
-  `resolve` schickt der Runner nichts mit; ein Server mit eigenem Resolver führt Subflow-Nodes trotzdem aus, die Anzeige
-  je Ebene gilt dann ebenso.
+  [go-engine.md](go-engine.md); ein eigener Go-Server, der `Start` selbst aufruft, auch mit `RunOptions.Resolver`) oder
+  ignorieren und selbst auflösen (`engine.WithResolver` mit eigener Ablage). Ohne `resolve` schickt der Runner nichts
+  mit; ein Server mit eigenem Resolver führt Subflow-Nodes trotzdem aus, die Anzeige je Ebene gilt dann ebenso.
 - **Ebenen:** Nachrichten mit `path` gehören zur Ebene `path` (IDs der Subflow-Nodes ab der Start-Ebene des Laufs).
   Angezeigt wird die Ebene, die im Plugin `subflows` offen ist (`nodePath()`, die IDs der Subflow-Nodes, über die man
   hineingeklickt hat). Startet der Lauf in einer Unter-Ebene, ist diese seine Wurzel. Öffnet man einen Unter-Flow über
@@ -453,6 +454,7 @@ const engine = createEngine({
   },
 });
 const run = engine.start(flow.toJSON(), { inputs, step: false, maxIterations: 100, maxDepth: 4, onMessage: (m) => {} });
+// je Lauf auch resolve: engine.start(json, { resolve }) hat Vorrang vor createEngine({ resolve })
 run.stop(); run.step(); run.resume(); run.state; await run.done;   // letzte Nachricht
 const messages = await engine.run(flow.toJSON());                  // alle Nachrichten
 ```

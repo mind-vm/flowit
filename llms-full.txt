@@ -471,8 +471,9 @@ run.outputsAt(['s']);                                    // outputs inside the s
   after that pass: loop `error` `body: <ids>`, the `done` chain is `skipped`. Pure nodes that depend (over data edges, through pure nodes)
   on `item`/`index` or on an output of a body exec node, and for `while` every pure node before `cond`, are evaluated again per pass;
   other pure nodes still once per run. Single step: every check and every body node run is one step. Stop: an unfinished loop ends `skipped`.
-- Subflows in the engine (FL-90): `createEngine({ nodeTypes, resolve: (flowId) => doc /* or Promise */, maxDepth: 16 })` (Go
-  `engine.WithResolver(func(ctx, flowID) (flowjson.Flow, error))`, `WithMaxDepth`). A node typed `subflow` (name from `data.op`, else
+- Subflows in the engine (FL-90): `createEngine({ nodeTypes, resolve: (flowId) => doc /* or Promise */, maxDepth: 16 })` or per run
+  `engine.start(flow, { resolve })` (wins over the engine option; Go `engine.WithResolver(func(ctx, flowID) (flowjson.Flow, error))`,
+  per run `RunOptions.Resolver`, `WithMaxDepth`). A node typed `subflow` (name from `data.op`, else
   `node.type`) then runs its `data.flowId` document as its own level: its inputs come out of the `subflow-input` ports, the inputs of the
   `subflow-output` ports become its outputs (pin ids as in the `subflows` plugin: one-pin port = node id, `data.pins` = pin id), the exec
   input that fired it starts the `subflow-input` with that exec pin, and only exec outputs reached inside fire afterwards. Run `inputs`
@@ -502,8 +503,8 @@ run.outputsAt(['s']);                                    // outputs inside the s
 - Subflows (P53): `runner({ engine, resolve: (flowId) => doc })` (or `resolve: true` = the `resolve` of plugin `subflows`) runs subflow
   nodes inside the engine. `local`: passed per run to `engine.start(flow, { resolve })`; other transports: the runner loads every reachable
   subflow first and sends them as `req.flow.flows = { [flowId]: FlowJSON }` (the Go example server `flowit-run` resolves from there; own
-  servers may use `engine.WithResolver` with their own storage instead). Status and outputs are kept per level (`path` + `id`); the editor
-  shows the level open in plugin `subflows` (`nodePath()`), during and after the run, on enter/leave (nodes, edges, badges). Same ids on
+  servers may use `engine.WithResolver` with their own storage instead, or `RunOptions.Resolver` when they call `Start` themselves).
+  Status and outputs are kept per level (`path` + `id`); the editor shows the level open in plugin `subflows` (`nodePath()`), during and after the run, on enter/leave (nodes, edges, badges). Same ids on
   different levels never color each other. `outputs` = start level only, inner ones via `outputsAt(path)`. `paused` as in the engine: a
   subflow node whose level runs does not count as running (all transports), so `step()` works on every level. Switching levels stays
   allowed while running. Option `subflows` = the plugin instance if it is not in `plugins`. Do not run a second engine in a host node type.
@@ -514,7 +515,8 @@ run.outputsAt(['s']);                                    // outputs inside the s
   needs no JavaScript: `{ "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }`. Events `flowit:runmessage`, `flowit:runstatechange`.
 - Run state goes to plugin `status` only (not FlowJSON, no undo). A server engine follows the same protocol and the
   conformance cases in `tests/engine-cases/`. Details: docs/runner.md.
-- Go server engine: module `github.com/mind-vm/flowit/go/engine` (stdlib only; `engine.New(types)`, `e.Start`/`e.Run`, `Stop`/`Step`/`Resume`),
+- Go server engine: module `github.com/mind-vm/flowit/go/engine` (stdlib only; `engine.New(types)`, `e.Start`/`e.Run`, `Stop`/`Step`/`Resume`;
+  same semantics as the JS engine incl. `Ctx.Warn`, built-in loops, subflows via `WithResolver` or per run `RunOptions.Resolver`, `path`),
   package `…/go/engine/sse` (mount `http.StripPrefix("/runs", sse.New(e, sse.Options{}))` under `/runs/`: `POST /runs/` creates a run,
   `GET /runs/stream?runId=…` streams it, `GET /runs/stream?flow=…` starts from the query, `POST /runs/{runId}/{stop|step|resume}` = `controlUrl: '/runs/{runId}/{cmd}'`),
   module `…/go/engine/ws` (`ws.New(e, ws.Options{OriginPatterns})`, one connection per run), example server

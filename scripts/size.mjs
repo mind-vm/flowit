@@ -24,7 +24,7 @@ const discoverPlugins = () => {
 
 const budgets = [
   { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 32 * kB }, // P45a, Web Component fuer subflows/runner (vorher 31 kB, FL-75)
-  { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 84 * kB }, // P45a (vorher 80 kB, davor 75 kB, FL-76): mit Web Component fuer subflows/runner ca. 80,4 kB
+  { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 85 * kB }, // 0.6.2: 85 kB (FL-77 Wachstum ok; 0.6.1 lag mit Node 24 bei 83,98 kB); P45a 84 kB (vorher 80 kB, davor 75 kB, FL-76): mit Web Component fuer subflows/runner ca. 80,4 kB
   { label: 'CSS', file: 'flowit.css', max: 7 * kB },
 ];
 

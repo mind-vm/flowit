@@ -476,7 +476,7 @@ the run by POST, so large flows do not have to fit into a URL; `controlUrl` send
 `{runId}`, `{cmd}`, URL-encoded). All options are plain strings, so the same config works as JSON in `<flowit-editor>`. Guide: docs/go-engine.md.
 
 ```go
-// main.go: go get github.com/mind-vm/flowit/go/engine@v0.2.0
+// main.go: go get github.com/mind-vm/flowit/go/engine@v0.3.0
 package main
 
 import (
@@ -547,4 +547,4 @@ WebSocket instead: module `github.com/mind-vm/flowit/go/engine/ws`, `mux.Handle(
 (`stopped` for stop, else `control failed: HTTP <status>`); a custom `control(cmd, runId)` function (own headers, token)
 takes precedence over `controlUrl`. On another origin: CORS for
 `GET`, `POST` with `Content-Type: application/json` and the control routes. A ready server with the demo node types:
-`go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@v0.2.0`.
+`go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@v0.3.0`.

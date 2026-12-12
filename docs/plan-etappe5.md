@@ -91,8 +91,10 @@ Status (Stand 12.12.2026, Etappe 5 abgeschlossen):
 | P54 | gemergt (Doku, CHANGELOG, Go `RunOptions.Resolver`) | #73 |
 | – | Release 0.6.0, Tags `go/engine/v0.2.0` und `go/engine/ws/v0.2.0` | #74 |
 | – | tabler-templ auf Flowit 0.6.0 (`RunnerOptions.Resolve`, `examples/flowrun` auf `go/engine` v0.2.0) | mind-vm/tabler-templ#271 |
+| – | Restpunkte: Web Component `runOutputs`/`outputsAt` (#76), Go-Transporte mit Resolver je Lauf und `engine.TakeBundle` (#77), tabler-templ-Beispiel Subflows + Runner (mind-vm/tabler-templ#273) | #76, #77 |
+| – | Release 0.6.1, Tags `go/engine/v0.3.0` und `go/engine/ws/v0.3.0` | #78 |
 
-Offen für später: Browser-Test von `RunnerOptions.Resolve` in tabler-templ (Beispiel mit Subflows und Runner); Resolver je Lauf in den Go-Transporten (`sse.Request`/`ws.Request`, ersetzt das Umschreiben der `flowId` in `flowit-run`); `outputsAt` an der Web Component.
+Die zuvor offenen Punkte (Browser-Test `RunnerOptions.Resolve`, Resolver je Lauf in den Go-Transporten, `outputsAt` an der Web Component) sind mit 0.6.1 erledigt.
 
 Dateigrenzen: P50..P52 je `src/engine/**`, `go/engine/**` (ohne `ws`, außer P52 für `path`), `tests/engine-cases/**`,
 `docs/runner.md`, `docs/go-engine.md`; P51 zusätzlich Blueprint-Palette-Vorlagen in Demos; P53 `src/plugins/runner/**`,

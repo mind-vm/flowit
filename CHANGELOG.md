@@ -3,20 +3,15 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
-## Unveröffentlicht
+## 0.6.1 – 2026-12-12
+
+Restpunkte aus Etappe 5: Runner-Ergebnisse je Ebene an der Web Component; Go-Transporte mit Resolver je Lauf (siehe
+`go/engine v0.3.0` unten).
 
 ### Neu
 - Web Component: `runOutputs` (Ausgaben der Start-Ebene, wie Runner `outputs`) und `outputsAt(path)` (Ausgaben einer
   Ebene im Unter-Flow, z. B. `el.outputsAt(['s'])`) am Element; ohne Token `runner` je `{}`. Demo
   `examples/web-component/subflows-runner.html` um einen Lauf mit `resolve: true` erweitert.
-
-### Go (go/engine)
-- `go/engine`: Feld `Resolver engine.Resolver` in `sse.Request` (gesetzt in `Source`/`Prepare`, geht als
-  `RunOptions.Resolver` an den Lauf) und `engine.TakeBundle(&flow)`: macht aus dem mitgeschickten Bündel `flow.flows`
-  (Runner-Option `resolve`) einen Resolver je Lauf (`engine.BundleField`). Nur neue API, nichts bricht.
-- `go/engine/ws`: Feld `Resolver` in `ws.Request` (gesetzt in `Prepare`). `flowit-run` löst Unter-Flows darüber auf,
-  ohne `data.flowId` auf `<runId>/<flowId>` umzuschreiben und ohne globalen Bündel-Speicher (`bundle.go` entfällt).
-  **Braucht das nächste `go/engine`-Release.**
 
 ## 0.6.0 – 2026-12-12
 
@@ -82,6 +77,17 @@ je Ebene im Runner; JS- und Go-Engine gleich (siehe `go/engine v0.2.0` unten). P
   Go-Beispielserver.
 - Doku: `docs/runner.md` (Abschnitte Warnungen, Schleifen, Subflows, Unter-Flows mit dem Runner), `docs/subflows.md`
   (Ausführung über `resolve`), `docs/go-engine.md`, `llms-full.txt`, Skill und Rezepte (k), (l).
+
+## go/engine v0.3.0 – 2026-12-12
+
+Tags `go/engine/v0.3.0` und `go/engine/ws/v0.3.0`. Nur neue API, nichts bricht.
+
+- `go/engine`: Feld `Resolver engine.Resolver` in `sse.Request` (gesetzt in `Source`/`Prepare`, geht als
+  `RunOptions.Resolver` an den Lauf) und `engine.TakeBundle(&flow)`: macht aus dem mitgeschickten Bündel `flow.flows`
+  (Runner-Option `resolve`) einen Resolver je Lauf (`engine.BundleField`). Nur neue API, nichts bricht.
+- `go/engine/ws`: Feld `Resolver` in `ws.Request` (gesetzt in `Prepare`). `flowit-run` löst Unter-Flows darüber auf,
+  ohne `data.flowId` auf `<runId>/<flowId>` umzuschreiben und ohne globalen Bündel-Speicher (`bundle.go` entfällt); die
+  versehentlich eingecheckte Binärdatei `cmd/flowit-run/flowit-run` ist entfernt. **Braucht `go/engine` v0.3.0.**
 
 ## go/engine v0.2.0 – 2026-12-12
 

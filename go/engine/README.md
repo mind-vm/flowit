@@ -10,8 +10,8 @@ Ausführungs-Engine für FlowJSON-Dokumente in Go: führt einen Flow nach der Se
 Steuerung, Origin/CORS, Beispielserver, Konformität, Versionierung, Grenzen).
 
 ```
-go get github.com/mind-vm/flowit/go/engine@v0.2.0      # Engine, flowjson, sse (nur Standardbibliothek)
-go get github.com/mind-vm/flowit/go/engine/ws@v0.2.0   # WebSocket (eigenes Modul, github.com/coder/websocket)
+go get github.com/mind-vm/flowit/go/engine@v0.3.0      # Engine, flowjson, sse (nur Standardbibliothek)
+go get github.com/mind-vm/flowit/go/engine/ws@v0.3.0   # WebSocket (eigenes Modul, github.com/coder/websocket)
 ```
 
 Go ≥ 1.24. Versionen als Tags `go/engine/vX.Y.Z` bzw. `go/engine/ws/vX.Y.Z` (FL-82).

@@ -10,6 +10,14 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   Ebene im Unter-Flow, z. B. `el.outputsAt(['s'])`) am Element; ohne Token `runner` je `{}`. Demo
   `examples/web-component/subflows-runner.html` um einen Lauf mit `resolve: true` erweitert.
 
+### Go (go/engine)
+- `go/engine`: Feld `Resolver engine.Resolver` in `sse.Request` (gesetzt in `Source`/`Prepare`, geht als
+  `RunOptions.Resolver` an den Lauf) und `engine.TakeBundle(&flow)`: macht aus dem mitgeschickten Bündel `flow.flows`
+  (Runner-Option `resolve`) einen Resolver je Lauf (`engine.BundleField`). Nur neue API, nichts bricht.
+- `go/engine/ws`: Feld `Resolver` in `ws.Request` (gesetzt in `Prepare`). `flowit-run` löst Unter-Flows darüber auf,
+  ohne `data.flowId` auf `<runId>/<flowId>` umzuschreiben und ohne globalen Bündel-Speicher (`bundle.go` entfällt).
+  **Braucht das nächste `go/engine`-Release.**
+
 ## 0.6.0 – 2026-12-12
 
 Etappe 5 (P50..P54): Endstatus `warning`, Schleifen-Nodes und Unter-Flows, die die Engine selbst ausführt, mit Status

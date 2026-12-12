@@ -80,55 +80,30 @@ func checkPipeline(t *testing.T, msgs []engine.RunMessage) {
 }
 
 func TestBundleEngine(t *testing.T) {
-	b := newBundles()
 	f, err := flowjson.Parse([]byte(pipelineFlow))
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := ""
-	if err := b.take(&f, &id); err != nil {
-		t.Fatal(err)
+	r, err := engine.TakeBundle(&f)
+	if err != nil || r == nil || f.Extra["flows"] != nil || f.Nodes[3].Data["flowId"] != "prepare" {
+		t.Fatalf("%v %v", err, f.Nodes[3].Data)
 	}
-	if !strings.HasPrefix(id, "run-") || f.Extra["flows"] != nil || f.Nodes[3].Data["flowId"] != id+"/prepare" {
-		t.Fatalf("%q %v", id, f.Nodes[3].Data)
-	}
-	e := engine.New(demoTypes(time.Millisecond), engine.WithResolver(b.resolve))
-	run := e.Start(context.Background(), f, engine.RunOptions{RunID: id})
-	b.started(run)
+	e := engine.New(demoTypes(time.Millisecond), engine.WithResolver(noFlows))
+	run := e.Start(context.Background(), f, engine.RunOptions{Resolver: r})
 	if _, err := run.Wait(); err != nil {
 		t.Fatal(err)
 	}
 	checkPipeline(t, run.History())
-	// Fehler-Schalter innen und fremder Lauf: kein Zugriff auf andere Bündel
-	if _, err := b.resolve(context.Background(), "andere/prepare"); err == nil || err.Error() != `unknown flow "prepare"` {
-		t.Fatalf("%v", err)
+	// Ohne Bündel: Resolver der Engine (noFlows), der Subflow-Node endet mit error
+	plain, _ := flowjson.Parse([]byte(strings.Replace(pipelineFlow, `,"flows":{"prepare"`, `,"other":{"prepare"`, 1)))
+	if r, err := engine.TakeBundle(&plain); r != nil || err != nil {
+		t.Fatalf("%v %v", r, err)
 	}
-	for i := 0; i < 100 && b.len() > 0; i++ {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if b.len() != 0 {
-		t.Fatal("Bündel nach dem Lauf nicht entfernt")
-	}
-	// Ohne flows: nichts zu tun; kaputtes flows: Fehler
-	plain, _ := flowjson.Parse([]byte(demoFlow))
-	id = ""
-	if err := b.take(&plain, &id); err != nil || id != "" {
-		t.Fatalf("%v %q", err, id)
-	}
-	bad, _ := flowjson.Parse([]byte(`{"version":1,"nodes":[],"edges":[],"flows":[1]}`))
-	if err := b.take(&bad, &id); err == nil {
-		t.Fatal("flows als Array")
-	}
-	// Nie abgeholt: expire räumt weg
-	f2, _ := flowjson.Parse([]byte(pipelineFlow))
-	id2 := "post-x"
-	_ = b.take(&f2, &id2)
-	b.expire(id2, time.Millisecond)
-	for i := 0; i < 100 && b.len() > 0; i++ {
-		time.Sleep(5 * time.Millisecond)
-	}
-	if b.len() != 0 {
-		t.Fatal("expire")
+	msgs, _ := e.Run(context.Background(), plain, engine.RunOptions{})
+	if !slices.ContainsFunc(msgs, func(m engine.RunMessage) bool {
+		return m.ID == "prep" && m.Status == engine.StatusError && m.Message == `resolve: unknown flow "prepare"`
+	}) {
+		t.Fatalf("%+v", msgs)
 	}
 }
 
@@ -214,5 +189,24 @@ func TestServerPipeline(t *testing.T) {
 		return m.ID == "prep" && m.Status == engine.StatusError && m.Message == `resolve: unknown flow "prepare"`
 	}) {
 		t.Fatalf("%+v", msgs)
+	}
+
+	// Kaputtes Bündel: 400 (GET und POST)
+	bad := `{"version":1,"nodes":[],"edges":[],"flows":[1]}`
+	resp, err = http.Get(ts.URL + "/runs/stream?" + url.Values{"flow": {bad}}.Encode())
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("GET %d", resp.StatusCode)
+	}
+	resp, err = http.Post(ts.URL+"/runs/", "application/json", strings.NewReader(`{"flow":`+bad+`}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Fatalf("POST %d", resp.StatusCode)
 	}
 }

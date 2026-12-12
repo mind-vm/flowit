@@ -502,8 +502,9 @@ run.outputsAt(['s']);                                    // outputs inside the s
 - Events on the flow (typed in `FlowEventMap`): `runmessage` (each RunMessage), `runstatechange` (`{ state, prev, runId }`).
 - Subflows (P53): `runner({ engine, resolve: (flowId) => doc })` (or `resolve: true` = the `resolve` of plugin `subflows`) runs subflow
   nodes inside the engine. `local`: passed per run to `engine.start(flow, { resolve })`; other transports: the runner loads every reachable
-  subflow first and sends them as `req.flow.flows = { [flowId]: FlowJSON }` (the Go example server `flowit-run` resolves from there; own
-  servers may use `engine.WithResolver` with their own storage instead, or `RunOptions.Resolver` when they call `Start` themselves).
+  subflow first and sends them as `req.flow.flows = { [flowId]: FlowJSON }` (Go: `r, err := engine.TakeBundle(&req.Flow)` turns it into a
+  per-run resolver for `RunOptions.Resolver` or the `Resolver` field of `sse.Request`/`ws.Request`, set in `Source`/`Prepare`, as the
+  example server `flowit-run` does; own servers may use `engine.WithResolver` with their own storage instead).
   Status and outputs are kept per level (`path` + `id`); the editor shows the level open in plugin `subflows` (`nodePath()`), during and after the run, on enter/leave (nodes, edges, badges). Same ids on
   different levels never color each other. `outputs` = start level only, inner ones via `outputsAt(path)`. `paused` as in the engine: a
   subflow node whose level runs does not count as running (all transports), so `step()` works on every level. Switching levels stays

@@ -5,3 +5,5 @@ playwright-report/
 *.tsbuildinfo
 .claude/
 release/
+# Go-Binaries (go build in cmd/)
+go/engine/ws/cmd/flowit-run/flowit-run

@@ -294,8 +294,9 @@ run.outputsAt(['prep']);  // Ausgaben im Unter-Flow des Subflow-Nodes `prep`
   `engine.start(flow, { resolve })` und hat Vorrang vor `createEngine({ resolve })`. Andere Transporte (`sse`,
   `websocket`, eigene): der Runner lädt vor dem Start alle von der Start-Ebene aus erreichbaren Unter-Flows (je `flowId`
   einmal, rekursiv; was `resolve` nicht liefert, fehlt) und schickt sie im Flow mit:
-  `RunRequest.flow.flows = { [flowId]: FlowJSON }`. Ein Server kann sie nutzen (der Go-Beispielserver tut das,
-  [go-engine.md](go-engine.md); ein eigener Go-Server, der `Start` selbst aufruft, auch mit `RunOptions.Resolver`) oder
+  `RunRequest.flow.flows = { [flowId]: FlowJSON }`. Ein Server kann sie nutzen (Go: `engine.TakeBundle` macht daraus
+  den Resolver des Laufs für `RunOptions.Resolver` bzw. `sse.Request`/`ws.Request`, so der Beispielserver,
+  [go-engine.md](go-engine.md)) oder
   ignorieren und selbst auflösen (`engine.WithResolver` mit eigener Ablage). Ohne `resolve` schickt der Runner nichts
   mit; ein Server mit eigenem Resolver führt Subflow-Nodes trotzdem aus, die Anzeige je Ebene gilt dann ebenso.
 - **Ebenen:** Nachrichten mit `path` gehören zur Ebene `path` (IDs der Subflow-Nodes ab der Start-Ebene des Laufs).

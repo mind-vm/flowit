@@ -153,16 +153,18 @@ e := engine.New(types,
 	engine.WithMaxDepth(8),
 )
 
-// Je Lauf, z. B. für Unter-Flows, die der Client mit diesem Lauf geschickt hat (bundle: map[string]flowjson.Flow):
-run := e.Start(ctx, flow, engine.RunOptions{
-	Resolver: func(_ context.Context, flowID string) (flowjson.Flow, error) {
-		if f, ok := bundle[flowID]; ok {
-			return f, nil
-		}
-		return flowjson.Flow{}, fmt.Errorf("unknown flow %q", flowID)
-	},
-})
+// Je Lauf, z. B. für die Unter-Flows, die der Runner mit diesem Lauf im Feld `flows` geschickt hat:
+r, err := engine.TakeBundle(&flow) // nimmt `flows` aus flow; nil, wenn das Feld fehlt
+if err != nil {
+	return err
+}
+run := e.Start(ctx, flow, engine.RunOptions{Resolver: r})
 ```
+
+`engine.TakeBundle(&flow)` (Feldname `engine.BundleField`) prüft jedes Dokument des Bündels einmal, entfernt das Feld aus
+`flow.Extra` und liefert einen Resolver, der je Aufruf eine eigene Kopie liefert (unbekannte ID: `unknown flow
+"<flowId>"`). Fehlt das Feld, sind Resolver und Fehler nil, der Lauf nutzt den Resolver der Engine. Die Server-Transporte
+nehmen einen Resolver je Lauf im Feld `Resolver` von `sse.Request` bzw. `ws.Request` an (siehe unten).
 
 ## SSE-Handler einhängen
 
@@ -225,6 +227,27 @@ kleine Flows, die Query begrenzt die Größe (Go-Server 1 MiB Header, Proxys oft
 `srv.Registry()` liefert die laufenden Läufe (`Get(id)`, `Len()`), `srv.Pending()` die Zahl der angelegten, noch nicht
 abgeholten.
 
+**Resolver je Lauf:** `sse.Request` (und `ws.Request`) hat das Feld `Resolver engine.Resolver`; `Source` oder `Prepare`
+setzen es, der Lauf startet mit `RunOptions.Resolver` (Vorrang vor `engine.WithResolver`, nil: der der Engine). So
+nutzt ein Server die Unter-Flows, die der Runner mit der Option `resolve` in `flow.flows` mitschickt:
+
+```go
+take := func(req *sse.Request) (err error) {
+	req.Resolver, err = engine.TakeBundle(&req.Flow)
+	return err
+}
+srv := sse.New(e, sse.Options{
+	Source: func(r *http.Request) (sse.Request, error) { // Lauf aus der Query
+		req, err := sse.QuerySource(r)
+		if err == nil {
+			err = take(&req)
+		}
+		return req, err
+	},
+	Prepare: func(_ *http.Request, req *sse.Request) error { return take(req) }, // Lauf per POST angelegt
+})
+```
+
 ## WebSocket-Handler einhängen
 
 ```go
@@ -238,7 +261,8 @@ Eine Verbindung je Lauf: zuerst `{"type":"run","runId":"…","flow":…,"inputs"
 Text-Frame; nach dem Ende schließt der Server mit 1000. Ein ungültiger Startbefehl (oder ein Fehler aus
 `Options.Prepare`) kommt als `run.error` mit `runId` `rejected` und Close 1008 zurück. Weitere Optionen: `ReadLimit`
 (8 MiB), `StartTimeout` (30 s), `WriteTimeout` (10 s), `OnStart`. Im Editor: `runner({ transport: 'websocket', url:
-'wss://…/ws' })`.
+'wss://…/ws' })`. Resolver je Lauf wie bei SSE: `Prepare` setzt `req.Resolver` (etwa
+`req.Resolver, err = engine.TakeBundle(&req.Flow)`).
 
 ## Steuerung
 
@@ -274,19 +298,18 @@ Führt die Node-Typen der Runner-Demo (`start`, `const`, `mul`, `slow`, `check`,
 `examples/pipeline/?transport=websocket|sse&server=http://localhost:8787`) aus und bedient
 `GET /healthz`, `POST /runs/`, `GET /runs/stream`, `POST /runs/{runId}/{cmd}` und `GET /ws`.
 
-**Unter-Flows** (`bundle.go`, ab P53): Der Server nutzt `engine.WithResolver` und nimmt die Dokumente aus dem Feld
-`flows` des mitgeschickten Flows (`{ "flows": { "<flowId>": FlowJSON } }`), wie es das Plugin `runner` mit der Option
-`resolve` für `sse` und `websocket` schickt. Jeder Lauf sieht nur seine eigenen Unter-Flows: Beim Anlegen (WebSocket:
-`ws.Options.Prepare`; SSE: `sse.Options.Prepare` für POST, eine `Source` um `sse.QuerySource` für den GET) schreibt der
-Server `data.flowId` jedes Subflow-Nodes auf `<runId>/<flowId>` um (ohne `runId` vergibt er eine) und merkt die
-Dokumente unter der Lauf-ID; der Resolver schlägt dort nach. Nachrichten tragen keine Flow-IDs, der Client merkt davon
-nichts; ein fehlender Unter-Flow endet am Subflow-Node mit `resolve: unknown flow "<flowId>"`. Nach dem Ende des Laufs
-(oder 2 Minuten nach einem nie abgeholten POST) fällt das Bündel weg. Für einen eigenen Server mit fester Ablage reicht
-ein Resolver wie im Beispiel oben; `flows` lässt er dann unbeachtet. Flags (Umgebungsvariable):
+**Unter-Flows** (ab P53): Der Server nimmt die Dokumente aus dem Feld `flows` des mitgeschickten Flows
+(`{ "flows": { "<flowId>": FlowJSON } }`), wie es das Plugin `runner` mit der Option `resolve` für `sse` und `websocket`
+schickt: `engine.TakeBundle` macht daraus beim Anlegen (WebSocket: `ws.Options.Prepare`; SSE: `sse.Options.Prepare` für
+POST, eine `Source` um `sse.QuerySource` für den GET) den Resolver des Laufs (`Request.Resolver`). Jeder Lauf sieht so
+nur seine eigenen Unter-Flows, `data.flowId` bleibt unverändert, und mit dem Lauf fällt das Bündel weg. Läufe ohne
+`flows` nutzen den Resolver der Engine (`engine.WithResolver`), der hier nur `unknown flow "<flowId>"` meldet; ein
+fehlender Unter-Flow endet am Subflow-Node mit `resolve: unknown flow "<flowId>"`. Für einen eigenen Server mit fester
+Ablage reicht ein Resolver wie im Beispiel oben; `flows` lässt er dann unbeachtet. Flags (Umgebungsvariable):
 `-addr` (`FLOWIT_RUN_ADDR`, Default `127.0.0.1:8787`, Port 0 = frei), `-allow-origin` (`FLOWIT_RUN_ALLOW_ORIGIN`,
 Komma-getrennt, `*` nur zum Entwickeln; gilt für CORS und WebSocket), `-slow` (`FLOWIT_RUN_SLOW`, Default `400ms`).
 Erste Zeile auf stdout: `flowit-run: listening on http://HOST:PORT`. Der Quelltext (`main.go`, `demo.go`,
-`pipeline.go`, `bundle.go`) ist die Vorlage für einen eigenen Server.
+`pipeline.go`) ist die Vorlage für einen eigenen Server.
 
 ## Konformität (FL-83)
 
@@ -309,7 +332,7 @@ sich APIs mit Minor-Versionen ändern; der CHANGELOG hat je Go-Release einen eig
 - Keine Persistenz: Läufe leben im Speicher des Prozesses; ein Neustart oder das Schließen der Verbindung beendet sie.
   Ein Lauf ist an genau einen Strom bzw. eine Verbindung gebunden (kein Wiederverbinden, kein zweiter Zuschauer).
 - Unter-Flows nur mit Resolver (`engine.WithResolver` oder `RunOptions.Resolver`, ab v0.2.0); woher die Dokumente
-  kommen, legt der Server fest (eigene Ablage oder `flow.flows` wie im Beispielserver). Schleifen nur über die
+  kommen, legt der Server fest (eigene Ablage oder `flow.flows` per `engine.TakeBundle` wie im Beispielserver). Schleifen nur über die
   Schleifen-Nodes, keine Zyklen im Graphen; Durchläufe laufen nacheinander, nicht parallel.
 - Kein Scheduling, keine Mandanten, keine Begrenzung paralleler Läufe; das bleibt beim Host.
 - Ein Steuerbefehl kann vor dem Strom kommen und wartet höchstens `ControlWait`; ein angelegter Lauf verfällt nach

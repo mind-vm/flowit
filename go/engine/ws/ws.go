@@ -35,6 +35,9 @@ type Request struct {
 	Step   bool
 	// RunID ist optional (Feld `runId` im Startbefehl); leer heißt: die Engine vergibt eine.
 	RunID string
+	// Resolver löst die Unter-Flows dieses Laufs auf (RunOptions.Resolver, Vorrang vor engine.WithResolver); nil: der
+	// der Engine. Setzt Options.Prepare, z. B. mit engine.TakeBundle aus `flow.flows`.
+	Resolver engine.Resolver
 }
 
 // RejectedRunID ist die `runId` der `run.error`-Nachricht, mit der ein ungültiger Startbefehl abgelehnt wird.
@@ -142,7 +145,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	run := h.e.Start(ctx, req.Flow, engine.RunOptions{Inputs: req.Inputs, Step: req.Step, RunID: req.RunID})
+	run := h.e.Start(ctx, req.Flow, engine.RunOptions{Inputs: req.Inputs, Step: req.Step, RunID: req.RunID, Resolver: req.Resolver})
 	if h.opts.OnStart != nil {
 		h.opts.OnStart(r, run)
 	}

@@ -1,7 +1,8 @@
 // Command flowit-run ist ein Beispielserver für die Go-Engine: Er führt Flows der Runner-Demo (`examples/runner/`)
 // und der Pipeline-Demo (`examples/pipeline/`) aus und bedient beide Server-Transporte des Plugins `runner`.
 // Unter-Flows (Subflow-Nodes, FL-90) löst er aus dem Feld `flows` des mitgeschickten Flows auf (Runner-Option
-// `resolve`); jeder Lauf sieht nur seine eigenen.
+// `resolve`): engine.TakeBundle macht daraus den Resolver des Laufs (Feld Resolver in sse.Request/ws.Request), jeder
+// Lauf sieht nur seine eigenen.
 //
 //	GET  /healthz                         {"service":"flowit-run","transports":["sse","websocket"]}
 //	POST /runs/                                       Transport `sse`: Lauf per POST anlegen (Runner-Option `startUrl`)
@@ -38,6 +39,7 @@ import (
 	"time"
 
 	"github.com/mind-vm/flowit/go/engine"
+	"github.com/mind-vm/flowit/go/engine/flowjson"
 	"github.com/mind-vm/flowit/go/engine/sse"
 	"github.com/mind-vm/flowit/go/engine/ws"
 )
@@ -77,13 +79,17 @@ func parseConfig(args []string) (config, error) {
 	return c, nil
 }
 
+// noFlows ist der Resolver der Engine für Läufe ohne Bündel: Ein Subflow-Node endet mit `resolve: unknown flow …`
+// (statt als unbekannter Node-Typ). Läufe mit Bündel nutzen dessen Resolver (RunOptions.Resolver hat Vorrang).
+func noFlows(_ context.Context, id string) (flowjson.Flow, error) {
+	return flowjson.Flow{}, fmt.Errorf("unknown flow %q", id)
+}
+
 // handler baut die Routen des Servers.
 func handler(c config) http.Handler {
-	b := newBundles()
-	e := engine.New(demoTypes(c.slow), engine.WithResolver(b.resolve))
+	e := engine.New(demoTypes(c.slow), engine.WithResolver(noFlows))
 	logStart := func(r *http.Request, run *engine.Run) {
 		log.Printf("Lauf %s gestartet (%s)", run.ID(), r.URL.Path)
-		b.started(run)
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -92,26 +98,26 @@ func handler(c config) http.Handler {
 	})
 	mux.Handle("/runs/", http.StripPrefix("/runs", sse.New(e, sse.Options{
 		OnStart: logStart,
-		// Lauf aus der Query bzw. per POST angelegt: Unter-Flows aus `flow.flows` übernehmen.
+		// Lauf aus der Query bzw. per POST angelegt: Unter-Flows aus `flow.flows` als Resolver des Laufs.
 		Source: func(r *http.Request) (sse.Request, error) {
 			req, err := sse.QuerySource(r)
 			if err == nil {
-				err = b.take(&req.Flow, &req.RunID)
+				req.Resolver, err = engine.TakeBundle(&req.Flow)
 			}
 			return req, err
 		},
-		Prepare: func(_ *http.Request, req *sse.Request) error {
-			if err := b.take(&req.Flow, &req.RunID); err != nil {
-				return err
-			}
-			b.expire(req.RunID, 2*time.Minute) // nie abgeholt (ClaimTimeout 30 s)
-			return nil
+		Prepare: func(_ *http.Request, req *sse.Request) (err error) {
+			req.Resolver, err = engine.TakeBundle(&req.Flow)
+			return err
 		},
 	})))
 	wsOpts := ws.Options{
 		OnStart:        logStart,
 		OriginPatterns: c.origins,
-		Prepare:        func(_ *http.Request, req *ws.Request) error { return b.take(&req.Flow, &req.RunID) },
+		Prepare: func(_ *http.Request, req *ws.Request) (err error) {
+			req.Resolver, err = engine.TakeBundle(&req.Flow)
+			return err
+		},
 	}
 	if slices.Contains(c.origins, "*") {
 		wsOpts.OriginPatterns = []string{"*"}

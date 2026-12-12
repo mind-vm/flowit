@@ -47,6 +47,9 @@ type Request struct {
 	Step   bool
 	// RunID ist optional; leer heißt: die Engine vergibt eine.
 	RunID string
+	// Resolver löst die Unter-Flows dieses Laufs auf (RunOptions.Resolver, Vorrang vor engine.WithResolver); nil: der
+	// der Engine. Setzen Source oder Options.Prepare, z. B. mit engine.TakeBundle aus `flow.flows`.
+	Resolver engine.Resolver
 }
 
 // Source liest einen Request aus der HTTP-Anfrage. Ein Fehler wird mit 400 und seinem Text beantwortet; ein Fehler
@@ -304,7 +307,7 @@ func (s *Server) stream(w http.ResponseWriter, r *http.Request) {
 	// Der Lauf hängt am Request-Kontext: Abbruch des Clients stoppt ihn (Meldung `stopped`).
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
-	run := s.e.Start(ctx, req.Flow, engine.RunOptions{Inputs: req.Inputs, Step: req.Step, RunID: req.RunID})
+	run := s.e.Start(ctx, req.Flow, engine.RunOptions{Inputs: req.Inputs, Step: req.Step, RunID: req.RunID, Resolver: req.Resolver})
 	if !s.reg.add(run) {
 		run.Stop()
 		drain(run.Messages())

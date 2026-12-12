@@ -392,16 +392,7 @@ export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement
             b.bw + 12,
             ty,
             clip(
-              String(
-                (
-                  ctx.nodeType(node.type ?? '') as
-                    | { exportTitle?: (n: Readonly<FlowNode>) => string }
-                    | undefined
-                )?.exportTitle?.(node) ??
-                  d.title ??
-                  d.label ??
-                  '',
-              ),
+              String((type as any)?.exportTitle?.(node) ?? d.title ?? d.label ?? ''),
               iw - 24,
               font(b, '600'),
             ),

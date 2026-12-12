@@ -106,23 +106,23 @@ export function portNodeType(
   t: Translate,
 ): NodeType<SubflowPortData> & { exportTitle(n: Readonly<FlowNode>): string } {
   const input = type === INPUT;
+  // Die Zeile traegt den Pin-Namen wie am Subflow-Node; ein Pin ohne Namen zeigt seinen Typ. Kopf: ein Pin nennt
+  // die Art, mehrere Pins `data.label` (Gruppe).
   const rows = (n: FlowNode<SubflowPortData>): Row[] => {
-    const many = Array.isArray(n.data?.pins);
-    return portsOf(n).map((p) => ({
-      id: p.inner,
-      kind: input ? 'source' : 'target',
-      side: input ? 'right' : 'left',
-      // Die Zeile traegt den Pin-Namen wie am Subflow-Node; ein Pin ohne Namen zeigt seinen Typ.
-      ...((p.label ?? (many ? undefined : p.dataType)) !== undefined
-        ? { label: (p.label ?? p.dataType) as string }
-        : {}),
-      ...(p.dataType !== undefined ? { dataType: p.dataType } : {}),
-    }));
+    const many = n.data?.pins;
+    return portsOf(n).map((p) => {
+      const label = p.label ?? (many ? undefined : p.dataType);
+      return {
+        id: p.inner,
+        kind: input ? 'source' : 'target',
+        side: input ? 'right' : 'left',
+        ...(label !== undefined && { label }),
+        ...(p.dataType !== undefined && { dataType: p.dataType }),
+      };
+    });
   };
-  // Ein Pin: sein Name steht in der Zeile, der Kopf nennt die Art; mehrere: `label` benennt die Gruppe.
   const title = (n: Readonly<FlowNode<SubflowPortData>>): string =>
-    (Array.isArray(n.data?.pins) ? n.data?.label : undefined) ??
-    t(input ? 'subflows.input' : 'subflows.output');
+    (n.data?.pins && n.data.label) || t(input ? 'subflows.input' : 'subflows.output');
   return {
     className: 'flowit-bp flowit-subflow-port',
     handles: (n) => rows(n).map((r) => pinHandle(r, r.side)),

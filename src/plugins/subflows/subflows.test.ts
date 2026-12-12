@@ -98,6 +98,18 @@ describe('subflows', () => {
     expect(events).toEqual(['enter A root/A', 'leave A root']);
   });
 
+  it('nodePath: IDs der Subflow-Nodes bis zur Ebene; load ueber resolve (P53)', async () => {
+    const { sf } = setup();
+    expect(sf.nodePath()).toEqual([]);
+    expect(await sf.enter('A')).toBe(true);
+    expect(sf.nodePath()).toEqual(['s']);
+    expect(await sf.enter('B')).toBe(true);
+    expect(sf.nodePath()).toEqual(['s', 'b']);
+    expect(await sf.goTo(0)).toBe(true);
+    expect(sf.nodePath()).toEqual([]);
+    expect((await sf.load('B')).nodes[0]?.id).toBe('loop');
+  });
+
   it('Zyklus wird abgelehnt', async () => {
     const { sf, errors } = setup();
     await sf.enter('A');

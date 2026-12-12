@@ -571,3 +571,227 @@ describe('runner (Transporte mit Fakes)', () => {
     expect(await p).toMatchObject({ ok: false, error: 'destroyed' });
   });
 });
+
+/**
+ * P53 (FL-91): Ebenen mit `path`. Wurzel `a` (const 3) -> Subflow-Node `s` -> `b` (double); Unter-Flow `inner`:
+ * `in` -> `a` (warn) -> `b` (double) -> `out`. Gleiche IDs auf beiden Ebenen (`a`, `b`, Edge `a-b`).
+ */
+describe('runner (Ebenen, P53)', () => {
+  const EI = (id: string, s: string, t: string): FlowEdge => ({ ...E(s, t), id });
+  const inner = {
+    version: 1 as const,
+    viewport: { x: 0, y: 0, zoom: 1 },
+    nodes: [
+      { id: 'in', type: 'subflow-input', position: { x: 0, y: 0 }, data: {} },
+      N('a', 'warn'),
+      N('b', 'double'),
+      { id: 'out', type: 'subflow-output', position: { x: 0, y: 0 }, data: {} },
+    ] as FlowNode[],
+    edges: [EI('in-a', 'in', 'a'), EI('a-b', 'a', 'b'), EI('b-out', 'b', 'out')],
+  };
+  const rootNodes: FlowNode[] = [
+    N('a', 'const', { values: { value: 3 } }),
+    { id: 's', type: 'subflow', position: { x: 0, y: 0 }, data: { flowId: 'inner' } },
+    N('b', 'double'),
+  ];
+  const rootEdges = [EI('a-s', 'a', 's'), { ...EI('a-b', 's', 'b'), sourceHandle: 'out' }];
+  rootEdges[0] = { ...rootEdges[0], targetHandle: 'in' } as FlowEdge;
+  const resolve = () => structuredClone(inner);
+
+  const mount = (opts: RunnerOptions) => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const sf = subflows({ resolve, fitView: false });
+    const r = runner({ engine, ...opts });
+    const flow = createFlow(host, {
+      nodes: rootNodes,
+      edges: rootEdges,
+      plugins: [status(), sf, r],
+    }) as FlowWithStatus;
+    const states: RunnerState[] = [];
+    flow.on('runstatechange', (ev) => states.push(ev.state));
+    return { flow, r, sf, states };
+  };
+
+  it('local mit resolve: Status je Ebene, outputs nur Wurzel, Reinklicken zeigt die innere Ebene', async () => {
+    const { flow, r, sf } = mount({ resolve, outputBadge: true });
+    const res = await r.run();
+    expect(res.ok).toBe(true);
+    // Befund 1: innere Nachrichten faerben die Wurzel nicht ein
+    expect(flow.getStatus('a').status).toBe('done');
+    expect(flow.getStatus('s').status).toBe('done');
+    expect(flow.getStatus('b')).toMatchObject({ status: 'done', badge: '12' });
+    expect(flow.getStatus('a-b').status).toBe('done');
+    expect(flow.getStatus('in').status).toBe('idle');
+    // Befund 2: outputs nur Wurzel, innere ueber outputsAt
+    expect(Object.keys(res.outputs).sort()).toEqual(['a', 'b', 's']);
+    expect(res.outputs).toEqual({ a: { out: 3 }, s: { out: 6 }, b: { out: 12 } });
+    expect(r.outputs).toBe(res.outputs);
+    expect(r.outputsAt(['s'])).toMatchObject({ a: { out: 3 }, b: { out: 6 } });
+    expect(r.outputsAt(['x'])).toEqual({});
+    // Reinklicken: Status der inneren Ebene (Nodes, Edges, Badges)
+    expect(await sf.enter('inner')).toBe(true);
+    expect(sf.nodePath()).toEqual(['s']);
+    expect(flow.getStatus('a')).toMatchObject({ status: 'warning', message: 'gekappt' });
+    expect(flow.getStatus('b')).toMatchObject({ status: 'done', badge: '6' });
+    expect(flow.getStatus('in').status).toBe('done');
+    expect(flow.getStatus('a-b').status).toBe('done');
+    expect(await sf.leave()).toBe(true);
+    expect(flow.getStatus('a').status).toBe('done');
+    expect(flow.getStatus('b').badge).toBe('12');
+    flow.destroy();
+  });
+
+  it('Lauf in der offenen Unter-Ebene gestartet: Status dort, Wurzel ohne Status', async () => {
+    const { flow, r, sf } = mount({ resolve });
+    expect(await sf.enter('inner')).toBe(true);
+    // Auf der Start-Ebene sind die Ports keine eingebauten Nodes (Engine): `in` endet mit error.
+    const res = await r.run();
+    expect(res.ok).toBe(false);
+    expect(flow.getStatus('in').status).toBe('error');
+    expect(flow.getStatus('a').status).toBe('skipped');
+    expect(await sf.leave()).toBe(true);
+    expect(flow.getStatus('a').status).toBe('idle');
+    flow.destroy();
+  });
+
+  it('Befund 3: Einzelschritt ueber Ebenen haengt nicht (paused, waehrend der Subflow-Node laeuft)', async () => {
+    const { flow, r, sf } = mount({ resolve });
+    const p = r.step();
+    let steps = 1;
+    const seen: string[] = [];
+    for (let i = 0; i < 50 && r.state !== 'idle'; i++) {
+      await tick();
+      if (r.state !== 'paused') continue;
+      seen.push(`${flow.getStatus('s').status}`);
+      r.step();
+      steps++;
+    }
+    const res = await p;
+    expect(res.ok).toBe(true);
+    // Start + je Node ein Schritt: a, s, in, a, b, out, b
+    expect(steps).toBe(7);
+    expect(seen.filter((s) => s === 'running').length).toBeGreaterThanOrEqual(3);
+    expect(sf.nodePath()).toEqual([]);
+    flow.destroy();
+  });
+
+  it('Einzelschritt im Unter-Flow sichtbar, Wechsel der Ebene waehrend des Laufs', async () => {
+    const { flow, r, sf } = mount({ resolve });
+    void r.step();
+    // bis der innere Node `a` wartet
+    for (let i = 0; i < 20; i++) {
+      await tick();
+      if (r.state === 'paused' && r.outputsAt(['s']).in) break;
+      if (r.state === 'paused') r.step();
+    }
+    expect(r.state).toBe('paused');
+    expect(flow.getStatus('s').status).toBe('running');
+    expect(flow.getStatus('a').status).toBe('done');
+    expect(await sf.enter('inner')).toBe(true);
+    expect(flow.getStatus('in').status).toBe('done');
+    expect(flow.getStatus('a').status).toBe('queued');
+    r.step();
+    await tick();
+    expect(flow.getStatus('a').status).toBe('warning');
+    expect(await sf.leave()).toBe(true);
+    expect(flow.getStatus('a').status).toBe('done');
+    expect(flow.getStatus('s').status).toBe('running');
+    expect((await r.run()).ok).toBe(true);
+    flow.destroy();
+  });
+
+  it('Transport-Nachrichten mit path (sse/websocket/eigen): Zuordnung und paused wie in der Engine', async () => {
+    let sink: RunSinkLike | null = null;
+    const step = vi.fn();
+    const { flow, r, states } = mount({
+      transport: (_req, s) => {
+        sink = s;
+        return { stop() {}, step, resume() {}, close() {} };
+      },
+    });
+    const p = r.step();
+    const send = (m: Record<string, unknown>) =>
+      (sink as unknown as RunSinkLike).message({ runId: 'srv', ...m });
+    send({ type: 'run.start' });
+    send({ type: 'node.status', id: 's', status: 'running' });
+    expect(r.state).toBe('running');
+    send({ type: 'node.status', id: 'in', status: 'queued', path: ['s'] });
+    expect(r.state).toBe('paused');
+    send({ type: 'node.status', id: 'a', status: 'running', path: ['s'] });
+    expect(r.state).toBe('running');
+    send({ type: 'node.output', id: 'a', handle: 'out', value: 9, path: ['s'] });
+    send({ type: 'node.status', id: 'a', status: 'error', message: 'innen', path: ['s'] });
+    send({ type: 'edge.status', id: 'a-b', status: 'error', path: ['s'] });
+    expect(r.state).toBe('paused');
+    expect(flow.getStatus('a').status).toBe('idle');
+    expect(flow.getStatus('a-b').status).toBe('idle');
+    send({ type: 'node.status', id: 's', status: 'error', message: 'subflow: a' });
+    send({ type: 'run.error', message: 'failed: s' });
+    const res = await p;
+    expect(res.outputs).toEqual({});
+    expect(r.outputsAt(['s'])).toEqual({ a: { out: 9 } });
+    expect(states).toEqual(['paused', 'running', 'paused', 'running', 'paused', 'idle']);
+    flow.destroy();
+  });
+
+  it('Server-Transport mit resolve: Unter-Flows als flow.flows, Befehle bis dahin gemerkt', async () => {
+    const nested = {
+      ...structuredClone(inner),
+      nodes: [
+        ...structuredClone(inner.nodes),
+        { id: 'deep', type: 'subflow', position: { x: 0, y: 0 }, data: { flowId: 'deep' } },
+        { id: 'gone', type: 'subflow', position: { x: 0, y: 0 }, data: { flowId: 'gone' } },
+      ],
+    };
+    const docs: Record<string, unknown> = { inner: nested, deep: structuredClone(inner) };
+    const calls: string[] = [];
+    let req = null as { flow: { flows?: Record<string, unknown> } } | null;
+    const step = vi.fn();
+    const { flow, r } = mount({
+      resolve: async (id) => {
+        calls.push(id);
+        if (!docs[id]) throw new Error('unbekannt');
+        return structuredClone(docs[id]) as typeof inner;
+      },
+      transport: (q) => {
+        req = q as never;
+        return { stop() {}, step, resume() {}, close() {} };
+      },
+    });
+    void r.step();
+    expect(req).toBeNull();
+    expect(r.state).toBe('paused');
+    await tick();
+    expect(Object.keys(req?.flow.flows ?? {}).sort()).toEqual(['deep', 'inner']);
+    expect(calls.sort()).toEqual(['deep', 'gone', 'inner']);
+    expect(step).toHaveBeenCalledTimes(1);
+    // Stop waehrend des Ladens beendet sofort, ohne Verbindung
+    req = null;
+    r.stop();
+    flow.destroy();
+  });
+
+  it('Stop waehrend die Unter-Flows laden; resolve: true nutzt das Plugin subflows', async () => {
+    let connected = false;
+    const { flow, r } = mount({
+      resolve: () => new Promise(() => {}),
+      transport: () => {
+        connected = true;
+        return { stop() {}, step() {}, resume() {}, close() {} };
+      },
+    });
+    const p = r.run();
+    r.stop();
+    expect(await p).toMatchObject({ ok: false, error: 'stopped' });
+    expect(connected).toBe(false);
+    flow.destroy();
+
+    const viaPlugin = mount({ resolve: true });
+    expect((await viaPlugin.r.run()).outputs.b).toEqual({ out: 12 });
+    viaPlugin.flow.destroy();
+    expect(() => make({ resolve: true }).r.run()).toThrow(/subflows/);
+  });
+});
+
+type RunSinkLike = { message(m: unknown): void; fail(reason: string): void };

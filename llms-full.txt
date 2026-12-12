@@ -316,7 +316,8 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
 - `export`: `exporter({ area, padding, scale, background, theme, includeStatus, pixelRatio, maxPixels })`: adds `flow.toSVG()`,
   `flow.toSVGString()`, `flow.toPNG()`, `flow.download(name)` (section 8.3). The factory is `exporter` (`export` is a reserved word).
 - `subflows({ resolve, save, title, rootId: 'root', rootTitle, breadcrumb: 'top-left', history, fitView: true, onError })`: subflow nodes
-  that open another document in the same editor, with breadcrumb (section 8.4). API `enter`, `leave`, `goTo`, `path`, `refresh`.
+  that open another document in the same editor, with breadcrumb (section 8.4). API `enter`, `leave`, `goTo`, `path`, `refresh`,
+  `nodePath()` (ids of the subflow nodes down to the open level = run protocol `path`), `load(flowId)`.
 - `runner({ transport, engine, url, control, controlUrl, startUrl, lockWhileRunning, clearOnRun, outputBadge, onMessage })`: runs the flow on an engine and
   shows the run through plugin `status` (section 8.5).
 - `engine`: `createEngine({ nodeTypes, typeOf })`, the JS reference engine (not a `FlowPlugin`, own file `plugins/engine.iife.js`; section 8.5).
@@ -448,8 +449,9 @@ const engine = createEngine({ maxIterations: 10000, nodeTypes: {   // name = nod
 } });
 const run = runner({ engine, lockWhileRunning: true, outputBadge: true });
 const flow = createFlow(el, { nodes, edges, plugins: [Flowit.plugins.status.status(), run] });   // status is required
-const result = await run.run({ a: { value: 2 } });       // { runId, ok, error?, outputs: { nodeId: { handle: value } } }
+const result = await run.run({ a: { value: 2 } });       // { runId, ok, error?, outputs: { nodeId: { handle: value } } } (start level only)
 run.step(); run.stop(); run.state;                       // 'idle' | 'running' | 'paused'
+run.outputsAt(['s']);                                    // outputs inside the subflow of subflow node `s`
 ```
 - Semantics: dataflow (no exec pins) = a node runs when all connected inputs have values, sources start, independent nodes run in
   parallel; a missing output value skips the targets. Controlflow (any pin with `dataType: 'exec'`; direction from the
@@ -479,7 +481,7 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
   `done`. Errors on the subflow node: `subflow: <inner ids>` (an inner node `error`), `cycle` (flowId already opened above, A -> B -> A),
   `max depth` (deeper than `maxDepth`, default 16, also per run `start(flow, { maxDepth })`), `missing flowId`, `resolve: <message>`.
   Loops work inside subflows and subflow nodes inside loop bodies (rerun per pass). Without `resolve`, `subflow` is a normal host node type.
-  The `runner` plugin does not filter by `path` yet (inner node ids would color root nodes with the same id).
+  With the `runner` plugin pass `resolve` to the runner instead (below); it shows the status of each level.
 - Run protocol (`RunMessage`, type exported from the core): `run.start`, `node.status { id, status, message?, progress?, path? }`,
   `edge.status { id, status: 'active'|'done'|'error', path? }`, `node.output { id, handle, value, path? }`, `run.end`, `run.error { message }`;
   every message has `runId`. `path` (FL-91) = ids of the subflow nodes from the root down to the level (inner levels only; root: absent;
@@ -497,11 +499,18 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
   `{ type: 'stop'|'step'|'resume', runId }`), or a function `(req, sink) => ({ stop, step, resume, close })` with `sink.message(m)`,
   `sink.fail(reason)` (e.g. a Worker).
 - Events on the flow (typed in `FlowEventMap`): `runmessage` (each RunMessage), `runstatechange` (`{ state, prev, runId }`).
-- With `subflows`: run status is shown only on the level where the run started; switching levels during or after a run keeps it
-  and restores it on return (no own bookkeeping needed). Switching levels stays allowed while running.
+- Subflows (P53): `runner({ engine, resolve: (flowId) => doc })` (or `resolve: true` = the `resolve` of plugin `subflows`) runs subflow
+  nodes inside the engine. `local`: passed per run to `engine.start(flow, { resolve })`; other transports: the runner loads every reachable
+  subflow first and sends them as `req.flow.flows = { [flowId]: FlowJSON }` (the Go example server `flowit-run` resolves from there; own
+  servers may use `engine.WithResolver` with their own storage instead). Status and outputs are kept per level (`path` + `id`); the editor
+  shows the level open in plugin `subflows` (`nodePath()`), during and after the run, on enter/leave (nodes, edges, badges). Same ids on
+  different levels never color each other. `outputs` = start level only, inner ones via `outputsAt(path)`. `paused` as in the engine: a
+  subflow node whose level runs does not count as running (all transports), so `step()` works on every level. Switching levels stays
+  allowed while running. Option `subflows` = the plugin instance if it is not in `plugins`. Do not run a second engine in a host node type.
 - Web component: token `runner` (implies `status`; transport `local` also loads `engine`), property `engineNodeTypes = { op: (inputs, ctx) => … }`
   (read on every run), methods `run(inputs?)`, `step(inputs?)`, `stop()`, getter `runState`; JSON options under `runner` in `data-plugin-options`
-  (`transport: 'local'|'sse'|'websocket'`, `url`, `startUrl`, `controlUrl`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`); a Go server over SSE
+  (`transport: 'local'|'sse'|'websocket'`, `url`, `startUrl`, `controlUrl`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`, `resolve: true`
+  with token `subflows` = run subflow nodes in the engine via `subflowResolver.resolve`); a Go server over SSE
   needs no JavaScript: `{ "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }`. Events `flowit:runmessage`, `flowit:runstatechange`.
 - Run state goes to plugin `status` only (not FlowJSON, no undo). A server engine follows the same protocol and the
   conformance cases in `tests/engine-cases/`. Details: docs/runner.md.
@@ -509,7 +518,7 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
   package `…/go/engine/sse` (mount `http.StripPrefix("/runs", sse.New(e, sse.Options{}))` under `/runs/`: `POST /runs/` creates a run,
   `GET /runs/stream?runId=…` streams it, `GET /runs/stream?flow=…` starts from the query, `POST /runs/{runId}/{stop|step|resume}` = `controlUrl: '/runs/{runId}/{cmd}'`),
   module `…/go/engine/ws` (`ws.New(e, ws.Options{OriginPatterns})`, one connection per run), example server
-  `go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@latest`. Tags `go/engine/vX.Y.Z`. Guide: docs/go-engine.md, recipe (m).
+  `go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@latest` (resolves subflows from `flow.flows`, per run). Tags `go/engine/vX.Y.Z`. Guide: docs/go-engine.md, recipe (m).
 
 ### 8.6 Writing a plugin
 

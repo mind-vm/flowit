@@ -83,6 +83,8 @@ export interface EngineRunOptions {
   maxIterations?: number;
   /** Hoechste Verschachtelung der Unter-Flows fuer diesen Lauf (sonst `EngineOptions.maxDepth`, Default 16). */
   maxDepth?: number;
+  /** Unter-Flows fuer diesen Lauf aufloesen (statt `EngineOptions.resolve`; z. B. vom Plugin `runner`, P53). */
+  resolve?: EngineOptions['resolve'];
 }
 
 export type EngineRunState = 'running' | 'paused' | 'done';
@@ -292,9 +294,8 @@ export function createEngine(options: EngineOptions): Engine {
       const op = (n.data as { op?: unknown } | undefined)?.op;
       return typeof op === 'string' ? op : n.type;
     });
-  const resolver = options.resolve;
-
   const start = (flow: Graph, o: EngineRunOptions = {}): EngineRun => {
+    const resolver = o.resolve ?? options.resolve;
     const runId = o.runId ?? newRunId();
     const maxIter =
       iterLimit(o.maxIterations) ?? iterLimit(options.maxIterations) ?? MAX_ITERATIONS;

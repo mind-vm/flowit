@@ -10,10 +10,11 @@ import (
 	"github.com/mind-vm/flowit/go/engine"
 )
 
-// demoTypes sind die Node-Typen der Runner-Demo (`examples/runner/`), nachgebaut wie dort in JS (Name = data.op).
-// slow ist die Dauer eines der vier Teilschritte von `slow`.
+// demoTypes sind die Node-Typen der Runner-Demo (`examples/runner/`) und der Pipeline-Demo (`examples/pipeline/`),
+// nachgebaut wie dort in JS (Name = data.op). slow ist die Dauer eines der vier Teilschritte von `slow`; die
+// langsamen Pipeline-Schritte dauern je slow/2.
 func demoTypes(slow time.Duration) engine.NodeTypes {
-	return engine.NodeTypes{
+	t := engine.NodeTypes{
 		"start": func(engine.Ctx, engine.Values) (engine.Values, error) { return engine.Values{}, nil },
 		"const": func(_ engine.Ctx, in engine.Values) (engine.Values, error) {
 			return engine.Values{"out": number(in["value"])}, nil
@@ -22,15 +23,8 @@ func demoTypes(slow time.Duration) engine.NodeTypes {
 			return engine.Values{"out": number(in["x"]) * number(in["y"])}, nil
 		},
 		"slow": func(ctx engine.Ctx, in engine.Values) (engine.Values, error) {
-			for k := 1; k <= 4; k++ {
-				t := time.NewTimer(slow)
-				select {
-				case <-t.C:
-				case <-ctx.Context().Done():
-					t.Stop()
-					return nil, errors.New("abgebrochen")
-				}
-				ctx.Progress(float64(k) / 4)
+			if err := wait(ctx, 4, slow); err != nil {
+				return nil, err
 			}
 			return engine.Values{"out": number(in["value"]) * 2}, nil
 		},
@@ -45,6 +39,25 @@ func demoTypes(slow time.Duration) engine.NodeTypes {
 			return engine.Values{"out": in["value"]}, nil
 		},
 	}
+	for k, v := range pipelineTypes(slow / 2) {
+		t[k] = v
+	}
+	return t
+}
+
+// wait wartet n Teilschritte von d und meldet je Schritt den Fortschritt; Stop bricht ab.
+func wait(ctx engine.Ctx, n int, d time.Duration) error {
+	for k := 1; k <= n; k++ {
+		t := time.NewTimer(d)
+		select {
+		case <-t.C:
+		case <-ctx.Context().Done():
+			t.Stop()
+			return errors.New("abgebrochen")
+		}
+		ctx.Progress(float64(k) / float64(n))
+	}
+	return nil
 }
 
 // number ist JS `Number(x)` für JSON-Werte.

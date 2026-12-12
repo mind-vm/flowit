@@ -108,6 +108,13 @@ export interface SubflowsPlugin extends FlowPlugin {
   goTo(index: number): Promise<boolean>;
   /** Flow-IDs von der Wurzel bis zur aktuellen Ebene. */
   path(): string[];
+  /**
+   * IDs der Subflow-Nodes, ueber die die aktuelle Ebene geoeffnet wurde (Wurzel: `[]`); entspricht `path` im
+   * Laufprotokoll (FL-91), der Runner zeigt damit den Status der offenen Ebene (P53).
+   */
+  nodePath(): string[];
+  /** Laedt das Dokument eines Unter-Flows ueber die Option `resolve` (fuer den Runner, `resolve: true`). */
+  load(flowId: string): Promise<FlowJSON>;
   /** Laedt die Unter-Flows aller Subflow-Nodes der Ebene und gleicht deren Pins an (ein ChangeSet); Anzahl Changes. */
   refresh(): Promise<number>;
   /**
@@ -275,6 +282,8 @@ export function subflows(options: SubflowsOptions): SubflowsPlugin {
   const api: SubflowsPlugin = {
     name: 'subflows',
     path: () => levels.map((l) => l.flowId),
+    nodePath: () => levels.slice(0, -1).map((l) => l.node ?? ''),
+    load: async (flowId) => options.resolve(flowId),
 
     rootJSON: () =>
       (levels.length > 1 ? levels[0]?.json : undefined) ?? (ctx as FlowContext).flow.toJSON(),

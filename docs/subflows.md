@@ -68,6 +68,8 @@ await sf.refresh(); // Pins aller Subflow-Nodes aus den Unter-Flows holen (sonst
 | `leave(levels = 1)` | geht Ebenen zurück |
 | `goTo(index)` | springt zur Ebene `index` des Pfads (0 = Start-Dokument) |
 | `path()` | Flow-IDs von der Wurzel bis zur aktuellen Ebene |
+| `nodePath()` | IDs der Subflow-Nodes, über die die aktuelle Ebene geöffnet wurde (Wurzel: `[]`); entspricht `path` im Laufprotokoll (seit P53) |
+| `load(flowId)` | lädt ein Dokument über die Option `resolve` (Promise); nutzt der Runner mit `resolve: true` |
 | `refresh()` | lädt die Unter-Flows aller Subflow-Nodes der Ebene und gleicht deren Pins an (ein ChangeSet, ein Undo-Schritt); liefert die Zahl der Changes |
 | `rootJSON()` | Start-Dokument: auf der Wurzelebene der aktuelle Stand, sonst der Stand beim Hinabsteigen (Pins erst nach dem Zurückkehren aktuell) |
 | `reset(json?)` | sofort zur Wurzelebene: `save` der aktuellen Ebene (ohne Warten, Fehler als `subflowerror`), Undo-Stand der Wurzel, lädt `json` (Default: gemerkter Stand der Wurzel), `subflowleave` je Ebene; Pins gleicht erst `refresh()` an |
@@ -99,7 +101,34 @@ Fehler (zusätzlich zu `onError`). Jeder Wechsel ist ein `flow.fromJSON` und dam
   Ebene wird nicht gemeldet.
 - **A11y:** Breadcrumb als `nav` mit `aria-label` („Pfad der Unter-Flows“), Liste `ol.breadcrumb` (Tabler), aktuelle
   Ebene mit `aria-current="page"`, frühere Ebenen als Buttons. Wechsel und Fehler werden über die Live-Region angesagt.
-- Status (Plugin `status`), Auswahl und Laufzeitzustand gehören zur Ebene und gehen beim Wechsel verloren.
+- Status (Plugin `status`), Auswahl und Laufzeitzustand gehören zur Ebene und gehen beim Wechsel verloren. Ausnahme:
+  Den Status eines Laufs merkt sich das Plugin `runner` je Ebene und zeigt ihn beim Wechsel wieder (siehe unten).
+
+## Ausführung über `resolve`
+
+Die Referenz-Engine (und die Go-Engine) führen Subflow-Nodes selbst aus, wenn sie Unter-Flows auflösen können (FL-90):
+Eingänge des Subflow-Nodes kommen an den `subflow-input`-Ports an, die Werte an den `subflow-output`-Ports werden zu
+seinen Ausgängen, Exec über die Exec-Pins. Mit dem Plugin `runner` reicht die Option `resolve` das an die Engine durch;
+`true` nimmt das `resolve` dieses Plugins (also den gespeicherten Stand jeder Ebene):
+
+```js
+const sf = plugins.subflows.subflows({ resolve: (id) => structuredClone(docs[id]), save: (id, json) => { docs[id] = json; } });
+const run = plugins.runner.runner({ engine: plugins.engine.createEngine({ nodeTypes }), resolve: true });
+createFlow(el, { plugins: [plugins.status.status(), sf, run], nodes, edges });
+await run.run();          // Status je Ebene: Doppelklick auf einen Subflow-Node zeigt den Status darin
+run.outputsAt(['s']);     // Ausgaben im Unter-Flow des Subflow-Nodes `s`
+```
+
+- Der Lauf nimmt das Dokument der offenen Ebene (`flow.toJSON()`), die Unter-Flows über `resolve`. Änderungen in einem
+  Unter-Flow gelten, sobald er gespeichert ist (`save` beim Verlassen).
+- Der Runner zeigt den Status der Ebene, die gerade offen ist (`nodePath()`), während und nach dem Lauf; gleiche IDs auf
+  verschiedenen Ebenen stören sich nicht. `outputs` gilt der Start-Ebene, innere Ausgaben gibt `outputsAt(path)`.
+- Einzelschritt geht über alle Ebenen und lässt sich auch im Unter-Flow weiterschalten.
+- Server-Engine: der Runner schickt die Unter-Flows als `flow.flows` mit, der Server löst sie daraus oder aus eigener
+  Ablage auf ([runner.md](runner.md#unter-flows-mit-dem-runner), [go-engine.md](go-engine.md#beispielserver-flowit-run)).
+- Ohne `resolve` am Runner bleibt `subflow` für die Engine ein gewöhnlicher Node-Typ (`nodeTypes.subflow` des Hosts).
+
+Demo: `examples/pipeline/` (auch gegen den Go-Beispielserver mit `?server=…&transport=websocket|sse`).
 
 ## Als Web Component
 
@@ -125,6 +154,8 @@ ein CSS-Selektor für einen eigenen Container des Hosts).
 </script>
 ```
 
+Mit dem Token `runner` und `{ "runner": { "resolve": true } }` in `data-plugin-options` führt die Engine die Unter-Flows
+über `subflowResolver.resolve` selbst aus (statt eines Node-Typs `subflow` in `engineNodeTypes`), Status je Ebene.
 Am Element: `enterSubflow(flowId, title?)`, `leaveSubflow(levels?)`, `subflowPath()`; Events `flowit:subflowenter`,
 `flowit:subflowleave`, `flowit:subflowerror`. `value` und das versteckte Feld (`name`) enthalten **immer das
 Start-Dokument** (in einem Unter-Flow den Stand beim Hinabsteigen), die Unter-Flows gehen über `save`. Ebenso gilt

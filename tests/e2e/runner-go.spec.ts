@@ -273,3 +273,34 @@ test('Server nicht erreichbar: Lauf endet mit Verbindungsfehler', async ({ page 
   await page.click('#run');
   await expect(page.locator('#result')).toHaveText('Fehler: connection closed');
 });
+
+// P53: Pipeline-Demo gegen den Go-Server; der Runner schickt den Unter-Flow als `flow.flows` mit (Option `resolve`),
+// der Server löst ihn daraus auf. Status je Ebene wie lokal.
+for (const transport of ['websocket', 'sse'] as const) {
+  test(`Pipeline ${transport}: Unter-Flow im Go-Server, Status je Ebene`, async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.goto(`/examples/pipeline/?${new URLSearchParams({ fast: '', transport, server })}`);
+    await page.waitForFunction(
+      () => document.querySelectorAll('#canvas .flowit-node').length === 6,
+    );
+    await expect(page.locator('#engine')).toContainText(`Go-Server ${server} (${transport})`);
+    await page.check('#fail-sub');
+    await page.click('#run');
+    await expect(page.locator('#result')).toHaveText('Fehler: failed: prep', { timeout: 15_000 });
+    await expect(node(page, 'prep')).toHaveAttribute('data-flowit-status', 'error');
+    await expect(node(page, 'prep').locator('.flowit-status-msg')).toContainText('subflow: enrich');
+    await expect(node(page, 'out')).toHaveAttribute('data-flowit-status', 'skipped');
+    await page.uncheck('#fail-sub');
+    await page.click('#run');
+    await expect(page.locator('#result')).toHaveText('566,49 €', { timeout: 15_000 });
+    await expect(node(page, 'out').locator('.flowit-status-badge')).toHaveText('566,49 €');
+    await node(page, 'prep').dblclick();
+    await expect(page.locator('#canvas .flowit-node')).toHaveCount(4);
+    for (const id of ['in', 'norm', 'enrich', 'out'])
+      await expect(node(page, id)).toHaveAttribute('data-flowit-status', 'done');
+    await expect(node(page, 'enrich').locator('.flowit-status-badge')).toHaveText('5 Zeilen');
+    expect(consoleErrors).toEqual([]);
+  });
+}

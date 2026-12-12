@@ -26,7 +26,10 @@
           Eine Datenpipeline als Blueprint: <em>Quelle → Filtern → Aufbereiten → Aggregieren → Ausgabe</em>.
           <em>Aufbereiten</em> ist ein Unter-Flow (eigenes Dokument, Plugin <code>subflows</code>); Doppelklick oder
           <span aria-hidden="true">↗</span> öffnet ihn, der Breadcrumb führt zurück. <em>Ausführen</em> startet das Plugin
-          <code>runner</code> mit der JS-Referenz-Engine; Status und laufende Kanten zeigt das Plugin <code>status</code>.
+          <code>runner</code> mit der JS-Referenz-Engine, die den Unter-Flow über <code>resolve</code> selbst ausführt;
+          Status und laufende Kanten zeigt das Plugin <code>status</code>, je Ebene. Mit
+          <code>?server=http://localhost:8787&amp;transport=websocket</code> (oder <code>sse</code>) läuft derselbe Flow
+          im Go-Beispielserver <code>flowit-run</code>.
         </p>
 
         <div class="card mb-2">
@@ -72,6 +75,7 @@
               <div class="card-header py-2"><h2 class="card-title">Lauf</h2></div>
               <div class="card-body py-2">
                 <div class="mb-1">Zustand: <code id="state">idle</code> · Ebene: <span id="path">Hauptablauf</span></div>
+                <div class="mb-1">Engine: <span id="engine">JS im Browser</span></div>
                 <div class="mb-1">Ergebnis: <strong id="result">–</strong></div>
                 <table class="table table-sm mb-0" id="totals" hidden>
                   <thead><tr><th>Region</th><th class="text-end">Brutto</th><th class="text-end">Netto</th></tr></thead>
@@ -91,7 +95,7 @@
               <div class="card-header py-2"><h2 class="card-title">Hinweise</h2></div>
               <div class="list-group list-group-flush small">
                 <div class="list-group-item">Doppelklick auf <em>Aufbereiten</em> öffnet den Unter-Flow; Breadcrumb oder Alt+Pfeil hoch führt zurück. Änderungen dort werden beim Verlassen gespeichert (im Speicher) und gelten im nächsten Lauf.</div>
-                <div class="list-group-item"><em>Schritt</em> führt einen Node nach dem anderen aus, <em>Ausführen</em> läuft frei weiter. Der Unter-Flow rechnet mit einer zweiten Engine-Instanz; öffnet man ihn nach einem Lauf, zeigt er seinen Status.</div>
+                <div class="list-group-item"><em>Schritt</em> führt einen Node nach dem anderen aus, auch im Unter-Flow; <em>Ausführen</em> läuft frei weiter. Die Engine führt den Unter-Flow selbst aus (Option <code>resolve</code>); öffnet man ihn während oder nach einem Lauf, zeigt er seinen Status. Gleiche IDs auf beiden Ebenen (<code>out</code>, <code>x1</code>) stören sich nicht.</div>
                 <div class="list-group-item">Kante anklicken und ein Ende am Griff umhängen; ins Leere loslassen öffnet das Suchmenü (<code>reconnectToEmpty: 'palette'</code>). Ein Pin ins Leere gezogen oder die Leertaste öffnet es ebenfalls.</div>
                 <div class="list-group-item">Export als Vektor-SVG oder PNG, auf Wunsch mit dem Status des letzten Laufs.</div>
               </div>
@@ -109,7 +113,10 @@
       const { createFlow, plugins } = window.Flowit;
       const { blueprint, definePinType } = plugins.blueprint;
       const { createEngine } = plugins.engine;
-      const fast = new URLSearchParams(location.search).has('fast');
+      const params = new URLSearchParams(location.search);
+      const fast = params.has('fast');
+      // Go-Beispielserver statt JS-Engine: ?server=http://host:port&transport=websocket|sse
+      const server = params.get('server')?.replace(/\/$/, '');
       const $ = (id) => document.getElementById(id);
 
       // ---------- Dokumente ----------
@@ -138,19 +145,20 @@
           bp('filter', 540, 0, { op: 'filter', title: 'Filtern', subtitle: 'Betrag ≥ Minimum', color: 'cyan', pins: [inp('exec', 'exec'), inp('rows', 'array', 'Zeilen'), inp('min', 'number', 'Minimum'), out('then', 'exec'), out('rows', 'array', 'Zeilen')], fields: [{ pin: 'min', kind: 'number' }], values: { min: 50 } }),
           { id: 'prep', type: 'subflow', position: { x: 900, y: 0 }, data: { flowId: 'prepare', label: 'Aufbereiten', color: 'purple', pins: prepPins } },
           bp('aggr', 540, 240, { op: 'aggregate', title: 'Aggregieren', subtitle: 'Summe je Region', color: 'orange', pins: [inp('exec', 'exec'), inp('rows', 'array', 'Zeilen'), out('then', 'exec'), out('sums', 'object', 'Summen'), out('total', 'number', 'Gesamt')] }),
-          bp('output', 900, 240, { op: 'output', title: 'Ausgabe', subtitle: 'Bericht', color: 'green', pins: [inp('exec', 'exec'), inp('sums', 'object', 'Summen'), inp('total', 'number', 'Gesamt')] }),
+          // `out` wie der Ausgang im Unter-Flow: der Runner trennt die Ebenen (path).
+          bp('out', 900, 240, { op: 'output', title: 'Ausgabe', subtitle: 'Bericht', color: 'green', pins: [inp('exec', 'exec'), inp('sums', 'object', 'Summen'), inp('total', 'number', 'Gesamt')] }),
         ],
         edges: [
           e('x1', 'start', 'then', 'source', 'exec'),
           e('x2', 'source', 'then', 'filter', 'exec'),
           e('x3', 'filter', 'then', 'prep', 'exec'),
           e('x4', 'prep', 'then', 'aggr', 'exec'),
-          e('x5', 'aggr', 'then', 'output', 'exec'),
+          e('x5', 'aggr', 'then', 'out', 'exec'),
           e('d1', 'source', 'rows', 'filter', 'rows'),
           e('d2', 'filter', 'rows', 'prep', 'rows'),
           e('d3', 'prep', 'out', 'aggr', 'rows'),
-          e('d4', 'aggr', 'sums', 'output', 'sums'),
-          e('d5', 'aggr', 'total', 'output', 'total'),
+          e('d4', 'aggr', 'sums', 'out', 'sums'),
+          e('d5', 'aggr', 'total', 'out', 'total'),
         ],
       };
 
@@ -167,7 +175,7 @@
             { id: 'out', type: 'subflow-output', position: { x: 780, y: 40 }, data: { label: 'Ausgang', pins: [{ id: 'then', dataType: 'exec' }, { id: 'out', label: 'Zeilen', dataType: 'array' }] } },
           ],
           edges: [
-            e('s1', 'in', 'exec', 'enrich', 'exec'),
+            e('x1', 'in', 'exec', 'enrich', 'exec'), // gleiche ID wie im Hauptablauf
             e('s2', 'in', 'rows', 'norm', 'rows'),
             e('s3', 'norm', 'out', 'enrich', 'rows'),
             e('s4', 'enrich', 'then', 'out', 'then'),
@@ -203,29 +211,9 @@
       const euro = (v) => `${cents(v).toFixed(2).replace('.', ',')} €`;
       const list = (v) => (Array.isArray(v) ? v : []);
 
-      /** Ein-/Ausgänge eines Unter-Flows: `inner` = Handle im Unter-Flow, `outer` = Pin am Subflow-Node (wie im Plugin). */
-      const ports = (n) =>
-        Array.isArray(n.data?.pins)
-          ? n.data.pins.map((p) => ({ inner: p.id, outer: p.id }))
-          : [{ inner: n.type === 'subflow-input' ? 'out' : 'in', outer: n.id }];
-
-      // Status der Unter-Flows, die die zweite Engine rechnet (Laufzustand ist nicht im Dokument): je Flow-ID mitschreiben
-      // und beim Wechsel wieder anzeigen. Den Hauptablauf stellt das Plugin runner selbst wieder her.
-      const shown = {};
-      const recorder = () => ({ nodes: {}, edges: {} });
-      const record = (rec, m, badge) => {
-        if (m.type === 'node.status') rec.nodes[m.id] = { status: m.status, message: m.message, progress: m.progress, badge: rec.nodes[m.id]?.badge };
-        else if (m.type === 'edge.status') rec.edges[m.id] = m.status;
-        else if (m.type === 'node.output' && badge) {
-          const prev = rec.nodes[m.id] ?? {};
-          prev.outputs = { ...prev.outputs, [m.handle]: m.value };
-          prev.badge = badge(m.id, prev.outputs);
-          rec.nodes[m.id] = prev;
-        }
-      };
-      const level = () => sf.path().at(-1);
-
-      const nodeTypes = (depth) => ({
+      // Schalter „Fehler …“: `fail` als Eingang (Aggregieren über die Lauf-Eingaben, Anreichern über `resolve`), damit
+      // dieselben Node-Typen auch im Go-Server so reagieren.
+      const nodeTypes = {
         start: () => ({}),
         source: async (_i, ctx) => {
           ctx.message('lädt …');
@@ -240,12 +228,12 @@
           }) }),
         enrich: async (i, ctx) => {
           await slowly(ctx, 4, 250);
-          if ($('fail-sub').checked) throw new Error('Steuersatz fehlt');
+          if (i.fail) throw new Error('Steuersatz fehlt');
           return { out: list(i.rows).map((r) => ({ ...r, net: cents(r.amount / 1.19) })) };
         },
         aggregate: async (i, ctx) => {
           await slowly(ctx, 2, 200);
-          if ($('fail').checked) throw new Error('Region ohne Zuordnung');
+          if (i.fail) throw new Error('Region ohne Zuordnung');
           const sums = {};
           for (const r of list(i.rows)) {
             const s = (sums[r.region] ??= { gross: 0, net: 0 });
@@ -258,52 +246,18 @@
         log: (i, ctx) => { ctx.message(`${list(i.rows).length} Zeilen`); return { rows: i.rows }; },
         sort: (i) => ({ rows: [...list(i.rows)].sort((a, b) => b.amount - a.amount) }),
         'bp-reroute': (i) => ({ out: i.in }),
-        // Unter-Flow: die Referenz-Engine kennt keine Subflows; dieser Node-Typ lädt das Dokument und rechnet es mit
-        // einer zweiten Engine-Instanz (rekursiv für verschachtelte Unter-Flows).
-        subflow: (i, ctx) => runSubflow(i, ctx, depth),
-        'subflow-input': (i) => i,
-        'subflow-output': () => ({}),
-      });
+      };
 
-      async function runSubflow(inputs, ctx, depth) {
-        const flowId = ctx.node.data?.flowId;
+      /** Unter-Flow für die Engine: gespeicherter Stand, mit dem Schalter „Fehler im Unter-Flow“ an „Anreichern“. */
+      const resolveRun = (flowId) => {
         const doc = docs[flowId];
         if (!doc) throw new Error(`Unter-Flow „${flowId}“ fehlt`);
-        if (depth >= 8) throw new Error('Unter-Flows zu tief verschachtelt');
-        const runInputs = {};
-        for (const n of doc.nodes)
-          if (n.type === 'subflow-input')
-            for (const p of ports(n)) if (p.outer in inputs) (runInputs[n.id] ??= {})[p.inner] = inputs[p.outer];
-        const result = {};
-        const types = nodeTypes(depth + 1);
-        types['subflow-output'] = (i, c) => {
-          for (const p of ports(c.node)) if (p.inner in i) result[p.outer] = i[p.inner];
-          return {};
-        };
-        const rec = recorder();
-        shown[flowId] = rec;
-        const total = doc.nodes.length;
-        let finished = 0;
-        const sub = createEngine({ nodeTypes: types }).start(doc, {
-          inputs: runInputs,
-          onMessage(m) {
-            record(rec, m, badgeOf);
-            // Live anzeigen, wenn man gerade im Unter-Flow ist.
-            if (level() === flowId) apply({ nodes: m.type === 'node.status' ? { [m.id]: rec.nodes[m.id] } : {}, edges: m.type === 'edge.status' ? { [m.id]: m.status } : {} });
-            if (m.type === 'node.status') {
-              const title = doc.nodes.find((n) => n.id === m.id)?.data?.title;
-              if (m.status === 'running' && title && m.progress === undefined && m.message === undefined) ctx.message(title);
-              if (['done', 'error', 'skipped', 'warning'].includes(m.status)) ctx.progress(++finished / total);
-            }
-          },
-        });
-        const abort = () => sub.stop();
-        ctx.signal.addEventListener('abort', abort);
-        const end = await sub.done;
-        ctx.signal.removeEventListener('abort', abort);
-        if (end.type === 'run.error') throw new Error(`Unter-Flow: ${end.message}`);
-        return result;
-      }
+        const copy = structuredClone(doc);
+        if ($('fail-sub').checked)
+          for (const n of copy.nodes)
+            if (n.data?.op === 'enrich') n.data = { ...n.data, values: { ...n.data.values, fail: true } };
+        return copy;
+      };
 
       const badgeOf = (id, o) => {
         if (typeof o.total === 'number') return euro(o.total);
@@ -324,8 +278,17 @@
         history: hist,
       });
       const log = $('log');
+      const transport = !server
+        ? { engine: createEngine({ nodeTypes }) }
+        : params.get('transport') === 'sse'
+          ? { transport: 'sse', startUrl: `${server}/runs/`, url: `${server}/runs/stream`, controlUrl: `${server}/runs/{runId}/{cmd}` }
+          : { transport: 'websocket', url: `${server.replace(/^http/, 'ws')}/ws` };
+      if (server) $('engine').textContent = `Go-Server ${server} (${transport.transport})`;
       const run = plugins.runner.runner({
-        engine: createEngine({ nodeTypes: nodeTypes(0) }),
+        ...transport,
+        // Subflow-Nodes führt die Engine selbst aus: lokal ruft sie resolveRun, für den Server schickt der Runner die
+        // Unter-Flows als flow.flows mit.
+        resolve: resolveRun,
         lockWhileRunning: true,
         outputBadge: badgeOf,
         onMessage: (m) => {
@@ -358,16 +321,9 @@
       sf.refresh();
       requestAnimationFrame(() => requestAnimationFrame(() => flow.fitView({ padding: 0.08 })));
 
-      // ---------- Status je Ebene ----------
-      function apply(rec) {
-        const nodes = {};
-        for (const [id, s] of Object.entries(rec.nodes)) if (s?.status) nodes[id] = { status: s.status, message: s.message, progress: s.progress, badge: s.badge };
-        flow.setStatuses(nodes, rec.edges);
-      }
+      // ---------- Ebene (den Status je Ebene zeigt das Plugin runner selbst) ----------
       const onLevel = () => {
-        const id = level();
         $('path').textContent = sf.path().length > 1 ? sf.path().slice(1).join(' / ') : 'Hauptablauf';
-        if (shown[id]) apply(shown[id]);
         updateButtons();
       };
       flow.on('subflowenter', onLevel);
@@ -393,7 +349,8 @@
         }
       };
       const done = (r) => {
-        result.textContent = r.ok ? euro(r.outputs.output?.total) : `Fehler: ${r.error}`;
+        // `outputs` enthält nur die Start-Ebene (inneres `out` bleibt in runner.outputsAt(['prep'])).
+        result.textContent = r.ok ? euro(r.outputs.out?.total) : `Fehler: ${r.error}`;
         result.className = r.ok ? 'text-success' : 'text-danger';
         showTotals(r);
       };
@@ -403,20 +360,21 @@
         $('count').textContent = '0';
         result.textContent = '…';
         result.className = '';
-        for (const k of Object.keys(shown)) delete shown[k];
       };
+      const inputs = () => ($('fail').checked ? { aggr: { fail: true } } : {});
       const atRoot = () => sf.path().length === 1;
-      $('run').addEventListener('click', () => { begin(); run.run().then(done); });
-      $('step').addEventListener('click', () => { begin(); run.step().then(done); });
+      $('run').addEventListener('click', () => { begin(); run.run(inputs()).then(done); });
+      $('step').addEventListener('click', () => { begin(); run.step(inputs()).then(done); });
       $('stop').addEventListener('click', () => run.stop());
       $('undo').addEventListener('click', () => hist.undo());
       $('redo').addEventListener('click', () => hist.redo());
       function updateButtons() {
         const idle = run.state === 'idle';
-        $('run').disabled = !atRoot();
-        $('step').disabled = !atRoot();
+        // Ein neuer Lauf startet im Hauptablauf; ein laufender lässt sich auf jeder Ebene weiterschalten.
+        $('run').disabled = idle && !atRoot();
+        $('step').disabled = idle && !atRoot();
         $('stop').disabled = idle;
-        $('hint').textContent = atRoot() ? '' : 'Ausführen startet im Hauptablauf: über den Breadcrumb zurück.';
+        $('hint').textContent = !idle || atRoot() ? '' : 'Ausführen startet im Hauptablauf: über den Breadcrumb zurück.';
       }
       flow.on('runstatechange', ({ state }) => {
         $('state').textContent = state;

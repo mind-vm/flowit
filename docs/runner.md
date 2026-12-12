@@ -150,7 +150,8 @@ für beide Schleifen-Nodes.
 Die Engine kann Unter-Flows (Plugin [`subflows`](subflows.md)) selbst ausführen (FL-90): Mit der Option `resolve`
 (Go `engine.WithResolver`) läuft ein Node vom Typ `subflow` (Name aus `data.op`, sonst `node.type`), indem die Engine
 `data.flowId` auflöst und den Unter-Flow als **eigene Ebene** ausführt. Ohne `resolve` bleibt `subflow` ein gewöhnlicher
-Node-Typ des Hosts (z. B. eine zweite Engine wie in `examples/pipeline/`).
+Node-Typ des Hosts. Mit dem Plugin `runner` geht `resolve` als Runner-Option an die Engine (siehe
+[Unter-Flows mit dem Runner](#unter-flows-mit-dem-runner)); Demo `examples/pipeline/`.
 
 ```js
 const docs = { double: { nodes: [/* subflow-input x → mul → subflow-output y */], edges: [/* … */] } };
@@ -214,8 +215,8 @@ In Schleifen wiederholen sich `node.status`, `node.output` und `edge.status` der
 
 `path` (FL-91): Ebene eines Unter-Flows, den die Engine selbst ausführt ([Subflows](#subflows)), als IDs der
 Subflow-Nodes von der Wurzel (`["s1", "s2"]`); fehlt (oder `[]`) = Wurzel. `run.*` tragen nie `path`. Clients, die
-`path` nicht kennen, sehen Nachrichten innerer Ebenen wie Wurzel-Nachrichten; das Plugin `runner` filtert ab P53 nach
-Ebene (bis dahin `resolve` nur mit eigenem `onMessage`-Filter oder ohne Runner nutzen).
+`path` nicht kennen, sehen Nachrichten innerer Ebenen wie Wurzel-Nachrichten; das Plugin `runner` ordnet sie seit P53
+ihrer Ebene zu ([Unter-Flows mit dem Runner](#unter-flows-mit-dem-runner)).
 
 Folge je Node: `queued` → `running` (→ Zwischenstände) → `node.output`* → `done` | `warning` | `error`; oder direkt
 `skipped`. Edges: `active`, sobald ein Wert über sie geliefert oder sie ausgelöst wird; sie enden mit dem Ergebnis ihres
@@ -239,6 +240,8 @@ runner({
   clearOnRun: true,            // vor jedem Lauf alle Status löschen
   outputBadge: false,          // Ausgabewerte als Badge am fertigen Node (oder Funktion (id, outputs) => Text)
   onMessage: (m) => {},        // jede gültige Nachricht
+  resolve: (flowId) => doc,    // Subflow-Nodes in der Engine ausführen (oder true = resolve des Plugins subflows)
+  subflows: sf,                // Plugin subflows, falls nicht in plugins (sonst automatisch gefunden)
 });
 ```
 
@@ -247,8 +250,9 @@ runner({
 | `run(inputs?)` | Startet einen Lauf; Rückgabe: Promise mit `{ runId, ok, error?, outputs }`. Läuft schon einer, kommt dessen Promise zurück; im Einzelschritt läuft er frei weiter. |
 | `step(inputs?)` | Ohne Lauf: startet im Einzelschritt und führt den ersten Node aus. Sonst: nächster Node (schaltet einen freien Lauf in den Einzelschritt). |
 | `stop()` | Bricht ab (Ende `run.error` mit `stopped`). |
-| `state` | `idle`, `running`, `paused` (Einzelschritt, kein Node läuft). |
-| `runId`, `outputs` | des aktuellen bzw. letzten Laufs; `outputs = { [nodeId]: { [handle]: wert } }`. |
+| `state` | `idle`, `running`, `paused` (Einzelschritt, kein Node läuft; ein Subflow-Node, dessen Ebene läuft, zählt nicht). |
+| `runId`, `outputs` | des aktuellen bzw. letzten Laufs; `outputs = { [nodeId]: { [handle]: wert } }`, nur die Start-Ebene (seit P53). |
+| `outputsAt(path)` | Ausgabewerte einer Ebene, `path` wie im Laufprotokoll (`['s']`, `['s', 't']`; `[]` = `outputs`). |
 
 Der Runner braucht das Plugin `status` (sonst wirft `run()` einen Fehler mit Hinweis). Er schreibt `node.status` und
 `edge.status` dorthin, der Laufzustand bleibt außerhalb des Dokuments (keine Changes, kein Undo, nicht in FlowJSON).
@@ -261,11 +265,48 @@ tragen Steuerbefehle schon vor `run.start` die richtige ID (Einzelschritt: `step
 Engine). Antwortet eine Engine mit einer eigenen ID (ältere Server), gilt die aus ihrer ersten Nachricht, auch für
 `control`/`controlUrl` und WebSocket-Befehle.
 
-**Mit `subflows`:** Der Runner merkt sich den Status seines Laufs je Node und Edge. Angezeigt wird er nur auf der Ebene,
-auf der der Lauf gestartet wurde; wechselt man während (oder nach) dem Lauf in einen Unter-Flow, entfernt er seine Status
-dort (gleiche IDs bekommen keinen fremden Status) und stellt sie beim Zurückkehren wieder her, auch den Endstand eines
-inzwischen beendeten Laufs. Nachrichten, die unterwegs eintreffen, landen im gemerkten Stand. Der Wechsel bleibt erlaubt
+**Mit `subflows`:** Der Runner merkt sich den Stand seines Laufs je Ebene (`path` + `id`, siehe unten) und zeigt immer
+die Ebene, die gerade im Editor offen ist. Ein Wechsel per Doppelklick, Breadcrumb oder Alt+Pfeil hoch entfernt die
+Status der bisherigen Ebene (gleiche IDs bekommen keinen fremden Status) und zeigt den gemerkten Stand der neuen, auch
+nach dem Ende des Laufs. Nachrichten, die unterwegs eintreffen, landen im gemerkten Stand. Der Wechsel bleibt erlaubt
 (`lockWhileRunning` sperrt nur das Bearbeiten).
+
+### Unter-Flows mit dem Runner
+
+Mit der Option `resolve` führt die Engine Subflow-Nodes selbst aus ([Subflows](#subflows), FL-90), der Runner zeigt den
+Status jeder Ebene (FL-80 erweitert, FL-91):
+
+```js
+const sf = plugins.subflows.subflows({ resolve: (id) => structuredClone(docs[id]), save: (id, json) => { docs[id] = json; } });
+const run = plugins.runner.runner({
+  engine: plugins.engine.createEngine({ nodeTypes }),
+  resolve: (flowId) => structuredClone(docs[flowId]), // oder true: resolve des Plugins subflows
+});
+createFlow(el, { plugins: [plugins.status.status(), sf, run], nodes, edges });
+const r = await run.run();
+r.outputs;                // nur die Start-Ebene
+run.outputsAt(['prep']);  // Ausgaben im Unter-Flow des Subflow-Nodes `prep`
+```
+
+- **`resolve`:** Funktion `(flowId) => FlowJSON` (auch Promise) oder `true` (das `resolve` des Plugins `subflows`, also
+  der gespeicherte Stand jeder Ebene; ohne `subflows` wirft `run()`). Transport `local`: geht je Lauf an
+  `engine.start(flow, { resolve })` und hat Vorrang vor `createEngine({ resolve })`. Andere Transporte (`sse`,
+  `websocket`, eigene): der Runner lädt vor dem Start alle von der Start-Ebene aus erreichbaren Unter-Flows (je `flowId`
+  einmal, rekursiv; was `resolve` nicht liefert, fehlt) und schickt sie im Flow mit:
+  `RunRequest.flow.flows = { [flowId]: FlowJSON }`. Ein Server kann sie nutzen (der Go-Beispielserver tut das,
+  [go-engine.md](go-engine.md)) oder ignorieren und selbst auflösen (`engine.WithResolver` mit eigener Ablage). Ohne
+  `resolve` schickt der Runner nichts mit; ein Server mit eigenem Resolver führt Subflow-Nodes trotzdem aus, die Anzeige
+  je Ebene gilt dann ebenso.
+- **Ebenen:** Nachrichten mit `path` gehören zur Ebene `path` (IDs der Subflow-Nodes ab der Start-Ebene des Laufs).
+  Angezeigt wird die Ebene, die im Plugin `subflows` offen ist (`nodePath()`, die IDs der Subflow-Nodes, über die man
+  hineingeklickt hat). Startet der Lauf in einer Unter-Ebene, ist diese seine Wurzel. Öffnet man einen Unter-Flow über
+  einen anderen Subflow-Node (gleiche `flowId`, anderer Node), sieht man dessen Ebene, nicht die des anderen.
+- **Ausgaben:** `outputs` (auch im Ergebnis von `run()`) enthält nur die Start-Ebene, innere Ausgaben gibt
+  `outputsAt(path)`. Badges (`outputBadge`) nutzen die Ausgaben der eigenen Ebene.
+- **Einzelschritt:** `paused` wie in der Engine: kein Node läuft außer Subflow-Nodes, deren Ebene schon läuft. Der Runner
+  erkennt das an Nachrichten mit `path` `[…, id]`, die nach dem `running` des Subflow-Nodes eintreffen; das gilt für alle
+  Transporte. `step()` schaltet auf jeder Ebene weiter, auch wenn man gerade im Unter-Flow ist.
+- **Eigener Filter:** Wer `onMessage`/`runmessage` selbst auswertet, unterscheidet Ebenen über `m.path`.
 
 **Events** am Flow (in `FlowEventMap` seit P45a, typisiert): `runmessage` (jede gültige `RunMessage`) und
 `runstatechange` (`{ state, prev, runId }`; schon beim Wechsel auf `running` mit der vom Runner vergebenen Lauf-ID).
@@ -299,7 +340,9 @@ Host per Property `engineNodeTypes` (Funktionen); sie wird bei jedem Lauf gelese
 </script>
 ```
 
-Am Element: `run(inputs?)`, `step(inputs?)`, `stop()`, `runState`. Mit Server statt lokaler Engine:
+Mit dem Token `subflows` führt `{ "runner": { "resolve": true } }` Subflow-Nodes in der Engine aus (über
+`subflowResolver.resolve`, auch für Server-Transporte als `flow.flows`); ohne die Option läuft ein Node-Typ `subflow` aus
+`engineNodeTypes` wie bisher. Am Element: `run(inputs?)`, `step(inputs?)`, `stop()`, `runState`. Mit Server statt lokaler Engine:
 `{ "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }`
 (dann wird `engine` nicht geladen). Stopp, Einzelschritt und Weiter gehen per POST an `controlUrl`, ganz ohne
 JavaScript-Funktion (seit 0.5.1; vorher brauchte SSE dafür `control`). Demos: `examples/web-component/subflows-runner.html`
@@ -308,11 +351,14 @@ JavaScript-Funktion (seit 0.5.1; vorher brauchte SSE dafür `control`). Demos: `
 ## Transporte
 
 Jeder Transport bekommt die Anfrage `RunRequest = { runId, flow, inputs, step }` (`runId` vom Runner vergeben, `flow` =
-`flow.toJSON()`, `step` = im Einzelschritt starten) und reicht sie an die Engine weiter.
+`flow.toJSON()`, `step` = im Einzelschritt starten) und reicht sie an die Engine weiter. Mit der Runner-Option `resolve`
+trägt `flow` bei allen Transporten außer `local` zusätzlich `flows: { [flowId]: FlowJSON }` (Unter-Flows); der Lauf
+startet dann erst, wenn sie geladen sind (Befehle bis dahin merkt sich der Runner, Stopp beendet sofort).
 
 ### `local`
 
-Die Engine läuft im selben Thread, Nachrichten kommen synchron; `engine.start(flow, { runId, inputs, step, onMessage })`.
+Die Engine läuft im selben Thread, Nachrichten kommen synchron; `engine.start(flow, { runId, inputs, step, onMessage })`,
+mit der Runner-Option `resolve` zusätzlich `resolve`.
 Rechenintensive Node-Typen sollten selbst in einen Worker auslagern oder einen eigenen Transport nutzen (unten).
 
 ### `sse`
@@ -439,4 +485,6 @@ und an die Fälle in `tests/engine-cases/` (Format, Test-Operationen und Verglei
 - Fehlt die `runId` (ältere Clients), vergibt der Server eine; der Runner übernimmt sie aus der ersten Nachricht.
 - Schließt der Client die Verbindung, stoppt der Server den Lauf.
 - Beispielserver `go run ./go/engine/ws/cmd/flowit-run -allow-origin http://localhost:5317` mit den Node-Typen der
-  Runner-Demo; Seite `examples/runner/go.html?transport=sse|sse-post|websocket&server=http://localhost:8787`.
+  Runner- und der Pipeline-Demo; Seiten `examples/runner/go.html?transport=sse|sse-post|websocket&server=http://localhost:8787`
+  und `examples/pipeline/?transport=websocket|sse&server=http://localhost:8787`. Unter-Flows löst er aus `flow.flows`
+  auf (Runner-Option `resolve`), siehe [go-engine.md](go-engine.md#beispielserver-flowit-run).

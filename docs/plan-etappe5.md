@@ -88,7 +88,8 @@ Status (Stand 12.12.2026, P54):
 | – | Fix `runner-go.spec` (macOS) | #70 |
 | P52 | gemergt | #71 |
 | P53 | gemergt | #72 |
-| P54 | in Arbeit (dieser PR: Doku, CHANGELOG, Go `RunOptions.Resolver`; Versionen und Tags danach) | – |
+| P54 | gemergt (Doku, CHANGELOG, Go `RunOptions.Resolver`) | #73 |
+| – | Release 0.6.0, Tags `go/engine/v0.2.0` und `go/engine/ws/v0.2.0` | #74 |
 
 Dateigrenzen: P50..P52 je `src/engine/**`, `go/engine/**` (ohne `ws`, außer P52 für `path`), `tests/engine-cases/**`,
 `docs/runner.md`, `docs/go-engine.md`; P51 zusätzlich Blueprint-Palette-Vorlagen in Demos; P53 `src/plugins/runner/**`,

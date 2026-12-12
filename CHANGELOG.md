@@ -3,7 +3,7 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
-## Unveröffentlicht
+## 0.6.0 – 2026-12-12
 
 Etappe 5 (P50..P54): Endstatus `warning`, Schleifen-Nodes und Unter-Flows, die die Engine selbst ausführt, mit Status
 je Ebene im Runner; JS- und Go-Engine gleich (siehe `go/engine v0.2.0` unten). Plan: `docs/plan-etappe5.md`.
@@ -68,7 +68,7 @@ je Ebene im Runner; JS- und Go-Engine gleich (siehe `go/engine v0.2.0` unten). P
 - Doku: `docs/runner.md` (Abschnitte Warnungen, Schleifen, Subflows, Unter-Flows mit dem Runner), `docs/subflows.md`
   (Ausführung über `resolve`), `docs/go-engine.md`, `llms-full.txt`, Skill und Rezepte (k), (l).
 
-## go/engine v0.2.0 – Datum offen
+## go/engine v0.2.0 – 2026-12-12
 
 Go-Gegenstück zu Etappe 5 (Tags `go/engine/v0.2.0` und `go/engine/ws/v0.2.0`, FL-82). Semantik wie die JS-Engine, alle
 33 Konformitätsfälle grün. Anleitung: `docs/go-engine.md`.

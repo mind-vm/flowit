@@ -28,8 +28,8 @@ Standardbibliothek keinen WebSocket-Server hat. Go ≥ 1.24.
 ## Installation
 
 ```
-go get github.com/mind-vm/flowit/go/engine@v0.1.0      # Engine, flowjson, sse
-go get github.com/mind-vm/flowit/go/engine/ws@v0.1.0   # nur für WebSocket (zieht engine mit)
+go get github.com/mind-vm/flowit/go/engine@v0.2.0      # Engine, flowjson, sse
+go get github.com/mind-vm/flowit/go/engine/ws@v0.2.0   # nur für WebSocket (zieht engine mit)
 ```
 
 Das npm-Paket enthält `go/` nicht; JS-Nutzer merken von der Go-Engine nichts.
@@ -263,7 +263,7 @@ Text-Frame; nach dem Ende schließt der Server mit 1000. Ein ungültiger Startbe
 ## Beispielserver `flowit-run`
 
 ```
-go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@v0.1.0
+go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@v0.2.0
 flowit-run -allow-origin http://localhost:5317
 # im Repository: go run ./go/engine/ws/cmd/flowit-run -allow-origin http://localhost:5317
 # Seite: http://localhost:5317/examples/runner/go.html?transport=sse-post&server=http://localhost:8787

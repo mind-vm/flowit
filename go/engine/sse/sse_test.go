@@ -607,3 +607,55 @@ func TestPostStartPrepareAndOff(t *testing.T) {
 		t.Fatalf("abgeschaltet: %d", code)
 	}
 }
+
+// quadBundle ist nested mit eigenem Unter-Flow `twice` im Feld `flows` (x → double → double → y), so wie ihn das
+// Plugin `runner` mit der Option `resolve` schickt.
+var quadBundle = strings.TrimSuffix(strings.TrimSpace(nested), "}") + `,"flows":{"twice":` +
+	strings.Replace(strings.Replace(twice,
+		`{"id":"e2","source":"b"`, `{"id":"e3","source":"b","sourceHandle":"out","target":"c","targetHandle":"in"},
+  {"id":"e2","source":"c"`, 1),
+		`{"id":"y",`, `{"id":"c","type":"default","position":{"x":0,"y":0},"data":{"op":"double"}},
+  {"id":"y",`, 1) + `}}`
+
+// rootB liefert die Ausgabe von b auf der Wurzel.
+func rootB(msgs []engine.RunMessage) any {
+	for _, m := range msgs {
+		if m.Type == engine.TypeNodeOutput && m.ID == "b" && len(m.Path) == 0 {
+			return m.Value
+		}
+	}
+	return nil
+}
+
+// Request.Resolver (aus Source bzw. Prepare) gilt je Lauf und hat Vorrang vor dem Resolver der Engine.
+func TestRequestResolver(t *testing.T) {
+	take := func(req *sse.Request) error {
+		r, err := engine.TakeBundle(&req.Flow)
+		req.Resolver = r
+		return err
+	}
+	ts, _, _ := setup(t, sse.Options{
+		Source: func(r *http.Request) (sse.Request, error) {
+			req, err := sse.QuerySource(r)
+			if err == nil {
+				err = take(&req)
+			}
+			return req, err
+		},
+		Prepare: func(_ *http.Request, req *sse.Request) error { return take(req) },
+	})
+	in := url.Values{"inputs": {`{"a":{"value":21}}`}}
+	if v := rootB(open(t, context.Background(), streamURL(ts.URL, quadBundle, in)).all(t)); v != 168.0 {
+		t.Fatalf("GET mit Bündel: b = %v", v)
+	}
+	// ohne Bündel: Resolver der Engine
+	if v := rootB(open(t, context.Background(), streamURL(ts.URL, nested, in)).all(t)); v != 84.0 {
+		t.Fatalf("GET ohne Bündel: b = %v", v)
+	}
+	if code, body := create(t, ts.URL, `{"runId":"rb","flow":`+quadBundle+`,"inputs":{"a":{"value":21}}}`); code != http.StatusCreated {
+		t.Fatalf("POST: %d %s", code, body)
+	}
+	if v := rootB(open(t, context.Background(), ts.URL+"/runs/stream?runId=rb").all(t)); v != 168.0 {
+		t.Fatalf("POST mit Bündel: b = %v", v)
+	}
+}

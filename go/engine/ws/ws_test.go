@@ -336,3 +336,33 @@ func TestOrigin(t *testing.T) {
 		t.Fatalf("anderer Port: %v %v", err, resp)
 	}
 }
+
+// Request.Resolver (aus Prepare) gilt je Lauf und hat Vorrang vor dem Resolver der Engine.
+func TestRequestResolver(t *testing.T) {
+	ts, _ := setup(t, ws.Options{Prepare: func(_ *http.Request, req *ws.Request) error {
+		r, err := engine.TakeBundle(&req.Flow)
+		req.Resolver = r
+		return err
+	}})
+	// nested mit eigenem Unter-Flow `twice` (x → double → double → y) im Feld `flows`
+	quad := strings.Replace(strings.Replace(twice,
+		`{"id":"e2","source":"b"`, `{"id":"e3","source":"b","sourceHandle":"out","target":"c","targetHandle":"in"},
+  {"id":"e2","source":"c"`, 1),
+		`{"id":"y",`, `{"id":"c","type":"default","position":{"x":0,"y":0},"data":{"op":"double"}},
+  {"id":"y",`, 1)
+	bundle := strings.TrimSuffix(strings.TrimSpace(nested), "}") + `,"flows":{"twice":` + quad + `}}`
+	for flow, want := range map[string]float64{bundle: 168, nested: 84} {
+		c := dial(t, context.Background(), ts, "")
+		send(t, c, runCmd(flow, map[string]any{"inputs": map[string]any{"a": map[string]any{"value": 21}}}))
+		msgs, _ := readAll(t, c)
+		var got any
+		for _, m := range msgs {
+			if m.Type == engine.TypeNodeOutput && m.ID == "b" && len(m.Path) == 0 {
+				got = m.Value
+			}
+		}
+		if got != want {
+			t.Fatalf("b = %v, erwartet %v: %+v", got, want, msgs)
+		}
+	}
+}

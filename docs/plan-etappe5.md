@@ -77,11 +77,11 @@ Host-Typen kollidieren). Pins wie in FL-88; die Blueprint-Palette bekommt passen
 | P53 | Runner und Status je Ebene mit `path` (FL-80 erweitert); Demo `examples/pipeline/` ohne zweite Engine; tabler-templ-Beispiel profitiert automatisch | P52 |
 | P54 | Doku, `llms-full.txt`, Skill, Release 0.6.0 und `go/engine` v0.2.0 (+ `ws` v0.2.0), tabler-templ-Update | P50..P53 |
 
-Status (Stand 12.12.2026, P54):
+Status (Stand 12.12.2026, Etappe 5 abgeschlossen):
 
 | PR | Status | PR-Nr. |
 |---|---|---|
-| – | Plan Etappe 5 (dieser PR) | #66 |
+| – | Plan Etappe 5 | #66 |
 | P50 | gemergt | #67 |
 | P51 | gemergt | #68 |
 | – | Plan: Status P51, FL-88 präzisiert | #69 |
@@ -90,6 +90,9 @@ Status (Stand 12.12.2026, P54):
 | P53 | gemergt | #72 |
 | P54 | gemergt (Doku, CHANGELOG, Go `RunOptions.Resolver`) | #73 |
 | – | Release 0.6.0, Tags `go/engine/v0.2.0` und `go/engine/ws/v0.2.0` | #74 |
+| – | tabler-templ auf Flowit 0.6.0 (`RunnerOptions.Resolve`, `examples/flowrun` auf `go/engine` v0.2.0) | mind-vm/tabler-templ#271 |
+
+Offen für später: Browser-Test von `RunnerOptions.Resolve` in tabler-templ (Beispiel mit Subflows und Runner); Resolver je Lauf in den Go-Transporten (`sse.Request`/`ws.Request`, ersetzt das Umschreiben der `flowId` in `flowit-run`); `outputsAt` an der Web Component.
 
 Dateigrenzen: P50..P52 je `src/engine/**`, `go/engine/**` (ohne `ws`, außer P52 für `path`), `tests/engine-cases/**`,
 `docs/runner.md`, `docs/go-engine.md`; P51 zusätzlich Blueprint-Palette-Vorlagen in Demos; P53 `src/plugins/runner/**`,

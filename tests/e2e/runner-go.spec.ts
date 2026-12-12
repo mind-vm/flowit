@@ -212,8 +212,12 @@ for (const theme of ['light', 'dark']) {
     await expect(page.locator('#state')).toHaveText('idle');
     const runId = ids[0];
     expect(runId).toBeTruthy();
-    expect(controls).toEqual([
-      `${server}/runs/`,
+    // Anlegen und erster Schritt gehen im selben Tick raus; der Server lässt den Schritt warten (ControlWait). Die
+    // Reihenfolge der `request`-Events beider ist nicht festgelegt: Mit `page.route` (Fixture) meldet Playwright eine
+    // Anfrage erst bei `Fetch.requestPaused`, und das Anlegen (JSON, CORS-Preflight) pausiert erst nach dem Preflight.
+    // Deshalb Anlegen und Steuerbefehle getrennt prüfen, die Steuerbefehle in Reihenfolge.
+    expect(controls.filter((u) => u === `${server}/runs/`)).toHaveLength(1);
+    expect(controls.filter((u) => u !== `${server}/runs/`)).toEqual([
       `${server}/runs/${runId}/step`,
       `${server}/runs/${runId}/step`,
       `${server}/runs/${runId}/resume`,

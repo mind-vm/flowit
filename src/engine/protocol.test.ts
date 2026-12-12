@@ -19,6 +19,10 @@ describe('isRunMessage', () => {
     { type: 'node.output', runId: 'r1', id: 'a', handle: 'out', value: null },
     { type: 'run.end', runId: 'r1' },
     { type: 'run.error', runId: 'r1', message: 'Abbruch' },
+    // Ebene eines Unter-Flows (FL-91)
+    { type: 'node.status', runId: 'r1', id: 'a', status: 'done', path: ['s1', 's2'] },
+    { type: 'edge.status', runId: 'r1', id: 'e1', status: 'done', path: ['s1'] },
+    { type: 'node.output', runId: 'r1', id: 'a', handle: 'out', value: 1, path: [] },
   ];
 
   it('akzeptiert alle Nachrichtentypen', () => {
@@ -50,6 +54,9 @@ describe('isRunMessage', () => {
       { type: 'edge.status', runId: 'r', id: 'e', status: 'running' },
       { type: 'node.output', runId: 'r', id: 'a', handle: 'out' },
       { type: 'node.output', runId: 'r', id: 'a', value: 1 },
+      { type: 'node.status', runId: 'r', id: 'a', status: 'done', path: 's1' },
+      { type: 'edge.status', runId: 'r', id: 'e', status: 'done', path: [''] },
+      { type: 'node.output', runId: 'r', id: 'a', handle: 'out', value: 1, path: [1] },
     ];
     for (const m of bad) expect(isRunMessage(m), JSON.stringify(m)).toBe(false);
   });

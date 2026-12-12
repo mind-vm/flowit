@@ -41,6 +41,12 @@ func TestRunMessageJSON(t *testing.T) {
 		{engine.RunMessage{Type: "node.status", RunID: "r", ID: "n", Status: "running", Progress: &p}, `{"type":"node.status","runId":"r","id":"n","status":"running","progress":0}`},
 		{engine.RunMessage{Type: "run.error", RunID: "r"}, `{"type":"run.error","runId":"r","message":""}`},
 		{engine.RunMessage{Type: "edge.status", RunID: "r", ID: "e", Status: "done", Message: "x"}, `{"type":"edge.status","runId":"r","id":"e","status":"done"}`},
+		// path (FL-91) nur an node.status, edge.status und node.output, leer nicht
+		{engine.RunMessage{Type: "node.status", RunID: "r", ID: "n", Status: "done", Path: []string{"s1", "s2"}}, `{"type":"node.status","runId":"r","id":"n","status":"done","path":["s1","s2"]}`},
+		{engine.RunMessage{Type: "edge.status", RunID: "r", ID: "e", Status: "done", Path: []string{"s"}}, `{"type":"edge.status","runId":"r","id":"e","status":"done","path":["s"]}`},
+		{engine.RunMessage{Type: "node.output", RunID: "r", ID: "n", Handle: "out", Value: 1, Path: []string{"s"}}, `{"type":"node.output","runId":"r","id":"n","handle":"out","value":1,"path":["s"]}`},
+		{engine.RunMessage{Type: "node.status", RunID: "r", ID: "n", Status: "done", Path: []string{}}, `{"type":"node.status","runId":"r","id":"n","status":"done"}`},
+		{engine.RunMessage{Type: "run.end", RunID: "r", Path: []string{"s"}}, `{"type":"run.end","runId":"r"}`},
 	}
 	for _, c := range cases {
 		b, err := json.Marshal(c.m)
@@ -59,6 +65,7 @@ func TestRunMessageJSON(t *testing.T) {
 		{Type: "edge.status", RunID: "r", ID: "e", Status: "queued"},
 		{Type: "node.output", RunID: "r", ID: "n"},
 		{Type: "node.status", RunID: "r", ID: "n", Status: "running", Progress: ptr(1.5)},
+		{Type: "edge.status", RunID: "r", ID: "e", Status: "done", Path: []string{"s", ""}},
 	}
 	for _, m := range bad {
 		if m.Valid() == nil {

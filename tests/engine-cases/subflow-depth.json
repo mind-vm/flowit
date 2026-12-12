@@ -1,0 +1,178 @@
+{
+  "name": "subflow: maxDepth erreicht",
+  "description": "Mit maxDepth 2 darf die zweite Ebene keinen weiteren Unter-Flow öffnen: Der Subflow-Node dort endet error mit max depth.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "s1",
+        "type": "subflow",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "flowId": "l1",
+          "label": "Ebene 1"
+        }
+      }
+    ],
+    "edges": [],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "flows": {
+    "l1": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "s2",
+          "type": "subflow",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "flowId": "l2",
+            "label": "Ebene 2"
+          }
+        }
+      ],
+      "edges": [],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    },
+    "l2": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "s3",
+          "type": "subflow",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "flowId": "l3",
+            "label": "Ebene 3"
+          }
+        }
+      ],
+      "edges": [],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    },
+    "l3": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "c",
+          "type": "default",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "op": "const",
+            "values": {
+              "value": 1
+            }
+          }
+        }
+      ],
+      "edges": [],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    }
+  },
+  "inputs": {},
+  "options": {
+    "maxDepth": 2
+  },
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s1",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s1",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s2",
+      "status": "queued",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s2",
+      "status": "running",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s3",
+      "status": "queued",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s3",
+      "status": "running",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s3",
+      "status": "error",
+      "path": ["s1", "s2"],
+      "message": "max depth"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s2",
+      "status": "error",
+      "path": ["s1"],
+      "message": "subflow: s3"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s1",
+      "status": "error",
+      "message": "subflow: s2"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "failed: s1"
+    }
+  ]
+}

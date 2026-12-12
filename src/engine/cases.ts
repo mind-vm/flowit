@@ -11,9 +11,17 @@ export interface EngineCase {
   name: string;
   description?: string;
   flow: Pick<FlowJSON, 'nodes' | 'edges'>;
+  /** Unter-Flows nach Flow-ID (FL-90); mit `flows` laeuft der Fall mit `resolve`. */
+  flows?: Record<string, Pick<FlowJSON, 'nodes' | 'edges'>>;
   inputs: Record<string, Record<string, unknown>>;
   expect: RunMessage[];
-  options?: { step?: boolean; steps?: number; stopAt?: string; maxIterations?: number };
+  options?: {
+    step?: boolean;
+    steps?: number;
+    stopAt?: string;
+    maxIterations?: number;
+    maxDepth?: number;
+  };
 }
 
 /** Lauf-Variablen der Operationen `set`/`get`, je Lauf-ID. */
@@ -72,12 +80,23 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 
 /** Fuehrt einen Fall mit der JS-Engine aus; liefert die Nachrichten und die Zahl der `step()`-Aufrufe. */
 export async function runCase(c: EngineCase): Promise<{ messages: RunMessage[]; steps: number }> {
-  const engine = createEngine({ nodeTypes: CASE_OPS });
+  const flows = c.flows;
+  const engine = createEngine({
+    nodeTypes: CASE_OPS,
+    ...(flows && {
+      resolve: async (id: string) => {
+        const f = Object.hasOwn(flows, id) ? flows[id] : undefined;
+        if (!f) throw new Error(`unknown flow "${id}"`);
+        return structuredClone(f);
+      },
+    }),
+  });
   const o = c.options ?? {};
   const run = engine.start(c.flow, {
     inputs: c.inputs,
     step: o.step,
     maxIterations: o.maxIterations,
+    maxDepth: o.maxDepth,
     onMessage: (m) => {
       if (o.stopAt && m.type === 'node.status' && m.id === o.stopAt && m.status === 'running')
         setTimeout(() => run.stop(), 0);
@@ -98,12 +117,49 @@ export async function runCase(c: EngineCase): Promise<{ messages: RunMessage[]; 
   return { messages: [...run.messages], steps };
 }
 
+/** Ebene einer Nachricht (FL-91): `path` als Text, Wurzel leer. */
+const levelOf = (m: RunMessage): string =>
+  'path' in m && Array.isArray(m.path) ? m.path.join('/') : '';
+/** Node bzw. Edge einer Nachricht, eindeutig ueber Ebenen (`n:` bzw. `e:`, Ebene, `#`, ID). */
 const key = (m: RunMessage): string | undefined =>
   m.type === 'node.status' || m.type === 'node.output'
-    ? `n:${m.id}`
+    ? `n:${levelOf(m)}#${m.id}`
     : m.type === 'edge.status'
-      ? `e:${m.id}`
+      ? `e:${levelOf(m)}#${m.id}`
       : undefined;
+const label = (k: string) => k.replace(/^([ne]):#/, '$1:');
+
+/** `path: []` ist die Wurzel wie ein fehlendes `path`. */
+const normalize = (m: RunMessage): RunMessage => {
+  if (!('path' in m) || !Array.isArray(m.path) || m.path.length) return m;
+  const { path: _, ...rest } = m;
+  return rest as RunMessage;
+};
+
+/**
+ * Ebenen eines Falls: Wurzel (`''`) und je `path` aus `expect` der Unter-Flow, den die Subflow-Nodes entlang des
+ * Pfades ueber `data.flowId` und `flows` erreichen.
+ */
+function levelsOf(c: EngineCase): Map<string, { path: string[]; flow: EngineCase['flow'] }> {
+  const out = new Map<string, { path: string[]; flow: EngineCase['flow'] }>([
+    ['', { path: [], flow: c.flow }],
+  ]);
+  for (const m of c.expect) {
+    const path = 'path' in m && Array.isArray(m.path) ? m.path : [];
+    let flow: EngineCase['flow'] | undefined = c.flow;
+    for (const id of path) {
+      const fid: unknown = (
+        flow?.nodes.find((n) => n.id === id)?.data as { flowId?: unknown } | undefined
+      )?.flowId;
+      flow =
+        typeof fid === 'string' && c.flows && Object.hasOwn(c.flows, fid)
+          ? c.flows[fid]
+          : undefined;
+    }
+    if (flow) out.set(path.join('/'), { path, flow });
+  }
+  return out;
+}
 
 /** Feldweiser Vergleich; `message`/`progress` an `node.status` nur, wenn `expect` sie nennt. */
 export function sameMessage(exp: RunMessage, act: RunMessage): boolean {
@@ -125,8 +181,9 @@ export function dropIntermediate(list: readonly RunMessage[]): RunMessage[] {
   const prev = new Map<string, string>();
   return list.filter((m) => {
     if (m.type !== 'node.status') return true;
-    const p = prev.get(m.id);
-    prev.set(m.id, m.status);
+    const k = key(m) as string;
+    const p = prev.get(k);
+    prev.set(k, m.status);
     return p !== m.status;
   });
 }
@@ -136,7 +193,7 @@ export function dropIntermediate(list: readonly RunMessage[]): RunMessage[] {
  */
 export function checkCase(c: EngineCase, raw: readonly RunMessage[], steps = 0): string[] {
   const errs: string[] = [];
-  const exp = c.expect;
+  const exp = c.expect.map(normalize);
   if (raw.length === 0) return ['keine Nachrichten'];
   const runId = raw[0]?.runId;
   if (raw.some((m) => m.runId !== runId)) errs.push('runId wechselt');
@@ -148,7 +205,7 @@ export function checkCase(c: EngineCase, raw: readonly RunMessage[], steps = 0):
     errs.push('nicht genau ein run.end/run.error am Ende');
   if (raw.filter((m) => m.type === 'run.start').length !== 1)
     errs.push('nicht genau ein run.start');
-  const act = dropIntermediate(raw);
+  const act = dropIntermediate(raw.map(normalize));
   // 6. Vollstaendig (Multimenge)
   const used = new Set<number>();
   const pos: number[] = [];
@@ -172,60 +229,75 @@ export function checkCase(c: EngineCase, raw: readonly RunMessage[], steps = 0):
     const want = exp.filter((m) => key(m) === k);
     if (!want.every((w, i) => list[i] && sameMessage(w, list[i] as RunMessage)))
       errs.push(
-        `Reihenfolge ${k}: ${list.map((m) => ('status' in m ? m.status : m.type)).join(' > ')}`,
+        `Reihenfolge ${label(k)}: ${list.map((m) => ('status' in m ? m.status : m.type)).join(' > ')}`,
       );
   }
-  // 4. Ursache vor Wirkung (entlang jeder Edge)
+  // 4. Ursache vor Wirkung (entlang jeder Edge, je Ebene)
   const at = (pred: (m: RunMessage) => boolean): [number, number] => {
     const ei = exp.findIndex(pred);
     return [ei, ei < 0 ? -1 : (pos[ei] as number)];
   };
-  const pins = new Map(c.flow.nodes.map((n) => [n.id, execPins(n)]));
-  for (const e of c.flow.edges) {
-    const exec = pins.get(e.source)?.out.includes(e.sourceHandle);
-    const cause = exec
-      ? at(
-          (m) =>
-            m.type === 'node.status' &&
-            m.id === e.source &&
-            (m.status === 'done' || m.status === 'warning'),
-        )
-      : at((m) => m.type === 'node.output' && m.id === e.source && m.handle === e.sourceHandle);
-    const effects = [
-      at((m) => m.type === 'edge.status' && m.id === e.id),
-      at((m) => m.type === 'node.status' && m.id === e.target && m.status === 'running'),
-    ];
-    for (const [ei, ai] of effects)
-      if (cause[0] >= 0 && ei > cause[0] && ai < cause[1])
-        errs.push(`Ursache vor Wirkung verletzt an Edge ${e.id}`);
+  const levels = levelsOf(c);
+  for (const [lv, { flow }] of levels) {
+    const here = (m: RunMessage, id: string) => 'id' in m && m.id === id && levelOf(m) === lv;
+    const pins = new Map(flow.nodes.map((n) => [n.id, execPins(n)]));
+    for (const e of flow.edges) {
+      const exec = pins.get(e.source)?.out.includes(e.sourceHandle);
+      const cause = exec
+        ? at(
+            (m) =>
+              m.type === 'node.status' &&
+              here(m, e.source) &&
+              (m.status === 'done' || m.status === 'warning'),
+          )
+        : at((m) => m.type === 'node.output' && here(m, e.source) && m.handle === e.sourceHandle);
+      const effects = [
+        at((m) => m.type === 'edge.status' && here(m, e.id)),
+        at((m) => m.type === 'node.status' && here(m, e.target) && m.status === 'running'),
+      ];
+      for (const [ei, ai] of effects)
+        if (cause[0] >= 0 && ei > cause[0] && ai < cause[1])
+          errs.push(`Ursache vor Wirkung verletzt an Edge ${lv ? `${lv}#` : ''}${e.id}`);
+    }
   }
-  // 5. Streng geordnete running-Folgen: Einzelschritt (alle) bzw. Controlflow (je Start-Node erreichbare Exec-Nodes)
+  // 5. Streng geordnete running-Folgen: Einzelschritt (alle Ebenen) bzw. Controlflow (je Ebene und Start-Node
+  // erreichbare Exec-Nodes)
   const runningOrder = (ids: Set<string> | null) => {
     const pick = (l: readonly RunMessage[]) =>
       l
         .filter(
-          (m) => m.type === 'node.status' && m.status === 'running' && (!ids || ids.has(m.id)),
+          (m) =>
+            m.type === 'node.status' &&
+            m.status === 'running' &&
+            (!ids || ids.has(key(m) as string)),
         )
-        .map((m) => (m as { id: string }).id);
+        .map((m) => label(key(m) as string));
     const a = pick(act).join(',');
     const w = pick(exp).join(',');
     if (a !== w) errs.push(`running-Reihenfolge: ${a} statt ${w}`);
   };
   if (c.options?.step) runningOrder(null);
-  for (const n of c.flow.nodes) {
-    const p = pins.get(n.id);
-    if (!p || p.in.length > 0 || p.out.length === 0) continue;
-    const chain = new Set([n.id]);
-    const todo = [n.id];
-    while (todo.length) {
-      const id = todo.pop() as string;
-      for (const e of c.flow.edges)
-        if (e.source === id && pins.get(id)?.out.includes(e.sourceHandle) && !chain.has(e.target)) {
-          chain.add(e.target);
-          todo.push(e.target);
-        }
+  for (const [lv, { flow }] of levels) {
+    const pins = new Map(flow.nodes.map((n) => [n.id, execPins(n)]));
+    for (const n of flow.nodes) {
+      const p = pins.get(n.id);
+      if (!p || p.in.length > 0 || p.out.length === 0) continue;
+      const chain = new Set([n.id]);
+      const todo = [n.id];
+      while (todo.length) {
+        const id = todo.pop() as string;
+        for (const e of flow.edges)
+          if (
+            e.source === id &&
+            pins.get(id)?.out.includes(e.sourceHandle) &&
+            !chain.has(e.target)
+          ) {
+            chain.add(e.target);
+            todo.push(e.target);
+          }
+      }
+      runningOrder(new Set([...chain].map((id) => `n:${lv}#${id}`)));
     }
-    runningOrder(chain);
   }
   if (c.options?.steps !== undefined && steps !== c.options.steps)
     errs.push(`step()-Aufrufe: ${steps} statt ${c.options.steps}`);

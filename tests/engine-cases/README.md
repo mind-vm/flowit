@@ -32,6 +32,7 @@ Je Fall eine Datei `<kurzname>.json` (Kleinbuchstaben, Bindestriche), UTF-8, ohn
 | `name` | ja | Kurzer Titel, eindeutig über alle Fälle (Testname). |
 | `description` | nein | Was der Fall zeigt. |
 | `flow` | ja | Ein gültiges `FlowJSON` (`schema/flowit.schema.json`). Das Verhalten eines Nodes steht in `data.op` (Tabelle unten). |
+| `flows` | nein | Unter-Flows (FL-90): Objekt `{ [flowId]: FlowJSON }`. Gibt es `flows`, läuft der Fall mit `resolve` (JS `createEngine({ resolve })`, Go `WithResolver`), der eine Kopie von `flows[flowId]` liefert; eine unbekannte ID scheitert mit `unknown flow "<id>"`. Ohne `flows` läuft der Fall ohne `resolve`. Abschnitt [Subflows](#subflows). |
 | `inputs` | ja | Eingaben des Laufs: Objekt `{ [nodeId]: { [handleId]: Wert } }`, Werte JSON. `{}`, wenn der Flow keine braucht. |
 | `options` | nein | Laufoptionen, Schlüssel unten. |
 | `expect` | ja | Erwartete Nachrichten als `RunMessage[]`, Regeln unten. |
@@ -45,9 +46,10 @@ Nachricht genau diese ID; das prüfen die Unit-Tests der Engines und Transporte,
 
 | Schlüssel | Typ | Bedeutung für den Prüfer |
 |---|---|---|
-| `step` | `boolean` | Lauf im Einzelschritt starten. Der Prüfer ruft `step()` auf, sobald die Engine wartet (Zustand `paused`: Einzelschritt und kein Node läuft), bis der Lauf endet. |
+| `step` | `boolean` | Lauf im Einzelschritt starten. Der Prüfer ruft `step()` auf, sobald die Engine wartet (Zustand `paused`: Einzelschritt und kein Node läuft; Subflow-Nodes, deren Ebene läuft, zählen nicht, siehe [Subflows](#subflows)), bis der Lauf endet. |
 | `steps` | `number` | Nur mit `step`: so viele `step()`-Aufrufe muss der Lauf brauchen (einer je ausgeführtem Node). |
-| `stopAt` | `string` | Node-ID. Sobald `node.status` mit `status: "running"` für diesen Node zum ersten Mal ankommt, ruft der Prüfer `stop()` auf, asynchron (nach dem aktuellen Aufruf, z. B. `setTimeout(0)`). Der Node muss so lange laufen, dass der Abbruch ihn sicher trifft (`delay`). |
+| `stopAt` | `string` | Node-ID (auf jeder Ebene, `path` zählt nicht). Sobald `node.status` mit `status: "running"` für diesen Node zum ersten Mal ankommt, ruft der Prüfer `stop()` auf, asynchron (nach dem aktuellen Aufruf, z. B. `setTimeout(0)`). Der Node muss so lange laufen, dass der Abbruch ihn sicher trifft (`delay`). |
+| `maxDepth` | `number` | Laufoption `maxDepth` (höchste Verschachtelung der Unter-Flows, FL-90; JS `start(flow, { maxDepth })`, Go `RunOptions.MaxDepth`). Fehlt sie, gilt der Default 16. |
 | `maxIterations` | `number` | Laufoption `maxIterations` (Höchstzahl der Durchläufe je Schleife, FL-88; JS `start(flow, { maxIterations })`, Go `RunOptions.MaxIterations`). Fehlt sie, gilt der Default 10000. |
 
 ### Test-Operationen (`data.op`)
@@ -141,9 +143,60 @@ bleiben verboten.
   ihrer Edges wiederholen sich je Durchlauf (`queued` → `running` → `done`, Edges `active` → `done`), ebenso die der
   neu ausgewerteten reinen Nodes.
 
+## Subflows
+
+Mit `resolve` (FL-90; JS `createEngine({ resolve })`, Go `engine.WithResolver`) führt die Engine Nodes vom Typ
+`subflow` (Name wie bei allen Nodes aus `data.op`, sonst `node.type`) selbst aus: `data.flowId` nennt den Unter-Flow, die
+Engine löst ihn auf und führt ihn als **eigene Ebene** aus. Ein Node-Typ `subflow` des Hosts wird dann nie aufgerufen;
+ohne `resolve` ist `subflow` ein gewöhnlicher Node-Typ (fehlt er, `unknown node type`).
+
+- **Ports:** Auf einer inneren Ebene sind `subflow-input` und `subflow-output` (nach `node.type`, `data.op` zählt dort
+  nicht) eingebaut; auf der Wurzel bleiben sie gewöhnliche Nodes (Fall `subflow-ports.json`). Pins wie im Plugin
+  `subflows` (`portsOf`): ohne `data.pins` ein Pin, innen Handle `out` bzw. `in`, außen (am Subflow-Node) die Node-ID;
+  mit `data.pins` je Eintrag dessen `id` innen und außen; Exec-Pin = `dataType: "exec"`.
+  - `subflow-input` läuft wie ein Node und liefert an jedem Daten-Pin den Eingang des Subflow-Nodes mit derselben
+    Pin-ID (Inline-Werte, Lauf-Eingaben und Edge-Werte des Subflow-Nodes wie bei jedem Node; fehlt er, kein Wert). Ein
+    Exec-Pin feuert nur, wenn er der Pin ist, über den der Subflow-Node ausgelöst wurde.
+  - `subflow-output` läuft wie ein Node ohne Ausgänge und merkt seine Daten-Eingänge als Ausgänge des Subflow-Nodes
+    (gleiche Pin-ID; mehrfach erreicht: der letzte Wert gilt) und, wenn er über einen Exec-Pin ausgelöst wurde, diesen
+    Pin als erreicht.
+  - Lauf-Eingaben (`inputs`) gelten nur auf der Wurzel.
+- **Betriebsart je Ebene:** Jede Ebene ist Dataflow oder Controlflow nach ihren eigenen Exec-Pins. Im Controlflow sind
+  die Start-Nodes einer inneren Ebene die üblichen, außer `subflow-input`-Nodes mit Exec-Pin: Die starten nur, wenn sie
+  den auslösenden Pin tragen. Wenn alle Ketten zu Ende sind, zieht die Engine die reinen `subflow-output`-Nodes (ohne
+  Exec-Pin) in Dokumentreihenfolge wie jeden reinen Node, dann endet die Ebene.
+- **Status des Subflow-Nodes:** `queued` (Eingänge gezogen bzw. vorhanden) → `running` (ein Schritt im Einzelschritt;
+  dann `flowId` prüfen und auflösen) → die innere Ebene läuft, der Subflow-Node bleibt so lange `running` → am Ende der
+  Ebene `node.output` (Ausgaben der `subflow-output`-Ports, nach Handle sortiert) und `done`; im Controlflow feuern danach
+  die Exec-Ausgänge des Subflow-Nodes (Pins aus seinen `data.pins`), die innen erreicht wurden, in Pin-Reihenfolge
+  (jeder höchstens einmal je Ausführung), die anderen nicht. Endet ein Node der inneren Ebene mit `error`, endet der
+  Subflow-Node mit `error` und `subflow: <ids>` (diese Nodes der inneren Ebene, sortiert, `, `-getrennt), Nachfolger wie
+  bei jedem Fehler `skipped`. `skipped`- oder `warning`-Nodes innen machen den Subflow-Node nicht `error`.
+- **Fehler vor der Ebene** (Subflow-Node `error`, keine innere Nachricht): `data.flowId` fehlt oder ist kein Text →
+  `missing flowId`; die `flowId` ist schon eine der aufgelösten Ebenen darüber (A → B → A) → `cycle`, ohne `resolve`
+  aufzurufen; die neue Ebene läge tiefer als `maxDepth` (Wurzel = 0, Default 16) → `max depth`; `resolve` wirft →
+  `resolve: <Meldung>`. Die Wurzel hat keine `flowId`: Enthält der Unter-Flow `a` wieder `a`, scheitert erst dessen
+  zweites Öffnen. Zyklen im Graphen einer inneren Ebene: wie auf der Wurzel vor dem Start der Ebene (Zyklus-Nodes
+  `error` `cycle`, keine Nodes laufen), der Subflow-Node endet dann mit `subflow: <Zyklus-IDs>`.
+- **`path` (FL-91):** `node.status`, `edge.status` und `node.output` einer inneren Ebene tragen `path`: die IDs der
+  Subflow-Nodes von der Wurzel bis zur Ebene (`["s1", "s2"]` = im Unter-Flow des Subflow-Nodes `s2`, der im Unter-Flow
+  von `s1` liegt). Wurzel: `path` fehlt (`[]` gilt beim Vergleich wie fehlend). `run.*` haben nie `path`. Dieselben IDs
+  dürfen auf verschiedenen Ebenen vorkommen; Node und Edge sind erst mit `path` eindeutig.
+- **Einzelschritt über Ebenen:** Jeder Node-Lauf jeder Ebene ist ein Schritt (auch die Ports und der Start des
+  Subflow-Nodes); das Ende des Subflow-Nodes ist keiner. Ein Subflow-Node, dessen Ebene läuft, zählt **nicht** als
+  laufend: `paused` heißt „Einzelschritt und kein Node läuft, außer Subflow-Nodes, deren innere Ebene gestartet ist“.
+  Bis die Ebene gestartet ist (Auflösen), zählt er als laufend. Ein Client erkennt solche Subflow-Nodes an Nachrichten,
+  deren `path` mit `[…, id]` endet.
+- **Stop** gilt für alle Ebenen: auf jeder laufenden Ebene wie auf der Wurzel (laufende Nodes und der laufende
+  Subflow-Node `skipped` mit `stopped`, wartende `skipped`, nicht gelaufene Exec-Nachfolger `skipped`, aktive Edges
+  `error`), innere Ebenen zuerst.
+- **Schleifen** gelten je Ebene: Eine Schleife im Unter-Flow läuft wie auf der Wurzel; ein Subflow-Node im Körper einer
+  Schleife führt seinen Unter-Flow je Durchlauf neu aus (die Nachrichten der Ebene wiederholen sich).
+
 ## Vergleich und Reihenfolge
 
-Ein Lauf ist konform, wenn die tatsächliche Nachrichtenfolge `actual` zur Liste `expect` passt:
+Ein Lauf ist konform, wenn die tatsächliche Nachrichtenfolge `actual` zur Liste `expect` passt. „Derselbe Node“ bzw.
+„dieselbe Edge“ heißt dabei: gleiche `id` und gleicher `path` (Ebene); `path: []` gilt wie fehlendes `path`.
 
 1. **Rahmen streng:** `actual[0]` ist `run.start`; die letzte Nachricht ist `run.end` oder `run.error`, und genau eine
    davon kommt vor. Danach kommt nichts mehr.
@@ -151,12 +204,13 @@ Ein Lauf ist konform, wenn die tatsächliche Nachrichtenfolge `actual` zur Liste
    `node.output`) muss in `actual` in genau der Reihenfolge aus `expect` stehen, z. B. `queued` → `running` →
    `node.output` → `done`.
 3. **Je Edge streng geordnet:** ebenso für `edge.status` mit derselben Edge-`id`.
-4. **Ursache vor Wirkung:** Für jede Edge von A nach B gilt: Steht in `expect` die Ursache vor dem ersten `edge.status`
+4. **Ursache vor Wirkung:** Für jede Edge von A nach B (je Ebene: Edges der Wurzel und der Unter-Flows aus `flows`,
+   die die `path`-Werte in `expect` über `data.flowId` erreichen) gilt: Steht in `expect` die Ursache vor dem ersten `edge.status`
    dieser Edge oder vor `node.status: running` von B, muss das auch in `actual` gelten. Ursache ist bei einer Daten-Edge
    das `node.output` von A am Quell-Handle, bei einer Exec-Edge `node.status: done` (oder `warning`) von A.
-5. **Streng geordnete Läufe:** Im Einzelschritt (`options.step`) ist die Folge aller `node.status: running` streng wie
-   in `expect`. Im Controlflow ist die Folge der `running` aller Exec-Nodes, die vom selben Start-Node über Exec-Edges
-   erreichbar sind, streng wie in `expect` (eine Exec-Kette läuft der Reihe nach).
+5. **Streng geordnete Läufe:** Im Einzelschritt (`options.step`) ist die Folge aller `node.status: running` (aller
+   Ebenen) streng wie in `expect`. Im Controlflow ist je Ebene die Folge der `running` aller Exec-Nodes, die vom selben
+   Start-Node über Exec-Edges erreichbar sind, streng wie in `expect` (eine Exec-Kette läuft der Reihe nach).
 6. **Sonst ungeordnet:** Nachrichten unabhängiger Nodes und Edges dürfen beliebig verschränkt sein. Eine Engine darf
    parallel ausführen.
 7. **Vollständig:** `actual` enthält als Multimenge genau die Nachrichten aus `expect`, nicht mehr und nicht weniger.
@@ -217,6 +271,15 @@ soweit sie über die Regeln 2 bis 5 sichtbar werden.
 | `loop-step.json` | Einzelschritt in einer Schleife: jede Prüfung der Schleife und jeder Körper-Node ein Schritt |
 | `loop-stop.json` | Abbruch im ersten Durchlauf |
 | `subflow-ports.json` | Controlflow im Unter-Flow: Exec-Pins an `subflow-input`/`subflow-output` (Pins ohne `kind`, Ein-Pin-Format) |
+| `subflow-data.json` | Subflow (Dataflow): Eingänge → `subflow-input` (mehrere Pins), `subflow-output` (ein Pin) → Ausgang, `path` |
+| `subflow-exec.json` | Subflow (Controlflow): Exec-Eingang startet den passenden Port, nur erreichte Exec-Ausgänge feuern |
+| `subflow-error.json` | Fehler im Unter-Flow: Subflow-Node `error` mit `subflow: <ids>`, Nachfolger `skipped` |
+| `subflow-cycle.json` | Zyklus über Ebenen (a → b → a): `error` `cycle` beim Auflösen |
+| `subflow-depth.json` | `maxDepth` erreicht: `error` `max depth` |
+| `subflow-nested.json` | zwei Ebenen verschachtelt, `path` mit zwei Einträgen, gleiche IDs auf verschiedenen Ebenen |
+| `subflow-step.json` | Einzelschritt über Ebenen: Start des Subflow-Nodes und jeder innere Node ein Schritt |
+| `subflow-stop.json` | Abbruch im Unter-Flow: Stop gilt für alle Ebenen |
+| `subflow-loop.json` | Schleife im Unter-Flow und Subflow-Node im Schleifenkörper |
 
 ## Regeln für neue Fälle
 

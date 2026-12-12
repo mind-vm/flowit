@@ -1,0 +1,609 @@
+{
+  "name": "subflow: Exec durch einen Unter-Flow",
+  "description": "Controlflow: Der Exec-Eingang des Subflow-Nodes startet den subflow-input-Port mit diesem Pin; erreichte Exec-Ports feuern danach den Exec-Ausgang des Subflow-Nodes, nicht erreichte nicht.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "go",
+        "type": "blueprint",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "go",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "name",
+        "type": "default",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": "Ada"
+          }
+        }
+      },
+      {
+        "id": "s",
+        "type": "subflow",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "flowId": "greet",
+          "label": "Grüßen",
+          "pins": [
+            {
+              "id": "run",
+              "kind": "target",
+              "dataType": "exec"
+            },
+            {
+              "id": "who",
+              "kind": "target",
+              "dataType": "string"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "dataType": "exec"
+            },
+            {
+              "id": "other",
+              "kind": "source",
+              "dataType": "exec"
+            },
+            {
+              "id": "msg",
+              "kind": "source",
+              "dataType": "string"
+            }
+          ]
+        }
+      },
+      {
+        "id": "after",
+        "type": "blueprint",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "after",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "string"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "string"
+            }
+          ]
+        }
+      },
+      {
+        "id": "never",
+        "type": "blueprint",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "never",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "x1",
+        "source": "go",
+        "sourceHandle": "then",
+        "target": "s",
+        "targetHandle": "run"
+      },
+      {
+        "id": "d1",
+        "source": "name",
+        "sourceHandle": "out",
+        "target": "s",
+        "targetHandle": "who"
+      },
+      {
+        "id": "x2",
+        "source": "s",
+        "sourceHandle": "then",
+        "target": "after",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "d2",
+        "source": "s",
+        "sourceHandle": "msg",
+        "target": "after",
+        "targetHandle": "value"
+      },
+      {
+        "id": "x3",
+        "source": "s",
+        "sourceHandle": "other",
+        "target": "never",
+        "targetHandle": "exec"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "flows": {
+    "greet": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "in",
+          "type": "subflow-input",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Start",
+            "pins": [
+              {
+                "id": "run",
+                "dataType": "exec"
+              },
+              {
+                "id": "who",
+                "dataType": "string"
+              }
+            ]
+          }
+        },
+        {
+          "id": "p",
+          "type": "blueprint",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "op": "print",
+            "title": "p",
+            "pins": [
+              {
+                "id": "exec",
+                "kind": "target",
+                "side": "left",
+                "dataType": "exec"
+              },
+              {
+                "id": "value",
+                "kind": "target",
+                "side": "left",
+                "dataType": "string"
+              },
+              {
+                "id": "then",
+                "kind": "source",
+                "side": "right",
+                "dataType": "exec"
+              },
+              {
+                "id": "out",
+                "kind": "source",
+                "side": "right",
+                "dataType": "string"
+              }
+            ]
+          }
+        },
+        {
+          "id": "out",
+          "type": "subflow-output",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Fertig",
+            "pins": [
+              {
+                "id": "then",
+                "dataType": "exec"
+              },
+              {
+                "id": "msg",
+                "dataType": "string"
+              }
+            ]
+          }
+        },
+        {
+          "id": "other",
+          "type": "subflow-output",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "label": "Sonst",
+            "dataType": "exec"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "i1",
+          "source": "in",
+          "sourceHandle": "run",
+          "target": "p",
+          "targetHandle": "exec"
+        },
+        {
+          "id": "i2",
+          "source": "in",
+          "sourceHandle": "who",
+          "target": "p",
+          "targetHandle": "value"
+        },
+        {
+          "id": "i3",
+          "source": "p",
+          "sourceHandle": "then",
+          "target": "out",
+          "targetHandle": "then"
+        },
+        {
+          "id": "i4",
+          "source": "p",
+          "sourceHandle": "out",
+          "target": "out",
+          "targetHandle": "msg"
+        }
+      ],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "go",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "go",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "go",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "x1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "name",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "name",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "name",
+      "handle": "out",
+      "value": "Ada"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "name",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "d1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "in",
+      "status": "queued",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "in",
+      "status": "running",
+      "path": ["s"]
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "in",
+      "handle": "who",
+      "value": "Ada",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "in",
+      "status": "done",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i1",
+      "status": "active",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p",
+      "status": "queued",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i2",
+      "status": "active",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p",
+      "status": "running",
+      "path": ["s"]
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "p",
+      "handle": "out",
+      "value": "Ada",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "p",
+      "status": "done",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i1",
+      "status": "done",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i2",
+      "status": "done",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i3",
+      "status": "active",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "out",
+      "status": "queued",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i4",
+      "status": "active",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "out",
+      "status": "running",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "out",
+      "status": "done",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i3",
+      "status": "done",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i4",
+      "status": "done",
+      "path": ["s"]
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "s",
+      "handle": "msg",
+      "value": "Ada"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "x1",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "d1",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "x2",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "d2",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "after",
+      "handle": "out",
+      "value": "Ada"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "x2",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "d2",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

@@ -399,6 +399,10 @@ document.getElementById('k-run').addEventListener('click', async () => {
 // { op: 'loop.for-each', pins: [exec in 'exec', data in 'items' (array), exec out 'body', exec out 'done', data out 'item', data out 'index'] }
 // { op: 'loop.while',    pins: [exec in 'exec', data in 'cond', exec out 'body', exec out 'done'] }  // cond pulled again before every pass
 // Limit: createEngine({ nodeTypes, maxIterations: 1000 }) (default 10000) -> loop node 'error' with message 'max iterations'.
+// Subflows (type 'subflow', data.flowId): createEngine({ nodeTypes, resolve: (flowId) => docs[flowId] }) runs them as their own level
+// (subflow-input/-output ports map the pins; inner messages carry path: [subflowNodeId, ...]; errors 'subflow: <ids>', 'cycle',
+// 'max depth' (maxDepth, default 16), 'missing flowId', 'resolve: <msg>'). The runner plugin ignores path until P53: same ids inside
+// color root nodes, so keep resolve off with the runner for now or filter onMessage yourself. Without resolve, nodeTypes.subflow runs.
 // Server engine instead: plugins.runner.runner({ transport: 'sse', url: (req) => `/runs/start?flow=${encodeURIComponent(JSON.stringify(req.flow))}` })
 // Each SSE `data:` line is one RunMessage, e.g. {"type":"node.status","runId":"r1","id":"sum","status":"running"}.
 ```

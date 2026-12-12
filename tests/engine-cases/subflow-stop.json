@@ -1,0 +1,311 @@
+{
+  "name": "subflow: Abbruch im Unter-Flow",
+  "description": "stop() während ein Node im Unter-Flow läuft: Er und der Subflow-Node werden skipped mit stopped, der Exec-Nachfolger skipped, aktive Edges aller Ebenen error.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "go",
+        "type": "blueprint",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "go",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "s",
+        "type": "subflow",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "flowId": "body",
+          "label": "Körper",
+          "pins": [
+            {
+              "id": "in",
+              "kind": "target",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "after",
+        "type": "blueprint",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "after",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "x1",
+        "source": "go",
+        "sourceHandle": "then",
+        "target": "s",
+        "targetHandle": "in"
+      },
+      {
+        "id": "x2",
+        "source": "s",
+        "sourceHandle": "out",
+        "target": "after",
+        "targetHandle": "exec"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "flows": {
+    "body": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "in",
+          "type": "subflow-input",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "dataType": "exec"
+          }
+        },
+        {
+          "id": "w",
+          "type": "blueprint",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "op": "delay",
+            "title": "w",
+            "pins": [
+              {
+                "id": "exec",
+                "kind": "target",
+                "side": "left",
+                "dataType": "exec"
+              },
+              {
+                "id": "then",
+                "kind": "source",
+                "side": "right",
+                "dataType": "exec"
+              }
+            ],
+            "ms": 5000
+          }
+        },
+        {
+          "id": "out",
+          "type": "subflow-output",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "dataType": "exec"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "i1",
+          "source": "in",
+          "sourceHandle": "out",
+          "target": "w",
+          "targetHandle": "exec"
+        },
+        {
+          "id": "i2",
+          "source": "w",
+          "sourceHandle": "then",
+          "target": "out",
+          "targetHandle": "in"
+        }
+      ],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    }
+  },
+  "inputs": {},
+  "options": {
+    "stopAt": "w"
+  },
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "go",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "go",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "go",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "x1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "in",
+      "status": "queued",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "in",
+      "status": "running",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "in",
+      "status": "done",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i1",
+      "status": "active",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "queued",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "running",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "skipped",
+      "path": ["s"],
+      "message": "stopped"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "out",
+      "status": "skipped",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i1",
+      "status": "error",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "skipped",
+      "message": "stopped"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "skipped"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "x1",
+      "status": "error"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "stopped"
+    }
+  ]
+}

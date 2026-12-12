@@ -145,6 +145,50 @@ Die genaue Semantik legen die Fälle `tests/engine-cases/loop-*.json` fest ([REA
 Demo: `examples/runner/?flow=loop` (Schleife über `[1, 2, 3]`); die Palette der Runner-Demo (Leertaste) hat Vorlagen
 für beide Schleifen-Nodes.
 
+### Subflows
+
+Die Engine kann Unter-Flows (Plugin [`subflows`](subflows.md)) selbst ausführen (FL-90): Mit der Option `resolve`
+(Go `engine.WithResolver`) läuft ein Node vom Typ `subflow` (Name aus `data.op`, sonst `node.type`), indem die Engine
+`data.flowId` auflöst und den Unter-Flow als **eigene Ebene** ausführt. Ohne `resolve` bleibt `subflow` ein gewöhnlicher
+Node-Typ des Hosts (z. B. eine zweite Engine wie in `examples/pipeline/`).
+
+```js
+const docs = { double: { nodes: [/* subflow-input x → mul → subflow-output y */], edges: [/* … */] } };
+const engine = createEngine({
+  nodeTypes,
+  resolve: (flowId) => structuredClone(docs[flowId]),   // auch async: fetch(`/flows/${flowId}`).then((r) => r.json())
+  maxDepth: 16,                                          // Default; je Lauf start(flow, { maxDepth })
+});
+```
+
+- **Ein- und Ausgänge:** Die Eingänge des Subflow-Nodes kommen an den Ausgängen der `subflow-input`-Ports an, die
+  Eingänge der `subflow-output`-Ports werden zu Ausgängen des Subflow-Nodes; Pin-IDs wie im Plugin `subflows` (ein Pin
+  je Port: außen die Node-ID; `data.pins`: deren `id`). Auf der inneren Ebene sind die Ports eingebaut, auf der Wurzel
+  nicht. Lauf-Eingaben (`inputs`) gelten nur auf der Wurzel.
+- **Exec:** Löst eine Exec-Edge den Subflow-Node an Pin `p` aus, startet im Unter-Flow der `subflow-input` mit dem
+  Exec-Pin `p` (dazu alle übrigen Start-Nodes der Ebene). Am Ende der Ebene feuern die Exec-Ausgänge des Subflow-Nodes,
+  deren `subflow-output` innen erreicht wurde, in Pin-Reihenfolge, je einmal. Reine `subflow-output`-Ports (ohne
+  Exec-Pin) zieht die Engine nach dem Ende aller Ketten.
+- **Status des Subflow-Nodes:** `queued` → `running` (ein Schritt) → die innere Ebene läuft, der Subflow-Node bleibt
+  `running` → `node.output` (Ausgaben der Ports) → `done`. Ein `error` innen macht ihn `error` mit `subflow: <ids>`
+  (IDs der inneren Ebene, sortiert); Nachfolger werden wie bei jedem Fehler `skipped`.
+- **Fehler beim Auflösen:** `missing flowId`, `cycle` (die `flowId` ist schon eine der aufgelösten Ebenen darüber,
+  A → B → A; `resolve` wird nicht gerufen), `max depth` (tiefer als `maxDepth`, Default 16), `resolve: <Meldung>`
+  (`resolve` wirft). Die Wurzel selbst hat keine `flowId`. Zyklen im Graphen eines Unter-Flows werden wie auf der Wurzel
+  abgelehnt (Zyklus-Nodes `error` `cycle`), der Subflow-Node endet dann mit `subflow: <ids>`.
+- **Ebenen im Protokoll** (FL-91): `node.status`, `edge.status` und `node.output` einer inneren Ebene tragen
+  `path: string[]`, die IDs der Subflow-Nodes von der Wurzel bis zur Ebene. Gleiche IDs auf verschiedenen Ebenen sind
+  normal; eindeutig ist erst `path` + `id`.
+- **Einzelschritt** gilt über alle Ebenen: jeder innere Node ist ein Schritt (auch die Ports), dazu der Start des
+  Subflow-Nodes. Ein Subflow-Node, dessen Ebene läuft, zählt nicht als laufend; `paused` heißt also „kein Node läuft
+  außer Subflow-Nodes mit laufender Ebene“ (ein Client erkennt sie an Nachrichten mit `path` `[…, id]`). **Stop** gilt
+  für alle Ebenen.
+- **Schleifen:** Schleifen in Unter-Flows laufen wie auf der Wurzel; ein Subflow-Node im Körper einer Schleife führt
+  seinen Unter-Flow je Durchlauf neu aus.
+
+Die genaue Semantik legen die Fälle `tests/engine-cases/subflow-*.json` fest
+([README](../tests/engine-cases/README.md#subflows)).
+
 ### Zyklen
 
 Vor dem Start sucht die Engine Zyklen über alle Edges (Daten und Exec, Selbstschleifen zählen). Gibt es einen, laufen
@@ -160,13 +204,18 @@ Definiert in `src/engine/protocol.ts` (Typ `RunMessage`, aus dem Core exportiert
 | Nachricht | Felder | Bedeutung |
 |---|---|---|
 | `run.start` | – | erste Nachricht eines Laufs |
-| `node.status` | `id`, `status`, `message?`, `progress?` | `queued`, `running`, `done`, `warning`, `error`, `skipped` (Status des Plugins `status`); wiederholtes `running` mit `progress`/`message` ist ein Zwischenstand |
-| `edge.status` | `id`, `status` | `active` (Wert/Auslösung unterwegs), `done`, `error` |
-| `node.output` | `id`, `handle`, `value` | Ausgabewert (JSON) |
+| `node.status` | `id`, `status`, `message?`, `progress?`, `path?` | `queued`, `running`, `done`, `warning`, `error`, `skipped` (Status des Plugins `status`); wiederholtes `running` mit `progress`/`message` ist ein Zwischenstand |
+| `edge.status` | `id`, `status`, `path?` | `active` (Wert/Auslösung unterwegs), `done`, `error` |
+| `node.output` | `id`, `handle`, `value`, `path?` | Ausgabewert (JSON) |
 | `run.end` | – | Ende ohne Fehler |
 | `run.error` | `message` | Ende mit Fehler: `stopped`, `failed: …`, `cycle: …` (Runner zusätzlich `connection lost`, `connection closed`) |
 
 In Schleifen wiederholen sich `node.status`, `node.output` und `edge.status` derselben IDs je Durchlauf.
+
+`path` (FL-91): Ebene eines Unter-Flows, den die Engine selbst ausführt ([Subflows](#subflows)), als IDs der
+Subflow-Nodes von der Wurzel (`["s1", "s2"]`); fehlt (oder `[]`) = Wurzel. `run.*` tragen nie `path`. Clients, die
+`path` nicht kennen, sehen Nachrichten innerer Ebenen wie Wurzel-Nachrichten; das Plugin `runner` filtert ab P53 nach
+Ebene (bis dahin `resolve` nur mit eigenem `onMessage`-Filter oder ohne Runner nutzen).
 
 Folge je Node: `queued` → `running` (→ Zwischenstände) → `node.output`* → `done` | `warning` | `error`; oder direkt
 `skipped`. Edges: `active`, sobald ein Wert über sie geliefert oder sie ausgelöst wird; sie enden mit dem Ergebnis ihres
@@ -341,6 +390,8 @@ Kein `eval`, keine Abhängigkeiten, ohne DOM (läuft auch in einem Worker oder i
 ```js
 const engine = createEngine({
   maxIterations: 10000,                                     // Grenze je Schleife (Default), je Lauf überschreibbar
+  resolve: (flowId) => docs[flowId],                        // optional: Subflow-Nodes selbst ausführen (auch async)
+  maxDepth: 16,                                             // Verschachtelung der Unter-Flows (Default), je Lauf
   nodeTypes: {
     // Name = data.op, sonst node.type (eigene Zuordnung: typeOf(node)); loop.for-each/loop.while sind eingebaut
     fetch: {
@@ -355,7 +406,7 @@ const engine = createEngine({
     upper: (inputs) => String(inputs.in).toUpperCase(),    // kein Objekt: gilt als { out: wert }
   },
 });
-const run = engine.start(flow.toJSON(), { inputs, step: false, maxIterations: 100, onMessage: (m) => {} });
+const run = engine.start(flow.toJSON(), { inputs, step: false, maxIterations: 100, maxDepth: 4, onMessage: (m) => {} });
 run.stop(); run.step(); run.resume(); run.state; await run.done;   // letzte Nachricht
 const messages = await engine.run(flow.toJSON());                  // alle Nachrichten
 ```
@@ -372,6 +423,7 @@ und an die Fälle in `tests/engine-cases/` (Format, Test-Operationen und Verglei
 
 - Map-Reihenfolge ist in Go zufällig: `node.output` nach Handle-ID sortieren, Ziele und Edges in Dokumentreihenfolge.
 - Fehlermeldungen in `run.error` exakt wie oben (`stopped`, `failed: a, b`, `cycle: a, b`).
+- Nachrichten innerer Ebenen mit `path`; Transporte reichen das Feld unverändert durch (Go `sse`/`ws` tun das).
 - Parallele Ausführung ist erlaubt; die Fälle prüfen nur die Ordnung, die die Semantik festlegt.
 - Transport: SSE (`data:` je Nachricht) oder WebSocket mit den Befehlen oben; eine mitgeschickte `runId` übernehmen.
 

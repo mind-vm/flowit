@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mind-vm/flowit/go/engine"
+	"github.com/mind-vm/flowit/go/engine/flowjson"
 	"github.com/mind-vm/flowit/go/engine/sse"
 )
 
@@ -22,6 +23,53 @@ const chain = `{"version":1,"nodes":[
   {"id":"a","type":"default","position":{"x":0,"y":0},"data":{"op":"src"}},
   {"id":"b","type":"default","position":{"x":0,"y":0},"data":{"op":"double"}}
 ],"edges":[{"id":"e","source":"a","sourceHandle":"out","target":"b","targetHandle":"in"}]}`
+
+// twice ist der Unter-Flow jedes Subflow-Nodes (Resolver der Test-Engine): x → double → y.
+const twice = `{"version":1,"nodes":[
+  {"id":"x","type":"subflow-input","position":{"x":0,"y":0},"data":{}},
+  {"id":"b","type":"default","position":{"x":0,"y":0},"data":{"op":"double"}},
+  {"id":"y","type":"subflow-output","position":{"x":0,"y":0},"data":{}}
+],"edges":[
+  {"id":"e1","source":"x","sourceHandle":"out","target":"b","targetHandle":"in"},
+  {"id":"e2","source":"b","sourceHandle":"out","target":"y","targetHandle":"in"}
+]}`
+
+// nested: a → Subflow-Node s (Unter-Flow twice); dieselben IDs b und e1 auf beiden Ebenen.
+const nested = `{"version":1,"nodes":[
+  {"id":"a","type":"default","position":{"x":0,"y":0},"data":{"op":"src"}},
+  {"id":"s","type":"subflow","position":{"x":0,"y":0},"data":{"flowId":"twice"}},
+  {"id":"b","type":"default","position":{"x":0,"y":0},"data":{"op":"double"}}
+],"edges":[
+  {"id":"e1","source":"a","sourceHandle":"out","target":"s","targetHandle":"x"},
+  {"id":"e2","source":"s","sourceHandle":"y","target":"b","targetHandle":"in"}
+]}`
+
+// checkPath prüft die Nachrichten eines Laufs von nested: innere tragen path ["s"], Wurzel-Nachrichten keinen;
+// b rechnet auf beiden Ebenen (innen 42, außen 84).
+func checkPath(t *testing.T, msgs []engine.RunMessage) {
+	t.Helper()
+	inner, outer := 0, 0
+	var bIn, bOut any
+	for _, m := range msgs {
+		switch {
+		case len(m.Path) == 1 && m.Path[0] == "s":
+			inner++
+			if m.Type == engine.TypeNodeOutput && m.ID == "b" {
+				bIn = m.Value
+			}
+		case len(m.Path) == 0:
+			outer++
+			if m.Type == engine.TypeNodeOutput && m.ID == "b" {
+				bOut = m.Value
+			}
+		default:
+			t.Fatalf("path %v", m.Path)
+		}
+	}
+	if inner == 0 || bIn != 42.0 || bOut != 84.0 || msgs[len(msgs)-1].Type != engine.TypeRunEnd {
+		t.Fatalf("inner %d, outer %d, b innen %v, außen %v: %+v", inner, outer, bIn, bOut, msgs)
+	}
+}
 
 const blocking = `{"version":1,"nodes":[
   {"id":"w","type":"default","position":{"x":0,"y":0},"data":{"op":"block"}}
@@ -45,7 +93,9 @@ func newEngine(c *counters) *engine.Engine {
 			c.aborted.Add(1)
 			return nil, errors.New("abgebrochen")
 		},
-	})
+	}, engine.WithResolver(func(context.Context, string) (flowjson.Flow, error) {
+		return flowjson.Parse([]byte(twice))
+	}))
 }
 
 func streamURL(base string, flow string, extra url.Values) string {
@@ -177,6 +227,14 @@ func TestStreamRun(t *testing.T) {
 		t.Fatalf("Ausgabe b = %v", out)
 	}
 	waitFor(t, func() bool { return srv.Registry().Len() == 0 })
+}
+
+// path (FL-91) kommt unverändert im Strom an.
+func TestStreamPath(t *testing.T) {
+	ts, _, _ := setup(t, sse.Options{})
+	checkPath(t, open(t, context.Background(), streamURL(ts.URL, nested, url.Values{
+		"inputs": {`{"a":{"value":21}}`},
+	})).all(t))
 }
 
 func TestStreamGeneratesRunID(t *testing.T) {

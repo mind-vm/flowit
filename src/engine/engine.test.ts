@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowEdge, FlowNode } from '../types.ts';
-import { createEngine, cycleNodes, execPins, loopDeps } from './engine.ts';
+import { createEngine, cycleNodes, execPins, loopDeps, subflowPorts } from './engine.ts';
 import type { RunMessage } from './protocol.ts';
 
 const N = (id: string, op: string, data: Record<string, unknown> = {}): FlowNode => ({
@@ -480,5 +480,192 @@ describe('Schleifen (FL-88, FL-89)', () => {
     ];
     expect([...loopDeps({ nodes, edges }, 'l', false)].sort()).toEqual(['a', 'b', 'd']);
     expect([...loopDeps({ nodes, edges }, 'wh', true)].sort()).toEqual(['e', 'f']);
+  });
+});
+
+describe('Subflows (FL-90, FL-91)', () => {
+  const S = (id: string, flowId: unknown, pins?: unknown[]): FlowNode => ({
+    id,
+    type: 'subflow',
+    position: { x: 0, y: 0 },
+    data: { flowId, ...(pins ? { pins } : {}) },
+  });
+  const port = (id: string, type: string, data: Record<string, unknown> = {}): FlowNode => ({
+    id,
+    type,
+    position: { x: 0, y: 0 },
+    data,
+  });
+  /** Unter-Flow `double`: x → mul(k=2) → y. */
+  const double = {
+    nodes: [
+      port('x', 'subflow-input', { dataType: 'number' }),
+      N('dbl', 'mul', { values: { k: 2 } }),
+      port('y', 'subflow-output', { dataType: 'number' }),
+    ],
+    edges: [E('x', 'dbl'), E('dbl', 'y')],
+  };
+  const types = {
+    mul: (i: Record<string, unknown>) => ({
+      out: Object.values(i).reduce((a: number, v) => a * Number(v), 1),
+    }),
+    num: (i: Record<string, unknown>) => ({ out: i.value }),
+    subflow: () => ({ y: 'host' }),
+    block: (_i: Record<string, unknown>, ctx: { signal: AbortSignal }) =>
+      new Promise((_r, reject) =>
+        ctx.signal.addEventListener('abort', () => reject(new Error('x'))),
+      ),
+  };
+  const root = {
+    nodes: [N('a', 'num', { values: { value: 5 } }), S('s', 'double'), N('z', 'mul')],
+    edges: [E('a', 's', 'out', 'x'), E('s', 'z', 'y', 'in')],
+  };
+
+  it('ohne resolve ist subflow ein gewoehnlicher Node-Typ; mit resolve fuehrt die Engine ihn aus', async () => {
+    const plain = await createEngine({ nodeTypes: types }).run(root);
+    expect(short(plain)).toContain('s.y="host"');
+    const calls: string[] = [];
+    const msgs = await createEngine({
+      nodeTypes: types,
+      resolve: (id) => {
+        calls.push(id);
+        return double;
+      },
+    }).run(root);
+    expect(calls).toEqual(['double']);
+    expect(short(msgs)).toContain('s.y=10');
+    expect(short(msgs)).toContain('z.out=10');
+    expect(msgs.at(-1)).toEqual({ type: 'run.end', runId: expect.any(String) });
+    // Wurzel ohne path, innere Ebene mit path; run.* nie
+    for (const m of msgs) {
+      const inner = 'id' in m && ['x', 'dbl', 'y', 'x-dbl', 'dbl-y'].includes(m.id);
+      expect('path' in m ? m.path : undefined).toEqual(inner ? ['s'] : undefined);
+    }
+  });
+
+  it('Lauf-Eingaben gelten nur auf der Wurzel; Eingaenge des Subflow-Nodes auch aus inputs', async () => {
+    const msgs = await createEngine({ nodeTypes: types, resolve: () => double }).run(
+      { nodes: [S('s', 'double')], edges: [] },
+      { inputs: { s: { x: 3 }, dbl: { k: 100 } } },
+    );
+    expect(short(msgs)).toContain('s.y=6');
+  });
+
+  it('Fehler beim Aufloesen: missing flowId, resolve: <Meldung>, invalid flow', async () => {
+    const engine = createEngine({
+      nodeTypes: types,
+      resolve: async (id) => {
+        if (id === 'bad') return { nodes: 1 } as never;
+        throw new Error(`no ${id}`);
+      },
+    });
+    const msgs = await engine.run({
+      nodes: [S('a', ''), S('b', 'gone'), S('c', 'bad')],
+      edges: [],
+    });
+    const err = (id: string) =>
+      msgs.find((m) => m.type === 'node.status' && m.id === id && m.status === 'error');
+    expect(err('a')).toMatchObject({ message: 'missing flowId' });
+    expect(err('b')).toMatchObject({ message: 'resolve: no gone' });
+    expect(err('c')).toMatchObject({ message: 'resolve: invalid flow' });
+    expect(msgs.at(-1)).toMatchObject({ type: 'run.error', message: 'failed: a, b, c' });
+  });
+
+  it('Zyklus im Unter-Flow: innere Nodes error cycle, Subflow-Node subflow: <ids>', async () => {
+    const cyc = { nodes: [N('p', 'num'), N('q', 'num')], edges: [E('p', 'q'), E('q', 'p')] };
+    const msgs = await createEngine({ nodeTypes: types, resolve: () => cyc }).run({
+      nodes: [S('s', 'cyc')],
+      edges: [],
+    });
+    expect(msgs).toContainEqual(
+      expect.objectContaining({ id: 'p', status: 'error', message: 'cycle', path: ['s'] }),
+    );
+    expect(msgs).toContainEqual(
+      expect.objectContaining({ id: 's', status: 'error', message: 'subflow: p, q' }),
+    );
+  });
+
+  it('maxDepth: Engine-Option und Lauf-Option', async () => {
+    const self = { nodes: [S('r', 'self')], edges: [] };
+    // self enthaelt sich selbst: Die Wurzel hat keine Flow-ID, also oeffnet r einmal und scheitert auf Ebene 1
+    const loop = await createEngine({ nodeTypes: types, resolve: () => self }).run(self);
+    expect(loop).toContainEqual(
+      expect.objectContaining({ id: 'r', status: 'error', message: 'cycle', path: ['r'] }),
+    );
+    const chain = (n: number) => ({ nodes: [S('r', `f${n + 1}`)], edges: [] });
+    const resolve = (id: string) => chain(Number(id.slice(1)));
+    const depthOf = (msgs: RunMessage[]) =>
+      (
+        msgs.find((m) => m.type === 'node.status' && m.message === 'max depth') as {
+          path?: string[];
+        }
+      ).path?.length;
+    expect(depthOf(await createEngine({ nodeTypes: types, resolve }).run(chain(0)))).toBe(16);
+    expect(
+      depthOf(await createEngine({ nodeTypes: types, resolve, maxDepth: 3 }).run(chain(0))),
+    ).toBe(3);
+    expect(
+      depthOf(
+        await createEngine({ nodeTypes: types, resolve, maxDepth: 3 }).run(chain(0), {
+          maxDepth: 1,
+        }),
+      ),
+    ).toBe(1);
+  });
+
+  it('Einzelschritt: paused, waehrend der Subflow-Node running ist und ein innerer Node wartet', async () => {
+    const run = createEngine({ nodeTypes: types, resolve: async () => double }).start(root, {
+      step: true,
+    });
+    const seen: string[] = [];
+    while (run.state !== 'done') {
+      await tick();
+      if (run.state !== 'paused') continue;
+      const st = new Map<string, string>();
+      for (const m of run.messages)
+        if (m.type === 'node.status')
+          st.set(`${'path' in m && m.path ? `${m.path.join('/')}/` : ''}${m.id}`, m.status);
+      seen.push(
+        [...st]
+          .filter(([, s]) => s === 'running')
+          .map(([k]) => k)
+          .join(','),
+      );
+      run.step();
+    }
+    // a, s, x, dbl, y, z: sechs Schritte; waehrend der inneren Ebene ist nur s running
+    expect(seen).toEqual(['', '', 's', 's', 's', '']);
+  });
+
+  it('Stop waehrend des Aufloesens: Subflow-Node skipped stopped, keine innere Ebene', async () => {
+    let release: (f: typeof double) => void = () => {};
+    const run = createEngine({
+      nodeTypes: types,
+      resolve: () => new Promise((r) => (release = r)),
+    }).start(root);
+    await tick();
+    run.stop();
+    release(double);
+    await tick();
+    expect(short(run.messages)).toContain('s:skipped');
+    expect(run.messages.some((m) => 'path' in m && m.path)).toBe(false);
+    expect(run.messages.at(-1)).toMatchObject({ type: 'run.error', message: 'stopped' });
+  });
+
+  it('subflowPorts wie portsOf im Plugin subflows', () => {
+    expect(subflowPorts(port('a', 'subflow-input', { dataType: 'exec' }))).toEqual([
+      { inner: 'out', outer: 'a', exec: true },
+    ]);
+    expect(subflowPorts(port('b', 'subflow-output'))).toEqual([
+      { inner: 'in', outer: 'b', exec: false },
+    ]);
+    expect(
+      subflowPorts(
+        port('c', 'subflow-input', { pins: [{ id: 'run', dataType: 'exec' }, { id: 'v' }, 3] }),
+      ),
+    ).toEqual([
+      { inner: 'run', outer: 'run', exec: true },
+      { inner: 'v', outer: 'v', exec: false },
+    ]);
   });
 });

@@ -1,0 +1,326 @@
+{
+  "name": "subflow: Fehler im Unter-Flow",
+  "description": "Ein Node im Unter-Flow scheitert: Der Subflow-Node endet error mit subflow: <innere IDs>, sein Nachfolger wird skipped, ein unabhängiger Zweig läuft weiter.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "a",
+        "type": "default",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 1
+          }
+        }
+      },
+      {
+        "id": "s",
+        "type": "subflow",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "flowId": "bad",
+          "label": "Kaputt",
+          "pins": [
+            {
+              "id": "x",
+              "kind": "target",
+              "dataType": "number"
+            },
+            {
+              "id": "y",
+              "kind": "source",
+              "dataType": "number"
+            }
+          ]
+        }
+      },
+      {
+        "id": "after",
+        "type": "default",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "add"
+        }
+      },
+      {
+        "id": "ok",
+        "type": "default",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 7
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "a",
+        "sourceHandle": "out",
+        "target": "s",
+        "targetHandle": "x"
+      },
+      {
+        "id": "e2",
+        "source": "s",
+        "sourceHandle": "y",
+        "target": "after",
+        "targetHandle": "in"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "flows": {
+    "bad": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "x",
+          "type": "subflow-input",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "dataType": "number"
+          }
+        },
+        {
+          "id": "f",
+          "type": "default",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "op": "fail",
+            "message": "kaputt"
+          }
+        },
+        {
+          "id": "y",
+          "type": "subflow-output",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "dataType": "number"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "i1",
+          "source": "x",
+          "sourceHandle": "out",
+          "target": "f",
+          "targetHandle": "in"
+        },
+        {
+          "id": "i2",
+          "source": "f",
+          "sourceHandle": "out",
+          "target": "y",
+          "targetHandle": "in"
+        }
+      ],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "ok",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "ok",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "a",
+      "handle": "out",
+      "value": 1
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "done"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "ok",
+      "handle": "out",
+      "value": 7
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "ok",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "queued",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "running",
+      "path": ["s"]
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "x",
+      "handle": "out",
+      "value": 1,
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "done",
+      "path": ["s"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i1",
+      "status": "active",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "f",
+      "status": "queued",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "f",
+      "status": "running",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "f",
+      "status": "error",
+      "path": ["s"],
+      "message": "kaputt"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "i1",
+      "status": "error",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "skipped",
+      "path": ["s"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "error",
+      "message": "subflow: f"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "error"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "skipped"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "failed: s"
+    }
+  ]
+}

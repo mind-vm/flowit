@@ -22,8 +22,10 @@ describe('Konformitaetsfaelle', () => {
   for (const [file, c] of cases as (readonly [string, EngineCase])[]) {
     it(`${file}: ${c.name}`, async () => {
       // Handles definiert die Engine (Ops), nicht der Editor: nur die Struktur zaehlt.
-      const errors = validate(c.flow).errors.filter((e) => e.code !== 'unknown-handle');
-      expect(errors).toEqual([]);
+      for (const f of [c.flow, ...Object.values(c.flows ?? {})]) {
+        const errors = validate(f).errors.filter((e) => e.code !== 'unknown-handle');
+        expect(errors).toEqual([]);
+      }
       expect(c.inputs).toBeTypeOf('object');
       for (const m of c.expect) {
         expect(isRunMessage(m), JSON.stringify(m)).toBe(true);
@@ -80,6 +82,38 @@ describe('Vergleich (checkCase)', () => {
       1,
     );
     expect(checkCase(lc, less).join()).toMatch(/fehlt/);
+  });
+
+  it('trennt Ebenen ueber path (gleiche IDs auf verschiedenen Ebenen)', () => {
+    const nc = cases.find(([f]) => f === 'subflow-nested.json')?.[1] as EngineCase;
+    const l = sub(nc.expect);
+    expect(checkCase(nc, l)).toEqual([]);
+    // path: [] gilt als Wurzel
+    expect(
+      checkCase(
+        nc,
+        l.map((m) => ('path' in m ? m : { ...m, path: [] }) as RunMessage),
+      ),
+    ).toEqual([]);
+    // innere Nachricht ohne path: fehlt auf der Ebene, zu viel auf der Wurzel
+    const i = l.findIndex((m) => m.type === 'node.output' && m.id === 'dbl');
+    const { path: _, ...root } = l[i] as RunMessage & { path?: string[] };
+    const moved = [...l];
+    moved[i] = root as RunMessage;
+    expect(checkCase(nc, moved).join()).toMatch(/fehlt.*zu viel/);
+    // Folge je Node gilt je Ebene: x der inneren Ebene vor x der aeusseren ist erlaubt, innerhalb einer Ebene nicht
+    const x = (path: string, status: string) =>
+      l.findIndex(
+        (m) =>
+          m.type === 'node.status' &&
+          m.id === 'x' &&
+          m.status === status &&
+          (m as { path?: string[] }).path?.join('/') === path,
+      );
+    const sw = [...l];
+    const [a, b] = [x('s1/s2', 'queued'), x('s1/s2', 'done')];
+    [sw[a], sw[b]] = [sw[b] as RunMessage, sw[a] as RunMessage];
+    expect(checkCase(nc, sw).join()).toMatch(/Reihenfolge n:s1\/s2#x/);
   });
 
   it('ignoriert Zwischenstaende mit Fortschritt', () => {

@@ -7,7 +7,9 @@
 // zuerst, Exec-Ausgänge in Pin-Reihenfolge, reine Nodes bei Bedarf und höchstens einmal je Lauf gezogen), jeweils mit
 // Stop, Einzelschritt und Zyklen, die vor dem Start abgelehnt werden. Ctx.Warn lässt einen Node mit `warning` statt
 // `done` enden (FL-87), sonst wie `done`. Schleifen über die eingebauten Typen `loop.for-each` und `loop.while`
-// (FL-88), reine Nodes, die vom Durchlauf abhängen, je Durchlauf neu ausgewertet (FL-89, LoopDeps).
+// (FL-88), reine Nodes, die vom Durchlauf abhängen, je Durchlauf neu ausgewertet (FL-89, LoopDeps). Mit
+// WithResolver führt die Engine Subflow-Nodes selbst aus: Der Unter-Flow läuft als eigene Ebene, deren Nachrichten
+// `path` tragen (FL-90, FL-91).
 //
 // Nur Standardbibliothek. Node-Typen laufen je in einer eigenen Goroutine (unabhängige Nodes parallel); alle
 // Nachrichten entstehen in einer Goroutine je Lauf und kommen in Protokollreihenfolge an.
@@ -88,14 +90,16 @@ func WithTypeOf(f func(flowjson.Node) string) Option {
 
 // Engine führt Flows aus. Sie ist zustandslos zwischen Läufen und kann parallel mehrere Läufe starten.
 type Engine struct {
-	types   NodeTypes
-	typeOf  func(flowjson.Node) string
-	maxIter int
+	types    NodeTypes
+	typeOf   func(flowjson.Node) string
+	maxIter  int
+	maxDepth int
+	resolver Resolver
 }
 
 // New legt eine Engine an. Die Zuordnung types wird kopiert.
 func New(types NodeTypes, opts ...Option) *Engine {
-	e := &Engine{types: make(NodeTypes, len(types)), typeOf: defaultTypeOf, maxIter: MaxIterations}
+	e := &Engine{types: make(NodeTypes, len(types)), typeOf: defaultTypeOf, maxIter: MaxIterations, maxDepth: MaxDepth}
 	for k, v := range types {
 		e.types[k] = v
 	}
@@ -128,6 +132,9 @@ type RunOptions struct {
 	// MaxIterations ist die Höchstzahl der Durchläufe je Schleife für diesen Lauf (< 1: Wert der Engine,
 	// WithMaxIterations, Default MaxIterations).
 	MaxIterations int
+	// MaxDepth ist die höchste Verschachtelung der Unter-Flows für diesen Lauf (< 1: Wert der Engine, WithMaxDepth,
+	// Default MaxDepth).
+	MaxDepth int
 }
 
 // Start startet einen Lauf und kehrt sofort zurück. Der Lauf endet mit `run.end` oder `run.error`; wird ctx beendet,

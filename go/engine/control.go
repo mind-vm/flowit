@@ -26,100 +26,127 @@ type pullState struct {
 }
 
 // pure: Node ohne Exec-Pin.
-func (r *Run) pure(id string) bool {
-	p := r.g.pins[id]
+func (l *level) pure(id string) bool {
+	p := l.g.pins[id]
 	return len(p.In)+len(p.Out) == 0
 }
 
 // isExec: Edge i ist eine Exec-Edge (ihr sourceHandle ist ein Exec-Ausgang der Quelle).
-func (r *Run) isExec(i int) bool {
-	e := r.g.edges[i]
-	return contains(r.g.pins[e.Source].Out, e.SourceHandle)
+func (l *level) isExec(i int) bool {
+	e := l.g.edges[i]
+	return contains(l.g.pins[e.Source].Out, e.SourceHandle)
 }
 
-// startControl feuert alle Start-Nodes; finish, sobald alle Ketten zu Ende sind.
-func (r *Run) startControl() {
-	r.pulls = map[string]*pullState{}
-	r.lastOut = map[string]Values{}
-	r.loops = map[string]*loopInfo{}
-	r.looping = map[string]bool{}
+// startControl feuert alle Start-Nodes; finish, sobald alle Ketten zu Ende sind. Im Unter-Flow startet ein
+// `subflow-input` mit Exec-Pin nur, wenn er den auslösenden Pin trägt; nach den Ketten werden dort die reinen
+// `subflow-output`-Ports gezogen (afterChains).
+func (l *level) startControl() {
+	l.pulls = map[string]*pullState{}
+	l.lastOut = map[string]Values{}
+	l.loops = map[string]*loopInfo{}
+	l.looping = map[string]bool{}
 	var entries []string
-	for _, n := range r.g.nodes {
-		if p := r.g.pins[n.ID]; len(p.Out) > 0 && len(p.In) == 0 {
+	for _, n := range l.g.nodes {
+		if p := l.g.pins[n.ID]; len(p.Out) > 0 && len(p.In) == 0 && l.entry(n) {
 			entries = append(entries, n.ID)
 		}
-		if kind := r.e.typeOf(n); (kind == LoopForEach || kind == LoopWhile) && !r.pure(n.ID) {
-			r.loops[n.ID] = &loopInfo{kind: kind, deps: loopDeps(r.g, n.ID, kind == LoopWhile)}
+		if kind := l.e.typeOf(n); (kind == LoopForEach || kind == LoopWhile) && !l.pure(n.ID) {
+			l.loops[n.ID] = &loopInfo{kind: kind, deps: loopDeps(l.g, n.ID, kind == LoopWhile)}
 		}
 	}
-	r.chains = len(entries)
-	if r.chains == 0 {
-		r.finish()
+	l.chains = len(entries)
+	if l.chains == 0 {
+		l.afterChains()
 		return
 	}
 	for _, id := range entries {
-		r.fire(id, r.chainDone)
+		l.fire(id, "", l.chainDone)
 	}
 }
 
-func (r *Run) chainDone([]string) {
-	r.chains--
-	if r.chains == 0 {
-		r.finish()
+func (l *level) chainDone([]string) {
+	l.chains--
+	if l.chains == 0 {
+		l.afterChains()
 	}
 }
 
-// fire löst einen Exec-Node aus; k läuft, wenn er und alle von ihm ausgelösten Ketten zu Ende sind (nicht nach dem
-// Ende des Laufs), und bekommt die IDs der Nodes dieser Ketten, die `error` oder `skipped` wurden (für Schleifen).
-func (r *Run) fire(id string, k func([]string)) {
-	if r.ended {
+// afterChains: im Unter-Flow die reinen `subflow-output`-Ports in Dokumentreihenfolge ziehen, dann finish.
+func (l *level) afterChains() {
+	var outs []string
+	if l.port != nil {
+		for _, n := range l.g.nodes {
+			if n.Type == SubflowOutput && l.pure(n.ID) {
+				outs = append(outs, n.ID)
+			}
+		}
+	}
+	var next func(i int)
+	next = func(i int) {
+		if l.ended {
+			return
+		}
+		if i == len(outs) {
+			l.finish()
+			return
+		}
+		l.pull(outs[i], func(Values, bool) { next(i + 1) })
+	}
+	next(0)
+}
+
+// fire löst einen Exec-Node aus (via = Ziel-Handle der auslösenden Edge); k läuft, wenn er und alle von ihm
+// ausgelösten Ketten zu Ende sind (nicht nach dem Ende des Laufs), und bekommt die IDs der Nodes dieser Ketten, die
+// `error` oder `skipped` wurden (für Schleifen).
+func (l *level) fire(id, via string, k func([]string)) {
+	if l.ended {
 		return
 	}
-	lp := r.loops[id]
+	lp := l.loops[id]
 	if lp != nil && lp.kind == LoopWhile {
-		r.fresh(id)
+		l.fresh(id)
 	}
-	r.set(id, StatusQueued)
-	r.pullInputs(id, func(in Values, ok bool) {
-		if r.ended {
+	l.set(id, StatusQueued)
+	l.pullInputs(id, func(in Values, ok bool) {
+		if l.ended {
 			return
 		}
 		if !ok {
-			r.set(id, StatusSkipped)
-			r.settle(id, false)
+			l.set(id, StatusSkipped)
+			l.settle(id, false)
 			k([]string{id})
 			return
 		}
 		if lp != nil {
-			r.startLoop(id, lp.kind, in, k)
+			l.startLoop(id, lp.kind, in, k)
 			return
 		}
-		r.enqueue(id, in, func(out Values, err error) {
+		l.enqueue(id, in, via, func(out Values, err error) {
 			if err != nil {
 				k([]string{id}) // die Kette endet am fehlerhaften Node
 				return
 			}
-			r.lastOut[id] = out
+			l.lastOut[id] = out
 			var next []int
-			for _, pin := range r.g.pins[id].Out {
+			for _, pin := range l.g.pins[id].Out {
 				if v, has := out[pin]; has && v == false {
 					continue
 				}
-				for _, i := range r.g.outs[id] {
-					if r.g.edges[i].SourceHandle == pin {
+				for _, i := range l.g.outs[id] {
+					if l.g.edges[i].SourceHandle == pin {
 						next = append(next, i)
 					}
 				}
 			}
-			r.fireEach(next, nil, k)
+			l.fireEach(next, nil, k)
 		})
 	})
 }
 
 // fireEach löst die Exec-Edges list nacheinander aus, jede erst, wenn die Kette der vorigen zu Ende ist; failed
 // sammelt die gescheiterten Nodes der Ketten.
-func (r *Run) fireEach(list []int, failed []string, k func([]string)) {
-	if r.ended {
+func (l *level) fireEach(list []int, failed []string, k func([]string)) {
+	if l.ended {
 		return
 	}
 	if len(list) == 0 {
@@ -127,32 +154,32 @@ func (r *Run) fireEach(list []int, failed []string, k func([]string)) {
 		return
 	}
 	i := list[0]
-	r.edge(i, EdgeActive)
-	r.fire(r.g.edges[i].Target, func(f []string) { r.fireEach(list[1:], append(failed, f...), k) })
+	l.edge(i, EdgeActive)
+	l.fire(l.g.edges[i].Target, l.g.edges[i].TargetHandle, func(f []string) { l.fireEach(list[1:], append(failed, f...), k) })
 }
 
 // pullInputs zieht die Daten-Eingänge eines Nodes in Dokumentreihenfolge der Edges und setzt seine Eingänge zusammen;
 // ok ist false, wenn ein gezogener reiner Vorgänger scheitert oder übersprungen wird.
-func (r *Run) pullInputs(id string, k func(Values, bool)) {
+func (l *level) pullInputs(id string, k func(Values, bool)) {
 	vals := map[int]any{}
-	list := r.g.ins[id]
+	list := l.g.ins[id]
 	take := func(i int, out Values) {
-		if v, ok := out[r.g.edges[i].SourceHandle]; ok {
+		if v, ok := out[l.g.edges[i].SourceHandle]; ok {
 			vals[i] = v
-			r.edge(i, EdgeActive)
+			l.edge(i, EdgeActive)
 		}
 	}
 	var next func(j int)
 	next = func(j int) {
 		for ; j < len(list); j++ {
 			i := list[j]
-			if r.isExec(i) {
+			if l.isExec(i) {
 				continue
 			}
-			src := r.g.edges[i].Source
-			if r.pure(src) {
-				r.pull(src, func(out Values, ok bool) {
-					if r.ended {
+			src := l.g.edges[i].Source
+			if l.pure(src) {
+				l.pull(src, func(out Values, ok bool) {
+					if l.ended {
 						return
 					}
 					if !ok {
@@ -164,9 +191,9 @@ func (r *Run) pullInputs(id string, k func(Values, bool)) {
 				})
 				return
 			}
-			take(i, r.lastOut[src])
+			take(i, l.lastOut[src])
 		}
-		k(r.gather(id, func(i int) (any, bool) {
+		k(l.gather(id, func(i int) (any, bool) {
 			v, ok := vals[i]
 			return v, ok
 		}), true)
@@ -176,8 +203,8 @@ func (r *Run) pullInputs(id string, k func(Values, bool)) {
 
 // pull wertet einen reinen Node höchstens einmal je Lauf aus; k bekommt dessen Ausgaben (ok false bei Fehler oder
 // `skipped`), auch wenn ihn mehrere ziehen.
-func (r *Run) pull(id string, k func(Values, bool)) {
-	if p := r.pulls[id]; p != nil {
+func (l *level) pull(id string, k func(Values, bool)) {
+	if p := l.pulls[id]; p != nil {
 		if p.done {
 			k(p.out, p.ok)
 		} else {
@@ -186,7 +213,7 @@ func (r *Run) pull(id string, k func(Values, bool)) {
 		return
 	}
 	p := &pullState{waiters: []func(Values, bool){k}}
-	r.pulls[id] = p
+	l.pulls[id] = p
 	resolve := func(out Values, ok bool) {
 		p.done, p.out, p.ok = true, out, ok
 		ws := p.waiters
@@ -195,44 +222,44 @@ func (r *Run) pull(id string, k func(Values, bool)) {
 			w(out, ok)
 		}
 	}
-	r.set(id, StatusQueued)
-	r.pullInputs(id, func(in Values, ok bool) {
-		if r.ended {
+	l.set(id, StatusQueued)
+	l.pullInputs(id, func(in Values, ok bool) {
+		if l.ended {
 			return
 		}
 		if !ok {
-			r.set(id, StatusSkipped)
-			r.settle(id, false)
+			l.set(id, StatusSkipped)
+			l.settle(id, false)
 			resolve(nil, false)
 			return
 		}
-		r.enqueue(id, in, func(out Values, err error) { resolve(out, err == nil) })
+		l.enqueue(id, in, "", func(out Values, err error) { resolve(out, err == nil) })
 	})
 }
 
 // skipExecSuccessors setzt alle Nodes auf `skipped`, die über Exec-Edges von einem `error`- oder `skipped`-Node
 // erreichbar sind, nicht gelaufen sind und keinen Endstatus haben (Dokumentreihenfolge).
-func (r *Run) skipExecSuccessors() {
+func (l *level) skipExecSuccessors() {
 	seen := map[string]bool{}
 	var todo []string
-	for _, n := range r.g.nodes {
-		if s := r.status[n.ID]; s == StatusError || s == StatusSkipped {
+	for _, n := range l.g.nodes {
+		if s := l.status[n.ID]; s == StatusError || s == StatusSkipped {
 			todo = append(todo, n.ID)
 		}
 	}
 	for len(todo) > 0 {
 		id := todo[len(todo)-1]
 		todo = todo[:len(todo)-1]
-		for _, i := range r.g.outs[id] {
-			if t := r.g.edges[i].Target; r.isExec(i) && !seen[t] {
+		for _, i := range l.g.outs[id] {
+			if t := l.g.edges[i].Target; l.isExec(i) && !seen[t] {
 				seen[t] = true
 				todo = append(todo, t)
 			}
 		}
 	}
-	for _, n := range r.g.nodes {
-		if seen[n.ID] && !r.ran[n.ID] && !terminal(r.status[n.ID]) {
-			r.set(n.ID, StatusSkipped)
+	for _, n := range l.g.nodes {
+		if seen[n.ID] && !l.ran[n.ID] && !terminal(l.status[n.ID]) {
+			l.set(n.ID, StatusSkipped)
 		}
 	}
 }

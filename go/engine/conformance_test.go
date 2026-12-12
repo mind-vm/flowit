@@ -26,12 +26,14 @@ type caseOptions struct {
 	Steps         *int   `json:"steps"`
 	StopAt        string `json:"stopAt"`
 	MaxIterations int    `json:"maxIterations"`
+	MaxDepth      int    `json:"maxDepth"`
 }
 
 type engineCase struct {
 	Name        string                   `json:"name"`
 	Description string                   `json:"description"`
 	Flow        flowjson.Flow            `json:"flow"`
+	Flows       map[string]flowjson.Flow `json:"flows"`
 	Inputs      map[string]engine.Values `json:"inputs"`
 	Options     *caseOptions             `json:"options"`
 	Expect      []json.RawMessage        `json:"expect"`
@@ -41,6 +43,34 @@ type engineCase struct {
 type msg map[string]any
 
 func (m msg) str(k string) string { s, _ := m[k].(string); return s }
+
+// level ist die Ebene einer Nachricht (FL-91): `path` mit "/" verbunden, Wurzel leer.
+func (m msg) level() string {
+	l, _ := m["path"].([]any)
+	s := make([]string, len(l))
+	for i, v := range l {
+		s[i], _ = v.(string)
+	}
+	return strings.Join(s, "/")
+}
+
+// normalize: `path: []` ist die Wurzel wie ein fehlendes `path`.
+func normalize(l []msg) []msg {
+	out := make([]msg, len(l))
+	for i, m := range l {
+		if p, ok := m["path"].([]any); ok && len(p) == 0 {
+			c := msg{}
+			for k, v := range m {
+				if k != "path" {
+					c[k] = v
+				}
+			}
+			m = c
+		}
+		out[i] = m
+	}
+	return out
+}
 
 func loadCases(t *testing.T) (files []string, cases []engineCase) {
 	t.Helper()
@@ -135,7 +165,7 @@ func runCase(t *testing.T, c engineCase) ([]engine.RunMessage, int) {
 	}
 	var run *engine.Run
 	started := make(chan struct{})
-	opts := engine.RunOptions{Inputs: c.Inputs, Step: o.Step, MaxIterations: o.MaxIterations}
+	opts := engine.RunOptions{Inputs: c.Inputs, Step: o.Step, MaxIterations: o.MaxIterations, MaxDepth: o.MaxDepth}
 	if o.StopAt != "" {
 		opts.OnMessage = func(m engine.RunMessage) {
 			if m.Type == engine.TypeNodeStatus && m.ID == o.StopAt && m.Status == engine.StatusRunning {
@@ -143,7 +173,24 @@ func runCase(t *testing.T, c engineCase) ([]engine.RunMessage, int) {
 			}
 		}
 	}
-	run = engine.New(caseOps).Start(ctx, c.Flow, opts)
+	var eo []engine.Option
+	if c.Flows != nil {
+		eo = append(eo, engine.WithResolver(func(_ context.Context, id string) (flowjson.Flow, error) {
+			f, ok := c.Flows[id]
+			if !ok {
+				return flowjson.Flow{}, fmt.Errorf("unknown flow %q", id)
+			}
+			// eigene Kopie je Aufruf (wie structuredClone in JS)
+			b, err := json.Marshal(f)
+			if err != nil {
+				return flowjson.Flow{}, err
+			}
+			var cp flowjson.Flow
+			err = json.Unmarshal(b, &cp)
+			return cp, err
+		}))
+	}
+	run = engine.New(caseOps, eo...).Start(ctx, c.Flow, opts)
 	close(started)
 	steps := 0
 	if o.Step {
@@ -216,8 +263,8 @@ func dropIntermediate(list []msg) []msg {
 	var out []msg
 	for _, m := range list {
 		if m.str("type") == engine.TypeNodeStatus {
-			p, seen := prev[m.str("id")]
-			prev[m.str("id")] = m.str("status")
+			p, seen := prev[key(m)]
+			prev[key(m)] = m.str("status")
 			if seen && p == m.str("status") {
 				continue
 			}
@@ -227,14 +274,61 @@ func dropIntermediate(list []msg) []msg {
 	return out
 }
 
+// key: Node bzw. Edge einer Nachricht, eindeutig über Ebenen (`n:` bzw. `e:`, Ebene, `#`, ID).
 func key(m msg) string {
 	switch m.str("type") {
 	case engine.TypeNodeStatus, engine.TypeNodeOutput:
-		return "n:" + m.str("id")
+		return "n:" + m.level() + "#" + m.str("id")
 	case engine.TypeEdgeStatus:
-		return "e:" + m.str("id")
+		return "e:" + m.level() + "#" + m.str("id")
 	}
 	return ""
+}
+
+// label: key ohne `#` auf der Wurzel (Meldungen wie in JS).
+func label(k string) string {
+	if len(k) > 2 && k[2] == '#' {
+		return k[:2] + k[3:]
+	}
+	return k
+}
+
+// caseLevel ist eine Ebene eines Falls: Pfad und Flow.
+type caseLevel struct {
+	key  string
+	flow flowjson.Flow
+}
+
+// levelsOf: Wurzel und je `path` aus expect der Unter-Flow, den die Subflow-Nodes entlang des Pfades über
+// `data.flowId` und `flows` erreichen (Reihenfolge des ersten Vorkommens).
+func levelsOf(c engineCase, exp []msg) []caseLevel {
+	out := []caseLevel{{key: "", flow: c.Flow}}
+	seen := map[string]bool{"": true}
+	for _, m := range exp {
+		k := m.level()
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		f, ok := c.Flow, true
+		path, _ := m["path"].([]any)
+		for _, p := range path {
+			id, _ := p.(string)
+			var fid string
+			for _, n := range f.Nodes {
+				if n.ID == id {
+					fid, _ = n.Data["flowId"].(string)
+				}
+			}
+			if f, ok = c.Flows[fid]; !ok {
+				break
+			}
+		}
+		if ok {
+			out = append(out, caseLevel{key: k, flow: f})
+		}
+	}
+	return out
 }
 
 func short(m msg) string {
@@ -249,6 +343,7 @@ func short(m msg) string {
 // checkCase prüft eine Nachrichtenfolge gegen einen Fall (Regeln 1–8 des README); leer = konform.
 func checkCase(c engineCase, exp, raw []msg, steps int) []string {
 	var errs []string
+	exp, raw = normalize(exp), normalize(raw)
 	if len(raw) == 0 {
 		return []string{"keine Nachrichten"}
 	}
@@ -338,10 +433,10 @@ func checkCase(c engineCase, exp, raw []msg, steps int) []string {
 					s = append(s, m.str("type"))
 				}
 			}
-			errs = append(errs, fmt.Sprintf("Reihenfolge %s: %s", k, strings.Join(s, " > ")))
+			errs = append(errs, fmt.Sprintf("Reihenfolge %s: %s", label(k), strings.Join(s, " > ")))
 		}
 	}
-	// 4. Ursache vor Wirkung (entlang jeder Edge)
+	// 4. Ursache vor Wirkung (entlang jeder Edge, je Ebene)
 	at := func(pred func(m msg) bool) (int, int) {
 		for i, m := range exp {
 			if pred(m) {
@@ -349,10 +444,6 @@ func checkCase(c engineCase, exp, raw []msg, steps int) []string {
 			}
 		}
 		return -1, -1
-	}
-	pins := map[string]engine.Pins{}
-	for _, n := range c.Flow.Nodes {
-		pins[n.ID] = engine.ExecPins(n)
 	}
 	has := func(l []string, s string) bool {
 		for _, x := range l {
@@ -362,38 +453,51 @@ func checkCase(c engineCase, exp, raw []msg, steps int) []string {
 		}
 		return false
 	}
-	for _, e := range c.Flow.Edges {
-		var ce, ca int
-		if has(pins[e.Source].Out, e.SourceHandle) {
-			ce, ca = at(func(m msg) bool {
-				return m.str("type") == engine.TypeNodeStatus && m.str("id") == e.Source &&
-					(m.str("status") == engine.StatusDone || m.str("status") == engine.StatusWarning)
-			})
-		} else {
-			ce, ca = at(func(m msg) bool {
-				return m.str("type") == engine.TypeNodeOutput && m.str("id") == e.Source && m.str("handle") == e.SourceHandle
-			})
+	levels := levelsOf(c, exp)
+	for _, lv := range levels {
+		here := func(m msg, id string) bool { return m.str("id") == id && m.level() == lv.key }
+		pins := map[string]engine.Pins{}
+		for _, n := range lv.flow.Nodes {
+			pins[n.ID] = engine.ExecPins(n)
 		}
-		effects := [][2]int{}
-		ei, ai := at(func(m msg) bool { return m.str("type") == engine.TypeEdgeStatus && m.str("id") == e.ID })
-		effects = append(effects, [2]int{ei, ai})
-		ei, ai = at(func(m msg) bool {
-			return m.str("type") == engine.TypeNodeStatus && m.str("id") == e.Target && m.str("status") == engine.StatusRunning
-		})
-		effects = append(effects, [2]int{ei, ai})
-		for _, f := range effects {
-			if ce >= 0 && f[0] > ce && f[1] < ca {
-				errs = append(errs, "Ursache vor Wirkung verletzt an Edge "+e.ID)
+		prefix := ""
+		if lv.key != "" {
+			prefix = lv.key + "#"
+		}
+		for _, e := range lv.flow.Edges {
+			var ce, ca int
+			if has(pins[e.Source].Out, e.SourceHandle) {
+				ce, ca = at(func(m msg) bool {
+					return m.str("type") == engine.TypeNodeStatus && here(m, e.Source) &&
+						(m.str("status") == engine.StatusDone || m.str("status") == engine.StatusWarning)
+				})
+			} else {
+				ce, ca = at(func(m msg) bool {
+					return m.str("type") == engine.TypeNodeOutput && here(m, e.Source) && m.str("handle") == e.SourceHandle
+				})
+			}
+			effects := [][2]int{}
+			ei, ai := at(func(m msg) bool { return m.str("type") == engine.TypeEdgeStatus && here(m, e.ID) })
+			effects = append(effects, [2]int{ei, ai})
+			ei, ai = at(func(m msg) bool {
+				return m.str("type") == engine.TypeNodeStatus && here(m, e.Target) && m.str("status") == engine.StatusRunning
+			})
+			effects = append(effects, [2]int{ei, ai})
+			for _, f := range effects {
+				if ce >= 0 && f[0] > ce && f[1] < ca {
+					errs = append(errs, "Ursache vor Wirkung verletzt an Edge "+prefix+e.ID)
+				}
 			}
 		}
 	}
-	// 5. Streng geordnete running-Folgen: Einzelschritt (alle) bzw. Controlflow (je Start-Node erreichbare Exec-Nodes)
+	// 5. Streng geordnete running-Folgen: Einzelschritt (alle Ebenen) bzw. Controlflow (je Ebene und Start-Node
+	// erreichbare Exec-Nodes)
 	runningOrder := func(ids map[string]bool) {
 		pick := func(l []msg) string {
 			var r []string
 			for _, m := range l {
-				if m.str("type") == engine.TypeNodeStatus && m.str("status") == engine.StatusRunning && (ids == nil || ids[m.str("id")]) {
-					r = append(r, m.str("id"))
+				if m.str("type") == engine.TypeNodeStatus && m.str("status") == engine.StatusRunning && (ids == nil || ids[key(m)]) {
+					r = append(r, label(key(m)))
 				}
 			}
 			return strings.Join(r, ",")
@@ -405,24 +509,31 @@ func checkCase(c engineCase, exp, raw []msg, steps int) []string {
 	if c.Options != nil && c.Options.Step {
 		runningOrder(nil)
 	}
-	for _, n := range c.Flow.Nodes {
-		p := pins[n.ID]
-		if len(p.In) > 0 || len(p.Out) == 0 {
-			continue
+	for _, lv := range levels {
+		pins := map[string]engine.Pins{}
+		for _, n := range lv.flow.Nodes {
+			pins[n.ID] = engine.ExecPins(n)
 		}
-		chain := map[string]bool{n.ID: true}
-		todo := []string{n.ID}
-		for len(todo) > 0 {
-			id := todo[len(todo)-1]
-			todo = todo[:len(todo)-1]
-			for _, e := range c.Flow.Edges {
-				if e.Source == id && has(pins[id].Out, e.SourceHandle) && !chain[e.Target] {
-					chain[e.Target] = true
-					todo = append(todo, e.Target)
+		for _, n := range lv.flow.Nodes {
+			p := pins[n.ID]
+			if len(p.In) > 0 || len(p.Out) == 0 {
+				continue
+			}
+			chain := map[string]bool{"n:" + lv.key + "#" + n.ID: true}
+			todo := []string{n.ID}
+			for len(todo) > 0 {
+				id := todo[len(todo)-1]
+				todo = todo[:len(todo)-1]
+				for _, e := range lv.flow.Edges {
+					k := "n:" + lv.key + "#" + e.Target
+					if e.Source == id && has(pins[id].Out, e.SourceHandle) && !chain[k] {
+						chain[k] = true
+						todo = append(todo, e.Target)
+					}
 				}
 			}
+			runningOrder(chain)
 		}
-		runningOrder(chain)
 	}
 	if c.Options != nil && c.Options.Steps != nil && steps != *c.Options.Steps {
 		errs = append(errs, fmt.Sprintf("step()-Aufrufe: %d statt %d", steps, *c.Options.Steps))

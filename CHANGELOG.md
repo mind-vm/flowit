@@ -27,6 +27,19 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   Schleifen und Regel für wiederholte Nachrichten (Zuordnung nach Zählung).
 - Demo `examples/runner/`: Palette (Leertaste oder Pin ins Leere ziehen) mit Vorlagen für die Schleifen-Nodes und ein
   Beispiel-Flow mit Schleife (`?flow=loop`).
+- Engine (JS): Unter-Flows selbst ausführen (P52, FL-90). Option `resolve(flowId)` (Wert oder Promise) an
+  `createEngine`: Ein Node vom Typ `subflow` löst `data.flowId` auf und läuft als eigene Ebene; Eingänge des
+  Subflow-Nodes → `subflow-input`-Ports, `subflow-output`-Ports → Ausgänge, Exec über die Exec-Pins (nur innen erreichte
+  Exec-Ausgänge feuern). Der Subflow-Node ist `running`, solange seine Ebene läuft, zählt dabei aber nicht als laufend
+  (`paused` im Einzelschritt; jeder innere Node ist ein Schritt, Stop gilt für alle Ebenen). Fehler: `subflow: <ids>`
+  (Fehler innen), `cycle` (Zyklus über Ebenen), `max depth` (Option `maxDepth`, Default 16, auch je Lauf),
+  `missing flowId`, `resolve: <Meldung>`. Ohne `resolve` unverändert (`subflow` ist ein gewöhnlicher Node-Typ).
+- Laufprotokoll: `node.status`, `edge.status` und `node.output` haben optional `path: string[]` (FL-91, IDs der
+  Subflow-Nodes von der Wurzel bis zur Ebene; Wurzel ohne `path`); `isRunMessage` prüft das Feld. Das Plugin `runner`
+  wertet `path` noch nicht aus (P53): Mit `resolve` färbt es innere Nodes mit gleicher ID auf der Wurzel ein.
+- Konformitätsfälle: Feld `flows` (Unter-Flows nach ID, Lauf mit `resolve`), Option `maxDepth`, Vergleich je Ebene
+  (Node/Edge = `path` + `id`); Fälle `subflow-data`, `subflow-exec`, `subflow-error`, `subflow-cycle`, `subflow-depth`,
+  `subflow-nested`, `subflow-step`, `subflow-stop`, `subflow-loop`; README-Abschnitt Subflows.
 
 ### Go (`go/engine`, für v0.2.0)
 - `Ctx.Warn(text string)` mit derselben Semantik wie `ctx.warn` (Endstatus `warning`, `message` = letzte Warnung, jede
@@ -34,6 +47,10 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   (etwa in Tests) brauchen die neue Methode.
 - Schleifen wie in JS: eingebaute Typen `loop.for-each`/`loop.while` (Konstanten `LoopForEach`, `LoopWhile`),
   `WithMaxIterations(n)`, `RunOptions.MaxIterations`, Default `MaxIterations` (10000). `items` darf jeder Slice sein.
+- Unter-Flows wie in JS: `type Resolver func(ctx, flowID) (flowjson.Flow, error)`, `WithResolver(r)`, `WithMaxDepth(n)`,
+  `RunOptions.MaxDepth`, Default `MaxDepth` (16), Konstanten `Subflow`, `SubflowInput`, `SubflowOutput`,
+  `SubflowPorts(node)`. `RunMessage.Path` (JSON `path`, nur an `node.status`/`edge.status`/`node.output` und nur, wenn
+  nicht leer); `Valid` lehnt leere IDs in `path` ab. `sse` und `ws` reichen `path` durch (Tests).
 
 ## 0.5.1 – 2026-12-11
 

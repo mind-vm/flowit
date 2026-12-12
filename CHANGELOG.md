@@ -3,6 +3,22 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+### Neu
+- Engine (JS, `Flowit.plugins.engine`): `ctx.warn(text)` (P50, FL-87). Ein Node, der gewarnt hat und ohne Fehler endet,
+  endet mit `node.status: warning` statt `done` (`message` = letzte Warnung, jede Warnung zusätzlich an `onLog` als
+  `'warning', text`). Sonst wie `done`: Ausgänge fließen weiter, Exec-Ausgänge feuern, eingehende Edges enden `done`,
+  der Lauf endet mit `run.end`. Wirft der Node nach einer Warnung, gilt `error`. Laufprotokoll unverändert.
+- Runner: `outputBadge` zeigt das Badge auch an Nodes mit `warning`.
+- Konformitätsfälle: Test-Operation `warn`, neue Fälle `warning.json` (Dataflow) und `warning-exec.json` (Controlflow);
+  Regel 4 (Ursache vor Wirkung) nimmt bei Exec-Edges `done` oder `warning` als Ursache.
+
+### Go (`go/engine`, für v0.2.0)
+- `Ctx.Warn(text string)` mit derselben Semantik wie `ctx.warn` (Endstatus `warning`, `message` = letzte Warnung, jede
+  Warnung an `RunOptions.OnLog` mit `"warning", text`). `Ctx` ist ein Interface: Eigene Implementierungen von `Ctx`
+  (etwa in Tests) brauchen die neue Methode.
+
 ## 0.5.1 – 2026-12-11
 
 ### Neu

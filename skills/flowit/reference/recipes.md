@@ -374,6 +374,11 @@ const engine = plugins.engine.createEngine({
   nodeTypes: {
     const: (inputs) => ({ out: Number(inputs.value) }),           // inputs: data.values, run inputs, edge values
     add: (inputs) => ({ out: Number(inputs.a) + Number(inputs.b) }),
+    clamp: (inputs, ctx) => {                                      // ctx: node, runId, signal, progress, message, log, warn
+      const v = Number(inputs.value);
+      if (v > 100) ctx.warn('capped at 100');                      // node ends 'warning' (message shown), run still ok
+      return { out: Math.min(v, 100) };
+    },
   },
 });
 const run = plugins.runner.runner({ engine, lockWhileRunning: true, outputBadge: true });

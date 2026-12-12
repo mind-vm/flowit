@@ -5,7 +5,8 @@
 // Beide Betriebsarten sind vollständig: Dataflow (Eingänge, Edge-Werte, Arrays bei mehreren Edges, fehlende Ausgänge,
 // Fehler mit nachgelagert `skipped`) und Controlflow (Exec-Pins, auch an Subflow-Ports: Start-Nodes, Ketten Tiefe
 // zuerst, Exec-Ausgänge in Pin-Reihenfolge, reine Nodes bei Bedarf und höchstens einmal je Lauf gezogen), jeweils mit
-// Stop, Einzelschritt und Zyklen, die vor dem Start abgelehnt werden.
+// Stop, Einzelschritt und Zyklen, die vor dem Start abgelehnt werden. Ctx.Warn lässt einen Node mit `warning` statt
+// `done` enden (FL-87), sonst wie `done`.
 //
 // Nur Standardbibliothek. Node-Typen laufen je in einer eigenen Goroutine (unabhängige Nodes parallel); alle
 // Nachrichten entstehen in einer Goroutine je Lauf und kommen in Protokollreihenfolge an.
@@ -43,6 +44,10 @@ type Ctx interface {
 	Message(text string)
 	// Log schreibt frei an RunOptions.OnLog (nicht ins Laufprotokoll).
 	Log(args ...any)
+	// Warn meldet eine Warnung (FL-87): Endet der Node ohne Fehler, endet er mit `warning` statt `done` (`message` =
+	// letzte Warnung); Ausgänge fließen normal weiter. Jede Warnung geht zusätzlich an RunOptions.OnLog
+	// (Argumente "warning", text).
+	Warn(text string)
 }
 
 // NodeType führt einen Node aus. Rückgabe: Ausgänge nach Handle; ein Fehler macht den Node `error` (Meldung =
@@ -157,6 +162,13 @@ func (c nodeCtx) Log(args ...any) {
 	if c.r.opts.OnLog != nil {
 		c.r.opts.OnLog(c.node.ID, args)
 	}
+}
+
+func (c nodeCtx) Warn(text string) {
+	if c.r.opts.OnLog != nil {
+		c.r.opts.OnLog(c.node.ID, []any{"warning", text})
+	}
+	c.r.send(event{kind: evWarn, tok: c.tok, text: text})
 }
 
 // call führt einen Node-Typ aus und fängt panics ab.

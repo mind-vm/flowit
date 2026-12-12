@@ -191,7 +191,7 @@ export function runner(options: RunnerOptions = {}): RunnerPlugin {
           if (m.progress !== undefined) opts.progress = m.progress;
           const ob = options.outputBadge;
           const out = outputs[m.id];
-          if (ob && m.status === 'done' && out) {
+          if (ob && (m.status === 'done' || m.status === 'warning') && out) {
             const b = typeof ob === 'function' ? ob(m.id, out) : badgeText(out);
             if (b) opts.badge = b;
           }

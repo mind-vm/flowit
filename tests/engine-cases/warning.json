@@ -1,0 +1,171 @@
+{
+  "name": "dataflow: Warnung",
+  "description": "Ein Node mit ctx.warn endet mit warning und der Meldung; sein Ausgang fließt weiter, die Edges enden done, der Lauf endet mit run.end.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "a",
+        "type": "default",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 5
+          }
+        }
+      },
+      {
+        "id": "w",
+        "type": "default",
+        "position": {
+          "x": 200,
+          "y": 0
+        },
+        "data": {
+          "op": "warn",
+          "message": "Wert gekappt"
+        }
+      },
+      {
+        "id": "s",
+        "type": "default",
+        "position": {
+          "x": 400,
+          "y": 0
+        },
+        "data": {
+          "op": "sink"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "a-w",
+        "source": "a",
+        "sourceHandle": "out",
+        "target": "w",
+        "targetHandle": "value"
+      },
+      {
+        "id": "w-s",
+        "source": "w",
+        "sourceHandle": "out",
+        "target": "s",
+        "targetHandle": "in"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "a",
+      "handle": "out",
+      "value": 5
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "a-w",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "w",
+      "handle": "out",
+      "value": 5
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "w",
+      "status": "warning",
+      "message": "Wert gekappt"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "a-w",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "w-s",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "w-s",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

@@ -83,8 +83,10 @@ type queued struct {
 
 // task ist ein laufender Node-Aufruf; k läuft in der Lauf-Goroutine, nachdem Ausgaben und Status gemeldet sind.
 type task struct {
-	id string
-	k  func(Values, error)
+	id     string
+	k      func(Values, error)
+	warned bool   // Ctx.Warn wurde aufgerufen
+	warn   string // letzte Warnung
 }
 
 type evKind int
@@ -93,6 +95,7 @@ const (
 	evResult evKind = iota
 	evProgress
 	evMessage
+	evWarn
 )
 
 type event struct {
@@ -530,8 +533,9 @@ func (r *Run) launch(q queued) {
 }
 
 // handle verarbeitet ein Ereignis eines Node-Aufrufs. Ergebnis: Fehler → `error` (Meldung = Fehlertext); sonst
-// `node.output` je Daten-Ausgang (nach Handle sortiert, Exec-Ausgänge nie), `done`; danach eingehende aktive Edges
-// abschließen und die Fortsetzung der Betriebsart aufrufen.
+// `node.output` je Daten-Ausgang (nach Handle sortiert, Exec-Ausgänge nie), `done` (nach Ctx.Warn `warning` mit der
+// letzten Warnung als `message`); danach eingehende aktive Edges abschließen (`done` auch bei `warning`) und die
+// Fortsetzung der Betriebsart aufrufen.
 func (r *Run) handle(ev event) {
 	t, ok := r.tasks[ev.tok]
 	if r.ended || !ok {
@@ -544,6 +548,9 @@ func (r *Run) handle(ev event) {
 		r.emit(RunMessage{Type: TypeNodeStatus, ID: t.id, Status: StatusRunning, Progress: &p})
 	case evMessage:
 		r.setMsg(t.id, StatusRunning, ev.text)
+	case evWarn:
+		t.warned, t.warn = true, ev.text
+		r.tasks[ev.tok] = t
 	case evResult:
 		delete(r.tasks, ev.tok)
 		r.running--
@@ -565,7 +572,11 @@ func (r *Run) handle(ev event) {
 		for _, h := range handles {
 			r.emit(RunMessage{Type: TypeNodeOutput, ID: id, Handle: h, Value: ev.out[h]})
 		}
-		r.set(id, StatusDone)
+		if t.warned {
+			r.setMsg(id, StatusWarning, t.warn)
+		} else {
+			r.set(id, StatusDone)
+		}
 		r.settle(id, true)
 		t.k(ev.out, nil)
 	}

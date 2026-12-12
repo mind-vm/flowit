@@ -62,7 +62,19 @@ Werte sind JSON. Exec-Pins tragen keine Werte.
 
 Ein Node-Typ liefert `{ [ausgangsHandle]: Wert }` (auch als Promise). `undefined` heißt „kein Wert“: Im Dataflow werden
 Ziele, deren Eingang so nie einen Wert bekommt, `skipped` (der Lauf endet trotzdem mit `run.end`). Jeder Wert erscheint
-als `node.output`, **nach Handle-ID sortiert** (Code-Einheiten), vor `node.status: done`.
+als `node.output`, **nach Handle-ID sortiert** (Code-Einheiten), vor `node.status: done` (bzw. `warning`).
+
+### Warnungen
+
+Ein Node-Typ meldet mit `ctx.warn(text)` (Go: `Ctx.Warn(text)`) eine Warnung (FL-87). Endet er danach ohne Fehler, endet
+er mit `node.status: warning` statt `done`, `message` ist die **letzte** Warnung (jede Warnung geht zusätzlich an
+`onLog`, Argumente `'warning', text`). Sonst zählt `warning` wie `done`:
+
+- Ausgänge erscheinen als `node.output` und fließen normal weiter; im Controlflow feuert der Node seine Exec-Ausgänge.
+- Eingehende Edges enden `done` (ein Ziel mit `warning` ist fertig), Nachfolger laufen normal, nichts wird `skipped`.
+- Der Lauf endet mit `run.end`, wenn es nur Warnungen und keinen `error` gibt.
+- Wirft der Node nach einer Warnung, gilt `error` mit der Fehlermeldung (die Warnung entfällt).
+- Eine Warnung nach dem Ende des Nodes (oder nach `stop()`) wird ignoriert; `warn('')` ergibt `warning` ohne `message`.
 
 ### Fehler
 
@@ -103,11 +115,11 @@ Definiert in `src/engine/protocol.ts` (Typ `RunMessage`, aus dem Core exportiert
 | `run.end` | – | Ende ohne Fehler |
 | `run.error` | `message` | Ende mit Fehler: `stopped`, `failed: …`, `cycle: …` (Runner zusätzlich `connection lost`, `connection closed`) |
 
-Folge je Node: `queued` → `running` (→ Zwischenstände) → `node.output`* → `done` | `error`; oder direkt `skipped`.
-Edges: `active`, sobald ein Wert über sie geliefert oder sie ausgelöst wird; sie enden mit dem Ergebnis ihres Ziels
-(`done`, wenn das Ziel fertig ist, sonst `error`). Kein `active` bleibt am Ende stehen.
+Folge je Node: `queued` → `running` (→ Zwischenstände) → `node.output`* → `done` | `warning` | `error`; oder direkt
+`skipped`. Edges: `active`, sobald ein Wert über sie geliefert oder sie ausgelöst wird; sie enden mit dem Ergebnis ihres
+Ziels (`done`, wenn das Ziel fertig ist, also `done` oder `warning`; sonst `error`). Kein `active` bleibt am Ende stehen.
 
-Die Referenz-Engine meldet nach einem fertigen Node in dieser Reihenfolge: `node.output` (sortiert), `done`, eingehende
+Die Referenz-Engine meldet nach einem fertigen Node in dieser Reihenfolge: `node.output` (sortiert), `done` bzw. `warning`, eingehende
 Edges `done`, ausgehende Edges `active`, dann `queued` bzw. `skipped` der Ziele. Andere Engines dürfen anders
 verschränken, solange die Regeln der Konformitätsfälle gelten.
 
@@ -282,6 +294,7 @@ const engine = createEngine({
         ctx.progress(0.1);                                  // node.status running, progress 0.1
         const r = await fetch(inputs.url, { signal: ctx.signal });
         ctx.message(`HTTP ${r.status}`);                    // Meldung am laufenden Node
+        if (r.status >= 300) ctx.warn(`HTTP ${r.status}`);   // Endstatus warning statt done
         return { body: await r.text(), status: r.status };  // Ausgänge
       },
     },
@@ -293,7 +306,8 @@ run.stop(); run.step(); run.resume(); run.state; await run.done;   // letzte Nac
 const messages = await engine.run(flow.toJSON());                  // alle Nachrichten
 ```
 
-`ctx`: `node`, `runId`, `signal` (AbortSignal), `progress(0..1)`, `message(text)`, `log(...args)` (an `onLog`).
+`ctx`: `node`, `runId`, `signal` (AbortSignal), `progress(0..1)`, `message(text)`, `log(...args)` (an `onLog`),
+`warn(text)` (Endstatus `warning` mit der letzten Warnung als `message`, siehe [Warnungen](#warnungen)).
 
 ## Konformität und Go-Engine
 

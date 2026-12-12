@@ -444,7 +444,7 @@ const { runner } = Flowit.plugins.runner;
 const engine = createEngine({ nodeTypes: {                 // name = node.data.op, else node.type
   const: (inputs) => ({ out: inputs.value }),             // inputs: data.values, then run inputs, then edge values
   add: (inputs) => ({ out: inputs.a + inputs.b }),        // return { handle: value }; other values mean { out: value }
-  fetch: { async run(inputs, ctx) { ctx.progress(0.5); const r = await fetch(inputs.url, { signal: ctx.signal }); return { body: await r.text() }; } },
+  fetch: { async run(inputs, ctx) { ctx.progress(0.5); const r = await fetch(inputs.url, { signal: ctx.signal }); if (!r.ok) ctx.warn(`HTTP ${r.status}`); return { body: await r.text() }; } },
 } });
 const run = runner({ engine, lockWhileRunning: true, outputBadge: true });
 const flow = createFlow(el, { nodes, edges, plugins: [Flowit.plugins.status.status(), run] });   // status is required
@@ -456,7 +456,9 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
   pin `kind`, on `subflow-input`/`subflow-output` from the node type, one-pin form via `data.dataType`) = start nodes (exec output, no exec
   input) run, exec outputs fire in pin order unless the result sets them `false`, each triggered chain runs to the end first, data inputs
   are pulled on demand (pure nodes at most once per run). Errors: node `error`, dependents `skipped`, other branches go on; end `run.end`
-  without errors, else `run.error` (`failed: a, b`, `stopped`, `cycle: a, b`). Cycles (data or exec) are rejected before the start.
+  without errors, else `run.error` (`failed: a, b`, `stopped`, `cycle: a, b`). Warnings: `ctx.warn(text)` (Go `Ctx.Warn`) makes a node
+  that ends without error end `warning` instead of `done` (`message` = last warning, each also to `onLog` as `'warning', text`); otherwise
+  like `done` (outputs flow, exec outputs fire, incoming edges end `done`, run ends `run.end`); throwing after a warning is `error`. Cycles (data or exec) are rejected before the start.
 - Run protocol (`RunMessage`, type exported from the core): `run.start`, `node.status { id, status, message?, progress? }`,
   `edge.status { id, status: 'active'|'done'|'error' }`, `node.output { id, handle, value }`, `run.end`, `run.error { message }`;
   every message has `runId`. `isRunMessage(x)` in `Flowit.plugins.engine`.

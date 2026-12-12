@@ -464,7 +464,8 @@ A server engine instead, pure JSON in `data-plugin-options` (then `engine` is no
 `controlUrl` sends stop, step and resume as `POST /runs/<runId>/<cmd>`, so no JavaScript function is needed. A Blueprint palette for `reconnect-to-empty="palette"` goes under `blueprint.palette` in the same script.
 To run the subflow itself (its `subflow-input`/`subflow-output` ports and nodes) instead of the stub `subflow: () => ({})`, add
 `"resolve": true` under `runner`: the engine loads it through `subflowResolver.resolve`, the runner shows each level's status
-when you open it, and `r.outputs` keeps only the root level.
+when you open it, and `r.outputs` (also `ed.runOutputs`) keeps only the root level; inner levels via
+`ed.outputsAt(['<subflow node id>'])` (path of subflow node ids, like `path` in run messages).
 
 ## (m) Runner against a Go server over SSE (Go engine)
 

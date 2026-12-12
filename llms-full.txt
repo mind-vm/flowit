@@ -509,7 +509,7 @@ run.outputsAt(['s']);                                    // outputs inside the s
   subflow node whose level runs does not count as running (all transports), so `step()` works on every level. Switching levels stays
   allowed while running. Option `subflows` = the plugin instance if it is not in `plugins`. Do not run a second engine in a host node type.
 - Web component: token `runner` (implies `status`; transport `local` also loads `engine`), property `engineNodeTypes = { op: (inputs, ctx) => … }`
-  (read on every run), methods `run(inputs?)`, `step(inputs?)`, `stop()`, getter `runState`; JSON options under `runner` in `data-plugin-options`
+  (read on every run), methods `run(inputs?)`, `step(inputs?)`, `stop()`, getters `runState`, `runOutputs` (start level, like `outputs`), method `outputsAt(path)` (inner level, e.g. `ed.outputsAt(['s'])`; both `{}` without the plugin); JSON options under `runner` in `data-plugin-options`
   (`transport: 'local'|'sse'|'websocket'`, `url`, `startUrl`, `controlUrl`, `lockWhileRunning`, `clearOnRun`, `outputBadge: true`, `resolve: true`
   with token `subflows` = run subflow nodes in the engine via `subflowResolver.resolve`); a Go server over SSE
   needs no JavaScript: `{ "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }`. Events `flowit:runmessage`, `flowit:runstatechange`.
@@ -586,7 +586,7 @@ Children: start document as `<script type="application/json">` (no nonce needed,
 `messages` (rebuilds), `readonly`. Status methods when `status` is on; `toSVG`, `toSVGString`, `toPNG`, `download` when `export` is on;
 `subflowResolver`, `enterSubflow`, `leaveSubflow`, `subflowPath` with `subflows` (then `value` and the hidden field always hold the root document;
 setting `value` inside a subflow saves that level via `save`, returns to the root level and loads the document there);
-`engineNodeTypes`, `run`, `step`, `stop`, `runState` with `runner`. The element builds after parsing; setting an observed attribute rebuilds it from the current document.
+`engineNodeTypes`, `run`, `step`, `stop`, `runState`, `runOutputs`, `outputsAt` with `runner`. The element builds after parsing; setting an observed attribute rebuilds it from the current document.
 Form use: the hidden input `name` always has the current JSON (it is submitted with the form); read it with `new FormData(form).get('flow')`.
 
 ## 10. Theming

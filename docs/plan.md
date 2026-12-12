@@ -490,6 +490,7 @@ Status (Stand 10.12.2026):
 | P54 | gemergt (Release-Vorbereitung Etappe 5) | #73 |
 | – | Release 0.6.0, `go/engine` v0.2.0, `go/engine/ws` v0.2.0 | #74 |
 | – | Restpunkte Etappe 5, Release 0.6.1, `go/engine` v0.3.0, `go/engine/ws` v0.3.0 | #76..#78 |
+| – | Pin-Beschriftung der Subflow-Port-Nodes, Budget `flowit.iife.js` 85 kB, Release 0.6.2 | #79, #80 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

@@ -155,7 +155,8 @@ ein CSS-Selektor für einen eigenen Container des Hosts).
 ```
 
 Mit dem Token `runner` und `{ "runner": { "resolve": true } }` in `data-plugin-options` führt die Engine die Unter-Flows
-über `subflowResolver.resolve` selbst aus (statt eines Node-Typs `subflow` in `engineNodeTypes`), Status je Ebene.
+über `subflowResolver.resolve` selbst aus (statt eines Node-Typs `subflow` in `engineNodeTypes`), Status je Ebene;
+Ausgaben der Start-Ebene in `runOutputs`, die eines Unter-Flows über `outputsAt([subflowNodeId])`.
 Am Element: `enterSubflow(flowId, title?)`, `leaveSubflow(levels?)`, `subflowPath()`; Events `flowit:subflowenter`,
 `flowit:subflowleave`, `flowit:subflowerror`. `value` und das versteckte Feld (`name`) enthalten **immer das
 Start-Dokument** (in einem Unter-Flow den Stand beim Hinabsteigen), die Unter-Flows gehen über `save`. Ebenso gilt

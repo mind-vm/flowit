@@ -109,6 +109,8 @@ describe('<flowit-editor> subflows', () => {
     expect(await el.enterSubflow('A')).toBe(false);
     expect(el.subflowPath()).toEqual([]);
     expect(el.runState).toBe('idle');
+    expect(el.runOutputs).toEqual({});
+    expect(el.outputsAt(['s'])).toEqual({});
     await expect(el.run()).rejects.toThrow(/runner/);
   });
 });
@@ -137,6 +139,40 @@ describe('<flowit-editor> runner', () => {
     expect(events).toContain('runmessage:run.start');
     expect(events).toContain('runmessage:run.end');
     expect(events.filter((e) => e.startsWith('error'))).toEqual([]);
+  });
+
+  it('resolve: true: runOutputs = Start-Ebene, outputsAt(path) = Ebene im Unter-Flow', async () => {
+    const root = doc(
+      [
+        { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { op: 'one' } },
+        { id: 's', type: 'subflow', position: { x: 200, y: 0 }, data: { flowId: 'A' } },
+      ],
+      [{ id: 'as', source: 'a', sourceHandle: 'out', target: 's', targetHandle: 'x' }],
+    );
+    const A = doc(
+      [
+        { id: 'x', type: 'subflow-input', position: { x: 0, y: 0 }, data: {} },
+        { id: 'a', type: 'default', position: { x: 200, y: 0 }, data: { op: 'twice' } },
+        { id: 'y', type: 'subflow-output', position: { x: 400, y: 0 }, data: {} },
+      ],
+      [
+        { id: 'e1', source: 'x', sourceHandle: 'out', target: 'a', targetHandle: 'in' },
+        { id: 'e2', source: 'a', sourceHandle: 'out', target: 'y', targetHandle: 'in' },
+      ],
+    );
+    const { el } = mount({ plugins: 'subflows runner' }, root, { runner: { resolve: true } });
+    el.subflowResolver = { resolve: () => structuredClone(A) };
+    el.engineNodeTypes = { one: () => 1, twice: ({ in: x }) => (x as number) * 2 };
+    expect(el.runOutputs).toEqual({});
+    expect(el.outputsAt(['s'])).toEqual({});
+    const res = await el.run();
+    expect(res.ok).toBe(true);
+    // Gleiche ID `a` auf beiden Ebenen: jede Ebene behaelt ihre Werte.
+    expect(el.runOutputs.a).toEqual({ out: 1 });
+    expect(el.runOutputs.s).toEqual({ y: 2 });
+    expect(el.outputsAt().a).toEqual({ out: 1 });
+    expect(el.outputsAt(['s']).a).toEqual({ out: 2 });
+    expect(el.outputsAt(['nope'])).toEqual({});
   });
 
   it('unbekannter Node-Typ: Lauf endet mit Fehler', async () => {

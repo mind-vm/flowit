@@ -166,6 +166,36 @@ for (const theme of ['light', 'dark']) {
     expect(consoleErrors).toEqual([]);
   });
 
+  test(`resolve: true per data-plugin-options: runOutputs und outputsAt([subflowNodeId]) am Element (${theme})`, async ({
+    page,
+    consoleErrors,
+  }) => {
+    await open(page, theme);
+    const sf = page.locator('#sf');
+    await sf.scrollIntoViewIfNeeded();
+    await expect(sf.locator('.flowit-node')).toHaveCount(3);
+    // Pins des Subflow-Nodes (data.pins, wie sie das Plugin beim Verlassen zwischenspeichert).
+    await expect(sf.locator('.flowit-node[data-id="s"] .flowit-handle')).toHaveCount(2);
+    await page.locator('#sf-run').click();
+    await expect(page.locator('#sf-root')).toHaveText('c = 21');
+    await expect(page.locator('#sf-inner')).toHaveText('mul = 21');
+    const out = await page.evaluate(() => {
+      const el = document.getElementById('sf') as unknown as {
+        runOutputs: Record<string, Record<string, unknown>>;
+        outputsAt(p?: string[]): Record<string, Record<string, unknown>>;
+      };
+      return { root: el.runOutputs, inner: el.outputsAt(['s']), none: el.outputsAt(['x']) };
+    });
+    expect(out.root).toEqual({ a: { out: 7 }, s: { y: 21 }, c: { out: 21 } });
+    expect(out.inner.mul).toEqual({ out: 21 });
+    expect(out.none).toEqual({});
+    await expect(sf.locator('.flowit-node[data-id="s"]')).toHaveAttribute(
+      'data-flowit-status',
+      'done',
+    );
+    expect(consoleErrors).toEqual([]);
+  });
+
   test(`Blueprint: reconnect-to-empty="palette" oeffnet die Palette aus data-plugin-options (${theme})`, async ({
     page,
     consoleErrors,

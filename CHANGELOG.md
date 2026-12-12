@@ -3,6 +3,13 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+### Neu
+- Web Component: `runOutputs` (Ausgaben der Start-Ebene, wie Runner `outputs`) und `outputsAt(path)` (Ausgaben einer
+  Ebene im Unter-Flow, z. B. `el.outputsAt(['s'])`) am Element; ohne Token `runner` je `{}`. Demo
+  `examples/web-component/subflows-runner.html` um einen Lauf mit `resolve: true` erweitert.
+
 ## 0.6.0 – 2026-12-12
 
 Etappe 5 (P50..P54): Endstatus `warning`, Schleifen-Nodes und Unter-Flows, die die Engine selbst ausführt, mit Status

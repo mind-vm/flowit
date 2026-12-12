@@ -101,7 +101,10 @@ export function subflowNodeType(
 }
 
 /** Node-Typen `subflow-input` (Pins rechts, Quelle) und `subflow-output` (Pins links, Ziel). */
-export function portNodeType(type: string, t: Translate): NodeType<SubflowPortData> {
+export function portNodeType(
+  type: string,
+  t: Translate,
+): NodeType<SubflowPortData> & { exportTitle(n: Readonly<FlowNode>): string } {
   const input = type === INPUT;
   const rows = (n: FlowNode<SubflowPortData>): Row[] => {
     const many = Array.isArray(n.data?.pins);
@@ -109,22 +112,28 @@ export function portNodeType(type: string, t: Translate): NodeType<SubflowPortDa
       id: p.inner,
       kind: input ? 'source' : 'target',
       side: input ? 'right' : 'left',
-      // Ein Pin: der Titel steht im Kopf, die Zeile zeigt den Pin-Typ.
-      ...((many ? p.label : p.dataType) !== undefined
-        ? { label: (many ? p.label : p.dataType) as string }
+      // Die Zeile traegt den Pin-Namen wie am Subflow-Node; ein Pin ohne Namen zeigt seinen Typ.
+      ...((p.label ?? (many ? undefined : p.dataType)) !== undefined
+        ? { label: (p.label ?? p.dataType) as string }
         : {}),
       ...(p.dataType !== undefined ? { dataType: p.dataType } : {}),
     }));
   };
+  // Ein Pin: sein Name steht in der Zeile, der Kopf nennt die Art; mehrere: `label` benennt die Gruppe.
+  const title = (n: Readonly<FlowNode<SubflowPortData>>): string =>
+    (Array.isArray(n.data?.pins) ? n.data?.label : undefined) ??
+    t(input ? 'subflows.input' : 'subflows.output');
   return {
     className: 'flowit-bp flowit-subflow-port',
     handles: (n) => rows(n).map((r) => pinHandle(r, r.side)),
+    // Gelesen vom Plugin `export` (SVG-Kopf wie im DOM); kein Vertrag in `types.ts`.
+    exportTitle: title,
     render(node, el, ctx) {
       card(
         el,
         ctx as NodeRenderContext,
         {
-          title: node.data?.label ?? t(input ? 'subflows.input' : 'subflows.output'),
+          title: title(node),
           color: node.data?.color ?? (input ? 'green' : 'orange'),
         },
         rows(node),

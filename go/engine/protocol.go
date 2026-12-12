@@ -40,12 +40,13 @@ const (
 // Welche Felder gesetzt sind, hängt von Type ab:
 //
 //	run.start, run.end   –
-//	node.status          ID, Status, Message (optional), Progress (optional, 0..1)
-//	edge.status          ID, Status
-//	node.output          ID, Handle, Value (JSON-serialisierbar; nil = JSON null, wird immer geschrieben)
+//	node.status          ID, Status, Message (optional), Progress (optional, 0..1), Path (optional)
+//	edge.status          ID, Status, Path (optional)
+//	node.output          ID, Handle, Value (JSON-serialisierbar; nil = JSON null, wird immer geschrieben), Path (optional)
 //	run.error            Message
 //
-// Message wird nur geschrieben, wenn sie nicht leer ist (Ausnahme: `run.error`, dort immer).
+// Message wird nur geschrieben, wenn sie nicht leer ist (Ausnahme: `run.error`, dort immer). Path (FL-91) sind die
+// IDs der Subflow-Nodes von der Wurzel bis zur Ebene des Nodes bzw. der Edge; leer = Wurzel, dann nicht geschrieben.
 type RunMessage struct {
 	Type     string   `json:"type"`
 	RunID    string   `json:"runId"`
@@ -55,6 +56,7 @@ type RunMessage struct {
 	Progress *float64 `json:"progress,omitempty"`
 	Handle   string   `json:"handle,omitempty"`
 	Value    any      `json:"value,omitempty"`
+	Path     []string `json:"path,omitempty"`
 }
 
 // MarshalJSON schreibt nur die Felder, die zum Typ gehören; `value` an `node.output` auch, wenn es nil (null) ist.
@@ -92,10 +94,19 @@ func (m RunMessage) MarshalJSON() ([]byte, error) {
 		if err == nil && m.Progress != nil {
 			err = put("progress", *m.Progress)
 		}
+		if err == nil && len(m.Path) > 0 {
+			err = put("path", m.Path)
+		}
 	case TypeEdgeStatus:
 		err = errors.Join(put("id", m.ID), put("status", m.Status))
+		if err == nil && len(m.Path) > 0 {
+			err = put("path", m.Path)
+		}
 	case TypeNodeOutput:
 		err = errors.Join(put("id", m.ID), put("handle", m.Handle), put("value", m.Value))
+		if err == nil && len(m.Path) > 0 {
+			err = put("path", m.Path)
+		}
 	case TypeRunError:
 		err = put("message", m.Message)
 	case TypeRunStart, TypeRunEnd:
@@ -120,11 +131,18 @@ var (
 )
 
 // Valid prüft die Regeln von `isRunMessage` (`src/engine/protocol.ts`): `runId` nicht leer, bekannter Typ, Pflichtfelder
-// des Typs gesetzt, Status aus der erlaubten Menge, `progress` in 0..1. Felder anderer Typen werden nicht geprüft
-// (wie zusätzliche Felder in JS).
+// des Typs gesetzt, Status aus der erlaubten Menge, `progress` in 0..1, `path` ohne leere IDs. Felder anderer Typen
+// werden nicht geprüft (wie zusätzliche Felder in JS).
 func (m RunMessage) Valid() error {
 	if m.RunID == "" {
 		return errors.New("runId fehlt")
+	}
+	if m.Type == TypeNodeStatus || m.Type == TypeEdgeStatus || m.Type == TypeNodeOutput {
+		for _, id := range m.Path {
+			if id == "" {
+				return fmt.Errorf("%s mit leerer ID in path", m.Type)
+			}
+		}
 	}
 	switch m.Type {
 	case TypeRunStart, TypeRunEnd, TypeRunError:

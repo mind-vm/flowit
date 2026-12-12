@@ -1,0 +1,150 @@
+{
+  "name": "subflow: Zyklus über Ebenen",
+  "description": "a enthält b, b enthält wieder a: Der Subflow-Node, der a ein zweites Mal öffnen würde, endet error mit cycle (ohne resolve), die äußeren Subflow-Nodes mit subflow: <id>.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "s1",
+        "type": "subflow",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "flowId": "a",
+          "label": "A"
+        }
+      }
+    ],
+    "edges": [],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "flows": {
+    "a": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "s2",
+          "type": "subflow",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "flowId": "b",
+            "label": "B"
+          }
+        }
+      ],
+      "edges": [],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    },
+    "b": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "s3",
+          "type": "subflow",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "flowId": "a",
+            "label": "A"
+          }
+        }
+      ],
+      "edges": [],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s1",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s1",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s2",
+      "status": "queued",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s2",
+      "status": "running",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s3",
+      "status": "queued",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s3",
+      "status": "running",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s3",
+      "status": "error",
+      "path": ["s1", "s2"],
+      "message": "cycle"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s2",
+      "status": "error",
+      "path": ["s1"],
+      "message": "subflow: s3"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s1",
+      "status": "error",
+      "message": "subflow: s2"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "failed: s1"
+    }
+  ]
+}

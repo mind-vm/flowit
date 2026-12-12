@@ -469,9 +469,21 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
   after that pass: loop `error` `body: <ids>`, the `done` chain is `skipped`. Pure nodes that depend (over data edges, through pure nodes)
   on `item`/`index` or on an output of a body exec node, and for `while` every pure node before `cond`, are evaluated again per pass;
   other pure nodes still once per run. Single step: every check and every body node run is one step. Stop: an unfinished loop ends `skipped`.
-- Run protocol (`RunMessage`, type exported from the core): `run.start`, `node.status { id, status, message?, progress? }`,
-  `edge.status { id, status: 'active'|'done'|'error' }`, `node.output { id, handle, value }`, `run.end`, `run.error { message }`;
-  every message has `runId`. `isRunMessage(x)` in `Flowit.plugins.engine`.
+- Subflows in the engine (FL-90): `createEngine({ nodeTypes, resolve: (flowId) => doc /* or Promise */, maxDepth: 16 })` (Go
+  `engine.WithResolver(func(ctx, flowID) (flowjson.Flow, error))`, `WithMaxDepth`). A node typed `subflow` (name from `data.op`, else
+  `node.type`) then runs its `data.flowId` document as its own level: its inputs come out of the `subflow-input` ports, the inputs of the
+  `subflow-output` ports become its outputs (pin ids as in the `subflows` plugin: one-pin port = node id, `data.pins` = pin id), the exec
+  input that fired it starts the `subflow-input` with that exec pin, and only exec outputs reached inside fire afterwards. Run `inputs`
+  apply to the root only. Status: `queued`, `running` (one step), stays `running` while its level runs but does not count as running
+  (single step: the run is `paused` while an inner node waits; every inner node is a step; `stop()` covers all levels), then outputs and
+  `done`. Errors on the subflow node: `subflow: <inner ids>` (an inner node `error`), `cycle` (flowId already opened above, A -> B -> A),
+  `max depth` (deeper than `maxDepth`, default 16, also per run `start(flow, { maxDepth })`), `missing flowId`, `resolve: <message>`.
+  Loops work inside subflows and subflow nodes inside loop bodies (rerun per pass). Without `resolve`, `subflow` is a normal host node type.
+  The `runner` plugin does not filter by `path` yet (inner node ids would color root nodes with the same id).
+- Run protocol (`RunMessage`, type exported from the core): `run.start`, `node.status { id, status, message?, progress?, path? }`,
+  `edge.status { id, status: 'active'|'done'|'error', path? }`, `node.output { id, handle, value, path? }`, `run.end`, `run.error { message }`;
+  every message has `runId`. `path` (FL-91) = ids of the subflow nodes from the root down to the level (inner levels only; root: absent;
+  never on `run.*`); `path` + `id` identifies a node/edge. `isRunMessage(x)` in `Flowit.plugins.engine`.
 - Run ID: the runner assigns `runId` itself (`crypto.randomUUID()`, fallback time + random) and sends it with every request
   `req = { runId, flow, inputs, step }`; engines and servers adopt it, so `control`/`controlUrl`/`step()` right after the start already has the
   right ID. If a server answers with its own ID (older servers), the one from its first message wins.

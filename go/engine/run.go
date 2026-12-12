@@ -54,44 +54,37 @@ type Run struct {
 	last  RunMessage
 
 	// Nur die Lauf-Goroutine:
-	g       graph
-	status  map[string]string
-	edgeSt  []string
-	values  map[int]any
-	hasVal  map[int]bool
-	dead    map[int]bool
-	left    int
-	queue   []queued
-	stopped bool
-	pending []RunMessage
-	tasks   map[int]task    // laufende Node-Aufrufe nach Token
-	nextTok int             // nächstes Token für launch
-	ran     map[string]bool // Nodes, die mindestens einmal `running` waren
-
-	// Nur Controlflow (control.go):
-	pulls   map[string]*pullState // reine Nodes: höchstens eine Auswertung je Lauf (bzw. je Durchlauf, FL-89)
-	lastOut map[string]Values     // letzte Ausgabe je Exec-Node
-	chains  int                   // Ketten (Start-Nodes), die noch laufen
-	loops   map[string]*loopInfo  // Schleifen-Nodes (FL-88)
-	looping map[string]bool       // Schleifen, deren Durchläufe gerade laufen (bei Stop `skipped`)
-	maxIter int                   // Höchstzahl der Durchläufe je Schleife
+	root     *level   // Wurzel-Ebene
+	active   []*level // Ebenen, die gerade laufen (Stop schließt sie, innere zuerst)
+	queue    []queued
+	stopped  bool
+	pending  []RunMessage
+	tasks    map[int]task // laufende Node-Aufrufe nach Token
+	nextTok  int          // nächstes Token für launch
+	maxIter  int          // Höchstzahl der Durchläufe je Schleife
+	maxDepth int          // höchste Verschachtelung der Unter-Flows
 }
 
 // queued ist ein bereiter Node in der Warteschlange: Eingänge stehen fest, k bekommt das Ergebnis. Eine Schleife
 // (loop) läuft nicht als Node-Typ, sondern in der Lauf-Goroutine; sie braucht trotzdem einen Schritt.
 type queued struct {
+	lv   *level
 	id   string
 	in   Values
+	via  string // Ziel-Handle der auslösenden Exec-Edge (Ports im Unter-Flow)
 	k    func(Values, error)
 	loop func()
 }
 
 // task ist ein laufender Node-Aufruf; k läuft in der Lauf-Goroutine, nachdem Ausgaben und Status gemeldet sind.
 type task struct {
-	id     string
-	k      func(Values, error)
-	warned bool   // Ctx.Warn wurde aufgerufen
-	warn   string // letzte Warnung
+	lv      *level
+	id      string
+	k       func(Values, error)
+	warned  bool         // Ctx.Warn wurde aufgerufen
+	warn    string       // letzte Warnung
+	counted bool         // zählt in Run.running (ein Subflow-Node nur bis zum Start seiner Ebene)
+	sub     *subflowCall // Subflow-Node: Angaben bis zum Start der Ebene
 }
 
 type evKind int
@@ -101,6 +94,7 @@ const (
 	evProgress
 	evMessage
 	evWarn
+	evResolved // Resolver eines Subflow-Nodes ist fertig (flow, err)
 )
 
 type event struct {
@@ -110,6 +104,7 @@ type event struct {
 	err      error
 	progress float64
 	text     string
+	flow     flowjson.Flow
 }
 
 // graph ist das vorbereitete Dokument eines Laufs.
@@ -163,28 +158,27 @@ func newRun(parent context.Context, e *Engine, flow flowjson.Flow, o RunOptions)
 	if id == "" {
 		id = newRunID()
 	}
-	g := newGraph(flow)
 	maxIter := e.maxIter
 	if o.MaxIterations >= 1 {
 		maxIter = o.MaxIterations
 	}
-	return &Run{
-		maxIter: maxIter,
-		id:      id, e: e, opts: o, ctx: ctx, cancel: cancel,
+	maxDepth := e.maxDepth
+	if o.MaxDepth >= 1 {
+		maxDepth = o.MaxDepth
+	}
+	r := &Run{
+		maxIter:  maxIter,
+		maxDepth: maxDepth,
+		id:       id, e: e, opts: o, ctx: ctx, cancel: cancel,
 		events:   make(chan event, 64),
 		wake:     make(chan struct{}, 1),
 		done:     make(chan struct{}),
 		logCh:    make(chan struct{}),
 		stepMode: o.Step,
-		g:        g,
-		status:   map[string]string{},
-		edgeSt:   make([]string, len(g.edges)),
-		values:   map[int]any{},
-		hasVal:   map[int]bool{},
-		dead:     map[int]bool{},
 		tasks:    map[int]task{},
-		ran:      map[string]bool{},
 	}
+	r.root = r.newLevel(flow, nil, nil, nil, r.rootEnd)
+	return r
 }
 
 // --- Öffentliche Methoden ---------------------------------------------------------------------------------------
@@ -336,8 +330,7 @@ func (r *Run) loop() {
 		}
 		r.mu.Lock()
 		if !r.ended && (r.stopReq || r.ctx.Err() != nil) {
-			r.stopped = true
-			r.finish()
+			r.stopAll()
 		} else if ev != nil {
 			r.handle(*ev)
 		}
@@ -371,33 +364,41 @@ func (r *Run) emit(m RunMessage) {
 	r.pending = append(r.pending, m)
 }
 
-func (r *Run) set(id, status string) {
-	r.status[id] = status
-	r.emit(RunMessage{Type: TypeNodeStatus, ID: id, Status: status})
+// emit (Ebene): Nachricht mit `path` der Ebene (Wurzel: ohne).
+func (l *level) emit(m RunMessage) {
+	if len(l.path) > 0 {
+		m.Path = l.path
+	}
+	l.Run.emit(m)
 }
 
-func (r *Run) setMsg(id, status, message string) {
-	r.status[id] = status
-	r.emit(RunMessage{Type: TypeNodeStatus, ID: id, Status: status, Message: message})
+func (l *level) set(id, status string) {
+	l.status[id] = status
+	l.emit(RunMessage{Type: TypeNodeStatus, ID: id, Status: status})
 }
 
-func (r *Run) edge(i int, s string) {
-	if r.edgeSt[i] == s {
+func (l *level) setMsg(id, status, message string) {
+	l.status[id] = status
+	l.emit(RunMessage{Type: TypeNodeStatus, ID: id, Status: status, Message: message})
+}
+
+func (l *level) edge(i int, s string) {
+	if l.edgeSt[i] == s {
 		return
 	}
-	r.edgeSt[i] = s
-	r.emit(RunMessage{Type: TypeEdgeStatus, ID: r.g.edges[i].ID, Status: s})
+	l.edgeSt[i] = s
+	l.emit(RunMessage{Type: TypeEdgeStatus, ID: l.g.edges[i].ID, Status: s})
 }
 
 // settle: Eingehende aktive Edges enden mit dem Ergebnis des Ziels.
-func (r *Run) settle(id string, ok bool) {
+func (l *level) settle(id string, ok bool) {
 	s := EdgeError
 	if ok {
 		s = EdgeDone
 	}
-	for _, i := range r.g.ins[id] {
-		if r.edgeSt[i] == EdgeActive {
-			r.edge(i, s)
+	for _, i := range l.g.ins[id] {
+		if l.edgeSt[i] == EdgeActive {
+			l.edge(i, s)
 		}
 	}
 }
@@ -406,37 +407,33 @@ func terminal(s string) bool {
 	return s == StatusDone || s == StatusWarning || s == StatusError || s == StatusSkipped
 }
 
-// begin: `run.start`, Zyklen prüfen, Betriebsart wählen.
+// begin: `run.start`, dann die Wurzel-Ebene.
 func (r *Run) begin() {
 	r.emit(RunMessage{Type: TypeRunStart})
-	if cyc := CycleNodes(r.g.nodes, r.g.edges); len(cyc) > 0 {
-		in := map[string]bool{}
-		for _, id := range cyc {
-			in[id] = true
-		}
-		for _, n := range r.g.nodes {
-			if in[n.ID] {
-				r.setMsg(n.ID, StatusError, "cycle")
-			}
-		}
-		sortCode(cyc)
-		r.end(RunMessage{Type: TypeRunError, Message: "cycle: " + strings.Join(cyc, ", ")})
-		return
+	r.root.start()
+}
+
+// rootEnd beendet den Lauf mit dem Ergebnis der Wurzel-Ebene.
+func (r *Run) rootEnd(res levelEnd) {
+	switch {
+	case res.cycle:
+		r.end(RunMessage{Type: TypeRunError, Message: "cycle: " + strings.Join(res.failed, ", ")})
+	case len(res.failed) > 0:
+		r.end(RunMessage{Type: TypeRunError, Message: "failed: " + strings.Join(res.failed, ", ")})
+	default:
+		r.end(RunMessage{Type: TypeRunEnd})
 	}
-	if r.g.control {
-		r.startControl()
-		return
-	}
-	r.left = len(r.g.nodes)
-	if r.left == 0 {
-		r.finish()
-		return
-	}
-	for _, n := range r.g.nodes {
-		if len(r.g.ins[n.ID]) == 0 {
-			r.ready(n.ID)
+}
+
+// stopAll bricht ab: alle laufenden Ebenen schließen (innere zuerst), Ende `run.error` mit `stopped`.
+func (r *Run) stopAll() {
+	r.stopped = true
+	for i := len(r.active) - 1; i >= 0; i-- {
+		if i < len(r.active) {
+			r.active[i].finish()
 		}
 	}
+	r.end(RunMessage{Type: TypeRunError, Message: "stopped"})
 }
 
 func (r *Run) end(m RunMessage) {
@@ -446,61 +443,61 @@ func (r *Run) end(m RunMessage) {
 	r.emit(m)
 }
 
-// finish beendet den Lauf: bei Stop laufende/wartende Nodes `skipped`; im Dataflow alle übrigen `skipped`, im
+// finish beendet die Ebene: bei Stop laufende/wartende Nodes `skipped`; im Dataflow alle übrigen `skipped`, im
 // Controlflow nur die nicht gelaufenen Exec-Nachfolger von `error`- und `skipped`-Nodes (nicht ausgelöste Exec-Nodes
-// und nicht gezogene reine Nodes erscheinen nicht im Protokoll); aktive Edges `error`; dann `run.end` oder
-// `run.error`.
-func (r *Run) finish() {
-	if r.ended {
+// und nicht gezogene reine Nodes erscheinen nicht im Protokoll); aktive Edges `error`; dann (nicht nach Stop) onEnd
+// mit den Nodes, die `error` sind.
+func (l *level) finish() {
+	if l.closed || (l.ended && !l.stopped) {
 		return
 	}
-	if r.stopped {
-		for _, n := range r.g.nodes {
-			switch r.status[n.ID] {
+	l.closed = true
+	if i := slices.Index(l.active, l); i >= 0 {
+		l.active = slices.Delete(l.active, i, i+1)
+	}
+	if l.stopped {
+		for _, n := range l.g.nodes {
+			switch l.status[n.ID] {
 			case StatusRunning:
-				r.setMsg(n.ID, StatusSkipped, "stopped")
+				l.setMsg(n.ID, StatusSkipped, "stopped")
 			case StatusQueued:
-				if r.looping[n.ID] {
-					r.setMsg(n.ID, StatusSkipped, "stopped")
+				if l.looping[n.ID] {
+					l.setMsg(n.ID, StatusSkipped, "stopped")
 				} else {
-					r.set(n.ID, StatusSkipped)
+					l.set(n.ID, StatusSkipped)
 				}
 			default:
-				if r.looping[n.ID] {
-					r.setMsg(n.ID, StatusSkipped, "stopped")
+				if l.looping[n.ID] {
+					l.setMsg(n.ID, StatusSkipped, "stopped")
 				}
 			}
 		}
 	}
-	if r.g.control {
-		r.skipExecSuccessors()
+	if l.g.control {
+		l.skipExecSuccessors()
 	} else {
-		for _, n := range r.g.nodes {
-			if !terminal(r.status[n.ID]) {
-				r.set(n.ID, StatusSkipped)
+		for _, n := range l.g.nodes {
+			if !terminal(l.status[n.ID]) {
+				l.set(n.ID, StatusSkipped)
 			}
 		}
 	}
-	for i := range r.g.edges {
-		if r.edgeSt[i] == EdgeActive {
-			r.edge(i, EdgeError)
+	for i := range l.g.edges {
+		if l.edgeSt[i] == EdgeActive {
+			l.edge(i, EdgeError)
 		}
 	}
+	if l.stopped {
+		return
+	}
 	var failed []string
-	for _, n := range r.g.nodes {
-		if r.status[n.ID] == StatusError {
+	for _, n := range l.g.nodes {
+		if l.status[n.ID] == StatusError {
 			failed = append(failed, n.ID)
 		}
 	}
-	switch {
-	case r.stopped:
-		r.end(RunMessage{Type: TypeRunError, Message: "stopped"})
-	case len(failed) > 0:
-		sortCode(failed)
-		r.end(RunMessage{Type: TypeRunError, Message: "failed: " + strings.Join(failed, ", ")})
-	default:
-		r.end(RunMessage{Type: TypeRunEnd})
-	}
+	sortCode(failed)
+	l.onEnd(levelEnd{failed: failed, out: l.portVals, fired: l.fired})
 }
 
 // pump startet bereite Nodes (im Einzelschritt nur so viele, wie Schritte offen sind).
@@ -518,30 +515,43 @@ func (r *Run) pump() {
 			q.loop()
 			continue
 		}
-		r.launch(q)
+		q.lv.launch(q)
 	}
 }
 
 // enqueue stellt einen Node mit feststehenden Eingängen in die Warteschlange (der Status `queued` ist schon gemeldet);
-// pump startet ihn, im Einzelschritt erst mit einem Schritt. k bekommt das Ergebnis.
-func (r *Run) enqueue(id string, in Values, k func(Values, error)) {
-	r.queue = append(r.queue, queued{id: id, in: in, k: k})
+// pump startet ihn, im Einzelschritt erst mit einem Schritt. k bekommt das Ergebnis; via ist das Ziel-Handle der
+// auslösenden Exec-Edge (sonst leer).
+func (l *level) enqueue(id string, in Values, via string, k func(Values, error)) {
+	l.queue = append(l.queue, queued{lv: l, id: id, in: in, via: via, k: k})
 }
 
 // launch setzt einen Node auf `running` und führt seinen Typ in einer eigenen Goroutine aus. Jeder Aufruf bekommt ein
-// eigenes Token, damit ein Exec-Node, den zwei Ketten auslösen, zweimal laufen kann.
-func (r *Run) launch(q queued) {
+// eigenes Token, damit ein Exec-Node, den zwei Ketten auslösen, zweimal laufen kann. Ports im Unter-Flow und
+// Subflow-Nodes (mit Resolver) sind eingebaut (subflow.go).
+func (l *level) launch(q queued) {
 	id, in := q.id, q.in
-	node := r.g.byID[id]
-	tok := r.nextTok
-	r.nextTok++
-	r.tasks[tok] = task{id: id, k: q.k}
-	r.ran[id] = true
-	r.running++
-	r.set(id, StatusRunning)
-	name := r.e.typeOf(*node)
-	t := r.e.types[name]
-	ctx := nodeCtx{r: r, node: node, tok: tok}
+	node := l.g.byID[id]
+	tok := l.nextTok
+	l.nextTok++
+	l.tasks[tok] = task{lv: l, id: id, k: q.k, counted: true}
+	l.ran[id] = true
+	l.running++
+	l.set(id, StatusRunning)
+	name := l.e.typeOf(*node)
+	switch {
+	case l.port != nil && node.Type == SubflowInput:
+		l.reply(tok, l.portIn(node), nil)
+		return
+	case l.port != nil && node.Type == SubflowOutput:
+		l.reply(tok, l.portOut(node, in, q.via), nil)
+		return
+	case name == Subflow && l.e.resolver != nil:
+		l.startSubflow(tok, node, in, q.via)
+		return
+	}
+	t := l.e.types[name]
+	ctx := nodeCtx{r: l.Run, node: node, tok: tok}
 	go func() {
 		var out Values
 		var err error
@@ -550,14 +560,16 @@ func (r *Run) launch(q queued) {
 		} else {
 			out, err = call(t, ctx, in)
 		}
-		r.send(event{kind: evResult, tok: tok, out: out, err: err})
+		l.send(event{kind: evResult, tok: tok, out: out, err: err})
 	}()
 }
 
-// handle verarbeitet ein Ereignis eines Node-Aufrufs. Ergebnis: Fehler → `error` (Meldung = Fehlertext); sonst
-// `node.output` je Daten-Ausgang (nach Handle sortiert, Exec-Ausgänge nie), `done` (nach Ctx.Warn `warning` mit der
-// letzten Warnung als `message`); danach eingehende aktive Edges abschließen (`done` auch bei `warning`) und die
-// Fortsetzung der Betriebsart aufrufen.
+// reply meldet ein Ergebnis, das schon feststeht, wie das eines Node-Typs (über die Ereignisschleife).
+func (l *level) reply(tok int, out Values, err error) {
+	go l.send(event{kind: evResult, tok: tok, out: out, err: err})
+}
+
+// handle verarbeitet ein Ereignis eines Node-Aufrufs.
 func (r *Run) handle(ev event) {
 	t, ok := r.tasks[ev.tok]
 	if r.ended || !ok {
@@ -566,116 +578,128 @@ func (r *Run) handle(ev event) {
 	switch ev.kind {
 	case evProgress:
 		p := ev.progress
-		r.status[t.id] = StatusRunning
-		r.emit(RunMessage{Type: TypeNodeStatus, ID: t.id, Status: StatusRunning, Progress: &p})
+		t.lv.status[t.id] = StatusRunning
+		t.lv.emit(RunMessage{Type: TypeNodeStatus, ID: t.id, Status: StatusRunning, Progress: &p})
 	case evMessage:
-		r.setMsg(t.id, StatusRunning, ev.text)
+		t.lv.setMsg(t.id, StatusRunning, ev.text)
 	case evWarn:
 		t.warned, t.warn = true, ev.text
 		r.tasks[ev.tok] = t
+	case evResolved:
+		t.lv.resolved(ev.tok, ev.flow, ev.err)
 	case evResult:
-		delete(r.tasks, ev.tok)
-		r.running--
-		id := t.id
-		if ev.err != nil {
-			r.setMsg(id, StatusError, ev.err.Error())
-			r.settle(id, false)
-			t.k(nil, ev.err)
-			return
-		}
-		exec := r.g.pins[id].Out
-		handles := make([]string, 0, len(ev.out))
-		for h := range ev.out {
-			if !contains(exec, h) {
-				handles = append(handles, h)
-			}
-		}
-		sortCode(handles)
-		for _, h := range handles {
-			r.emit(RunMessage{Type: TypeNodeOutput, ID: id, Handle: h, Value: ev.out[h]})
-		}
-		if t.warned {
-			r.setMsg(id, StatusWarning, t.warn)
-		} else {
-			r.set(id, StatusDone)
-		}
-		r.settle(id, true)
-		t.k(ev.out, nil)
+		t.lv.result(ev.tok, ev.out, ev.err)
 	}
+}
+
+// result beendet einen Node-Aufruf: Fehler → `error` (Meldung = Fehlertext); sonst `node.output` je Daten-Ausgang
+// (nach Handle sortiert, Exec-Ausgänge nie), `done` (nach Ctx.Warn `warning` mit der letzten Warnung als `message`);
+// danach eingehende aktive Edges abschließen (`done` auch bei `warning`) und die Fortsetzung der Betriebsart aufrufen.
+func (l *level) result(tok int, out Values, err error) {
+	t := l.tasks[tok]
+	delete(l.tasks, tok)
+	if t.counted {
+		l.running--
+	}
+	id := t.id
+	if err != nil {
+		l.setMsg(id, StatusError, err.Error())
+		l.settle(id, false)
+		t.k(nil, err)
+		return
+	}
+	exec := l.g.pins[id].Out
+	handles := make([]string, 0, len(out))
+	for h := range out {
+		if !contains(exec, h) {
+			handles = append(handles, h)
+		}
+	}
+	sortCode(handles)
+	for _, h := range handles {
+		l.emit(RunMessage{Type: TypeNodeOutput, ID: id, Handle: h, Value: out[h]})
+	}
+	if t.warned {
+		l.setMsg(id, StatusWarning, t.warn)
+	} else {
+		l.set(id, StatusDone)
+	}
+	l.settle(id, true)
+	t.k(out, nil)
 }
 
 // --- Dataflow ---------------------------------------------------------------------------------------------------
 
-func (r *Run) fin() {
-	r.left--
-	if r.left == 0 {
-		r.finish()
+func (l *level) fin() {
+	l.left--
+	if l.left == 0 {
+		l.finish()
 	}
 }
 
 // ready stellt einen Node in die Warteschlange (`queued`); die Eingänge stehen jetzt fest.
-func (r *Run) ready(id string) {
-	if _, seen := r.status[id]; seen {
+func (l *level) ready(id string) {
+	if _, seen := l.status[id]; seen {
 		return
 	}
-	r.set(id, StatusQueued)
-	r.enqueue(id, r.gather(id, r.edgeValue), func(out Values, _ error) {
+	l.set(id, StatusQueued)
+	l.enqueue(id, l.gather(id, l.edgeValue), "", func(out Values, _ error) {
 		// Fehler: out ist nil, alle Ausgänge fehlen, die Ziele werden `skipped`.
-		r.distribute(id, out)
-		r.fin()
+		l.distribute(id, out)
+		l.fin()
 	})
 }
 
 // edgeValue ist der Wert einer Edge im Dataflow.
-func (r *Run) edgeValue(i int) (any, bool) {
-	return r.values[i], r.hasVal[i]
+func (l *level) edgeValue(i int) (any, bool) {
+	return l.values[i], l.hasVal[i]
 }
 
-func (r *Run) skip(id string) {
-	if _, seen := r.status[id]; seen {
+func (l *level) skip(id string) {
+	if _, seen := l.status[id]; seen {
 		return
 	}
-	r.set(id, StatusSkipped)
-	r.settle(id, false)
-	r.distribute(id, nil)
-	r.fin()
+	l.set(id, StatusSkipped)
+	l.settle(id, false)
+	l.distribute(id, nil)
+	l.fin()
 }
 
 // distribute verteilt die Ausgänge eines beendeten Nodes: Wert → Edge `active`, sonst ist die Edge tot; danach werden
 // die Ziele in Dokumentreihenfolge geprüft (ein toter Eingang → `skipped`, alle Eingänge da → `queued`).
-func (r *Run) distribute(id string, out Values) {
-	list := r.g.outs[id]
+func (l *level) distribute(id string, out Values) {
+	list := l.g.outs[id]
 	for _, i := range list {
-		v, ok := out[r.g.edges[i].SourceHandle]
+		v, ok := out[l.g.edges[i].SourceHandle]
 		if !ok {
-			r.dead[i] = true
+			l.dead[i] = true
 			continue
 		}
-		r.values[i] = v
-		r.hasVal[i] = true
-		r.edge(i, EdgeActive)
+		l.values[i] = v
+		l.hasVal[i] = true
+		l.edge(i, EdgeActive)
 	}
 	var targets []string
 	seen := map[string]bool{}
 	for _, i := range list {
-		t := r.g.edges[i].Target
+		t := l.g.edges[i].Target
 		if !seen[t] {
 			seen[t] = true
 			targets = append(targets, t)
 		}
 	}
-	slices.SortStableFunc(targets, func(a, b string) int { return r.g.order[a] - r.g.order[b] })
+	slices.SortStableFunc(targets, func(a, b string) int { return l.g.order[a] - l.g.order[b] })
 	for _, t := range targets {
 		anyDead, all := false, true
-		for _, i := range r.g.ins[t] {
-			anyDead = anyDead || r.dead[i]
-			all = all && r.hasVal[i]
+		for _, i := range l.g.ins[t] {
+			anyDead = anyDead || l.dead[i]
+			all = all && l.hasVal[i]
 		}
 		switch {
 		case anyDead:
-			r.skip(t)
+			l.skip(t)
 		case all:
-			r.ready(t)
+			l.ready(t)
 		}
 	}
 }
@@ -683,29 +707,31 @@ func (r *Run) distribute(id string, out Values) {
 // gather setzt die Eingänge zusammen: Inline-Werte `data.values`, dann Lauf-Eingaben, dann Edge-Werte am Ziel-Handle;
 // mehrere Edges mit Wert auf denselben Eingang ergeben ein Array in Dokumentreihenfolge der Edges. value liefert den
 // Wert einer eingehenden Edge (Index in g.edges) oder false, wenn sie keinen trägt.
-func (r *Run) gather(id string, value func(int) (any, bool)) Values {
+func (l *level) gather(id string, value func(int) (any, bool)) Values {
 	in := Values{}
-	if vals, ok := r.g.byID[id].Data["values"].(map[string]any); ok {
+	if vals, ok := l.g.byID[id].Data["values"].(map[string]any); ok {
 		for k, v := range vals {
 			in[k] = v
 		}
 	}
-	for k, v := range r.opts.Inputs[id] {
-		in[k] = v
+	if l.port == nil { // Lauf-Eingaben nur auf der Wurzel
+		for k, v := range l.opts.Inputs[id] {
+			in[k] = v
+		}
 	}
 	var list []int
 	var vals []any
 	count := map[string]int{}
-	for _, i := range r.g.ins[id] {
+	for _, i := range l.g.ins[id] {
 		if v, ok := value(i); ok {
 			list = append(list, i)
 			vals = append(vals, v)
-			count[r.g.edges[i].TargetHandle]++
+			count[l.g.edges[i].TargetHandle]++
 		}
 	}
 	arrays := map[string][]any{}
 	for j, i := range list {
-		h := r.g.edges[i].TargetHandle
+		h := l.g.edges[i].TargetHandle
 		if count[h] > 1 {
 			arrays[h] = append(arrays[h], vals[j])
 			in[h] = arrays[h]

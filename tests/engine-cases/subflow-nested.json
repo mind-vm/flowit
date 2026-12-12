@@ -1,0 +1,542 @@
+{
+  "name": "subflow: zwei Ebenen verschachtelt",
+  "description": "Unter-Flow im Unter-Flow: path hat zwei Einträge; beide Unter-Flows benutzen dieselben Node-IDs (x, y), die Ebenen bleiben über path getrennt.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "a",
+        "type": "default",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "values": {
+            "value": 4
+          }
+        }
+      },
+      {
+        "id": "s1",
+        "type": "subflow",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "flowId": "outer",
+          "label": "Außen",
+          "pins": [
+            {
+              "id": "x",
+              "kind": "target",
+              "dataType": "number"
+            },
+            {
+              "id": "y",
+              "kind": "source",
+              "dataType": "number"
+            }
+          ]
+        }
+      },
+      {
+        "id": "fin",
+        "type": "default",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "add",
+          "values": {
+            "k": 1
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "a",
+        "sourceHandle": "out",
+        "target": "s1",
+        "targetHandle": "x"
+      },
+      {
+        "id": "e2",
+        "source": "s1",
+        "sourceHandle": "y",
+        "target": "fin",
+        "targetHandle": "in"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "flows": {
+    "outer": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "x",
+          "type": "subflow-input",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "dataType": "number"
+          }
+        },
+        {
+          "id": "s2",
+          "type": "subflow",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "flowId": "inner",
+            "label": "Innen",
+            "pins": [
+              {
+                "id": "x",
+                "kind": "target",
+                "dataType": "number"
+              },
+              {
+                "id": "y",
+                "kind": "source",
+                "dataType": "number"
+              }
+            ]
+          }
+        },
+        {
+          "id": "y",
+          "type": "subflow-output",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "dataType": "number"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "source": "x",
+          "sourceHandle": "out",
+          "target": "s2",
+          "targetHandle": "x"
+        },
+        {
+          "id": "e2",
+          "source": "s2",
+          "sourceHandle": "y",
+          "target": "y",
+          "targetHandle": "in"
+        }
+      ],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    },
+    "inner": {
+      "version": 1,
+      "nodes": [
+        {
+          "id": "x",
+          "type": "subflow-input",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "dataType": "number"
+          }
+        },
+        {
+          "id": "dbl",
+          "type": "default",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "op": "mul",
+            "values": {
+              "k": 2
+            }
+          }
+        },
+        {
+          "id": "y",
+          "type": "subflow-output",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "dataType": "number"
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "source": "x",
+          "sourceHandle": "out",
+          "target": "dbl",
+          "targetHandle": "in"
+        },
+        {
+          "id": "e2",
+          "source": "dbl",
+          "sourceHandle": "out",
+          "target": "y",
+          "targetHandle": "in"
+        }
+      ],
+      "viewport": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1
+      }
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "a",
+      "handle": "out",
+      "value": 4
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "a",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s1",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s1",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "queued",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "running",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "x",
+      "handle": "out",
+      "value": 4,
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "done",
+      "path": ["s1"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "active",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s2",
+      "status": "queued",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s2",
+      "status": "running",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "queued",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "running",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "x",
+      "handle": "out",
+      "value": 4,
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "x",
+      "status": "done",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "active",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "dbl",
+      "status": "queued",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "dbl",
+      "status": "running",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "dbl",
+      "handle": "out",
+      "value": 8,
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "dbl",
+      "status": "done",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "done",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "active",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "queued",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "running",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "done",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "done",
+      "path": ["s1", "s2"]
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "s2",
+      "handle": "y",
+      "value": 8,
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s2",
+      "status": "done",
+      "path": ["s1"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "done",
+      "path": ["s1"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "active",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "queued",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "running",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "y",
+      "status": "done",
+      "path": ["s1"]
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "done",
+      "path": ["s1"]
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "s1",
+      "handle": "y",
+      "value": 8
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "s1",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e1",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "fin",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "fin",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "fin",
+      "handle": "out",
+      "value": 9
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "fin",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "e2",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

@@ -105,7 +105,8 @@ func main() {
 Warnung; jede Warnung zusätzlich an `OnLog` mit den Argumenten `"warning", text`; siehe
 [Warnungen](runner.md#warnungen); ab `go/engine` v0.2.0). `RunOptions`: `Inputs`, `Step`, `RunID` (vorgegebene Lauf-ID; leer:
 zufällig), `OnMessage` (Callback in Protokollreihenfolge statt Kanal), `OnLog`, `MaxIterations` (Grenze je Schleife für
-diesen Lauf; < 1: Wert der Engine). `Run`: `ID()`, `Messages()`,
+diesen Lauf; < 1: Wert der Engine), `MaxDepth` (Verschachtelung der Unter-Flows für diesen Lauf; < 1: Wert der
+Engine). `Run`: `ID()`, `Messages()`,
 `History()`, `State()` (`idle`, `running`, `paused`), `Stop()`, `Step()`, `Resume()`, `Done()`, `Wait()`.
 
 Unabhängige Nodes und Ketten laufen parallel (eine Goroutine je Aufruf); die Reihenfolge der Nachrichten ist so streng,
@@ -123,6 +124,30 @@ auch `[]string` aus einem Node-Typ). Grenze je Schleife: `engine.New(types, engi
 ```go
 e := engine.New(types, engine.WithMaxIterations(1000))
 run := e.Start(ctx, flow, engine.RunOptions{MaxIterations: 50}) // dieser Lauf: höchstens 50 Durchläufe je Schleife
+```
+
+**Unter-Flows** (ab `go/engine` v0.2.0, FL-90/FL-91): Mit `engine.WithResolver` führt die Engine Nodes vom Typ
+`subflow` (`engine.Subflow`) selbst aus: Der `Resolver` (`func(ctx context.Context, flowID string) (flowjson.Flow,
+error)`, eigene Goroutine, `ctx` endet bei Stop) liefert das Dokument zu `data.flowId`, der Unter-Flow läuft als eigene
+Ebene. Ports `subflow-input`/`subflow-output` sind dort eingebaut (Pins wie im Plugin `subflows`, `engine.SubflowPorts`).
+Nachrichten innerer Ebenen tragen `RunMessage.Path` (JSON `path`, IDs der Subflow-Nodes von der Wurzel; Wurzel: leer und
+nicht geschrieben). Verschachtelung höchstens `engine.WithMaxDepth(n)` bzw. `RunOptions.MaxDepth`, Default
+`engine.MaxDepth` (16); darüber `error` `max depth`. Weitere Meldungen am Subflow-Node: `missing flowId`, `cycle`
+(Zyklus über Ebenen), `resolve: <Fehler>`, `subflow: <innere IDs>`. Ohne Resolver ist `subflow` ein gewöhnlicher
+Node-Typ. Semantik (Status des Subflow-Nodes, Exec, Einzelschritt und Stop über Ebenen): [Subflows](runner.md#subflows).
+Die Pakete `sse` und `ws` reichen `path` unverändert durch.
+
+```go
+e := engine.New(types,
+	engine.WithResolver(func(ctx context.Context, flowID string) (flowjson.Flow, error) {
+		b, err := os.ReadFile(filepath.Join("flows", filepath.Base(flowID)+".json"))
+		if err != nil {
+			return flowjson.Flow{}, err
+		}
+		return flowjson.Parse(b)
+	}),
+	engine.WithMaxDepth(8),
+)
 ```
 
 ## SSE-Handler einhängen

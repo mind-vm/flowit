@@ -106,33 +106,33 @@ func loopDeps(g graph, loop string, whileLoop bool) []string {
 }
 
 // fresh vergisst die gemerkten Ergebnisse der reinen Nodes, die vom Durchlauf der Schleife id abhängen.
-func (r *Run) fresh(id string) {
-	if lp := r.loops[id]; lp != nil {
+func (l *level) fresh(id string) {
+	if lp := l.loops[id]; lp != nil {
 		for _, d := range lp.deps {
-			delete(r.pulls, d)
+			delete(l.pulls, d)
 		}
 	}
 }
 
 // startLoop beginnt eine Schleife: Status `queued`, die Eingänge der ersten Prüfung sind gezogen.
-func (r *Run) startLoop(id, kind string, in Values, k func([]string)) {
-	r.looping[id] = true
-	r.loopEnqueue(&loopRun{id: id, kind: kind, in: in, k: k})
+func (l *level) startLoop(id, kind string, in Values, k func([]string)) {
+	l.looping[id] = true
+	l.loopEnqueue(&loopRun{id: id, kind: kind, in: in, k: k})
 }
 
 // loopEnqueue stellt die nächste Prüfung in die Warteschlange (im Einzelschritt ein Schritt).
-func (r *Run) loopEnqueue(st *loopRun) {
-	r.queue = append(r.queue, queued{id: st.id, loop: func() { r.loopCheck(st) }})
+func (l *level) loopEnqueue(st *loopRun) {
+	l.queue = append(l.queue, queued{lv: l, id: st.id, loop: func() { l.loopCheck(st) }})
 }
 
 // loopCheck ist eine Prüfung: `running`, dann Ende der Schleife oder `done` und Durchlauf über `body`.
-func (r *Run) loopCheck(st *loopRun) {
-	if r.ended {
+func (l *level) loopCheck(st *loopRun) {
+	if l.ended {
 		return
 	}
 	id := st.id
-	r.ran[id] = true
-	r.set(id, StatusRunning)
+	l.ran[id] = true
+	l.set(id, StatusRunning)
 	if len(st.failed) > 0 {
 		seen := map[string]bool{}
 		var ids []string
@@ -143,98 +143,98 @@ func (r *Run) loopCheck(st *loopRun) {
 			}
 		}
 		sortCode(ids)
-		r.loopEnd(st, StatusError, "body: "+strings.Join(ids, ", "))
+		l.loopEnd(st, StatusError, "body: "+strings.Join(ids, ", "))
 		return
 	}
 	if st.kind == LoopForEach {
 		if st.n == 0 {
 			items, ok := toList(st.in["items"])
 			if !ok {
-				r.loopEnd(st, StatusError, "items is not an array")
+				l.loopEnd(st, StatusError, "items is not an array")
 				return
 			}
-			if len(items) > r.maxIter {
-				r.loopEnd(st, StatusError, "max iterations")
+			if len(items) > l.maxIter {
+				l.loopEnd(st, StatusError, "max iterations")
 				return
 			}
 			st.items = items
 		}
 		if st.n >= len(st.items) {
-			r.loopEnd(st, StatusDone, "")
+			l.loopEnd(st, StatusDone, "")
 			return
 		}
-		r.fresh(id)
+		l.fresh(id)
 		out := Values{"index": float64(st.n), "item": st.items[st.n]}
-		r.emit(RunMessage{Type: TypeNodeOutput, ID: id, Handle: "index", Value: out["index"]})
-		r.emit(RunMessage{Type: TypeNodeOutput, ID: id, Handle: "item", Value: out["item"]})
-		r.lastOut[id] = out
+		l.emit(RunMessage{Type: TypeNodeOutput, ID: id, Handle: "index", Value: out["index"]})
+		l.emit(RunMessage{Type: TypeNodeOutput, ID: id, Handle: "item", Value: out["item"]})
+		l.lastOut[id] = out
 	} else {
 		if !truthy(st.in["cond"]) {
-			r.loopEnd(st, StatusDone, "")
+			l.loopEnd(st, StatusDone, "")
 			return
 		}
-		if st.n >= r.maxIter {
-			r.loopEnd(st, StatusError, "max iterations")
+		if st.n >= l.maxIter {
+			l.loopEnd(st, StatusError, "max iterations")
 			return
 		}
 	}
-	r.set(id, StatusDone)
-	r.fireEach(r.execOuts(id, "body"), nil, func(failed []string) {
-		if r.ended {
+	l.set(id, StatusDone)
+	l.fireEach(l.execOuts(id, "body"), nil, func(failed []string) {
+		if l.ended {
 			return
 		}
 		st.failed = failed
 		st.n++
-		r.loopNext(st)
+		l.loopNext(st)
 	})
 }
 
 // loopNext bereitet die nächste Prüfung vor: `queued`, bei while `cond` neu ziehen (nicht nach einem Fehler im Körper).
-func (r *Run) loopNext(st *loopRun) {
-	r.set(st.id, StatusQueued)
+func (l *level) loopNext(st *loopRun) {
+	l.set(st.id, StatusQueued)
 	if st.kind != LoopWhile || len(st.failed) > 0 {
-		r.loopEnqueue(st)
+		l.loopEnqueue(st)
 		return
 	}
-	r.fresh(st.id)
-	r.pullInputs(st.id, func(in Values, ok bool) {
-		if r.ended {
+	l.fresh(st.id)
+	l.pullInputs(st.id, func(in Values, ok bool) {
+		if l.ended {
 			return
 		}
 		if !ok {
-			r.loopEnd(st, StatusSkipped, "")
+			l.loopEnd(st, StatusSkipped, "")
 			return
 		}
 		st.in = in
-		r.loopEnqueue(st)
+		l.loopEnqueue(st)
 	})
 }
 
 // loopEnd beendet die Schleife: Status, eingehende Edges, bei `done` die Kette am Pin `done`.
-func (r *Run) loopEnd(st *loopRun, status, msg string) {
-	delete(r.looping, st.id)
+func (l *level) loopEnd(st *loopRun, status, msg string) {
+	delete(l.looping, st.id)
 	if msg != "" {
-		r.setMsg(st.id, status, msg)
+		l.setMsg(st.id, status, msg)
 	} else {
-		r.set(st.id, status)
+		l.set(st.id, status)
 	}
-	r.settle(st.id, status == StatusDone)
+	l.settle(st.id, status == StatusDone)
 	if status == StatusDone {
-		r.fireEach(r.execOuts(st.id, "done"), nil, st.k)
+		l.fireEach(l.execOuts(st.id, "done"), nil, st.k)
 		return
 	}
 	st.k([]string{st.id})
 }
 
 // execOuts: Exec-Edges am Ausgang pin von id (Dokumentreihenfolge).
-func (r *Run) execOuts(id, pin string) []int {
-	var l []int
-	for _, i := range r.g.outs[id] {
-		if r.g.edges[i].SourceHandle == pin && r.isExec(i) {
-			l = append(l, i)
+func (l *level) execOuts(id, pin string) []int {
+	var list []int
+	for _, i := range l.g.outs[id] {
+		if l.g.edges[i].SourceHandle == pin && l.isExec(i) {
+			list = append(list, i)
 		}
 	}
-	return l
+	return list
 }
 
 // truthy entspricht JS-Truthiness auf JSON-Werten: false, 0, NaN, "", nil und fehlend sind falsch.

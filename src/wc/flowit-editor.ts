@@ -12,7 +12,13 @@
 import type { EngineInputs, EngineNodeType } from '../engine/engine.ts';
 import { createFlow } from '../flow.ts';
 import type { ExportApi } from '../plugins/export/index.ts';
-import type { LocalEngine, RunnerPlugin, RunnerState, RunResult } from '../plugins/runner/index.ts';
+import type {
+  LocalEngine,
+  RunnerPlugin,
+  RunnerState,
+  RunOutputs,
+  RunResult,
+} from '../plugins/runner/index.ts';
 import type { StatusApi } from '../plugins/status/index.ts';
 import type { SubflowsOptions, SubflowsPlugin } from '../plugins/subflows/index.ts';
 import type {
@@ -288,6 +294,14 @@ export class FlowitEditorElement extends HTMLElement {
   /** `idle`, `running` oder `paused`; `idle` ohne Plugin. */
   get runState(): RunnerState {
     return this.#runner?.state ?? 'idle';
+  }
+  /** Ausgaben des letzten Laufs auf der Start-Ebene (Node-ID -> Pin -> Wert); `{}` ohne Plugin. */
+  get runOutputs(): RunOutputs {
+    return this.#runner?.outputs ?? {};
+  }
+  /** Ausgaben einer Ebene, `path` = IDs der Subflow-Nodes wie im Laufprotokoll (`[]` = Start-Ebene); `{}` ohne Plugin. */
+  outputsAt(path?: readonly string[]): RunOutputs {
+    return this.#runner?.outputsAt(path) ?? {};
   }
   #noRunner(): Promise<RunResult> {
     return Promise.reject(new Error('[flowit] <flowit-editor>: Plugin "runner" fehlt'));

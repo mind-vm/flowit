@@ -344,7 +344,9 @@ Host per Property `engineNodeTypes` (Funktionen); sie wird bei jedem Lauf gelese
 
 Mit dem Token `subflows` führt `{ "runner": { "resolve": true } }` Subflow-Nodes in der Engine aus (über
 `subflowResolver.resolve`, auch für Server-Transporte als `flow.flows`); ohne die Option läuft ein Node-Typ `subflow` aus
-`engineNodeTypes` wie bisher. Am Element: `run(inputs?)`, `step(inputs?)`, `stop()`, `runState`. Mit Server statt lokaler Engine:
+`engineNodeTypes` wie bisher. Am Element: `run(inputs?)`, `step(inputs?)`, `stop()`, `runState`, `runOutputs` (wie
+`outputs`, Start-Ebene) und `outputsAt(path)` (wie oben, z. B. `ed.outputsAt(['s'])` für den Unter-Flow des
+Subflow-Nodes `s`); ohne das Plugin liefern beide `{}`. Mit Server statt lokaler Engine:
 `{ "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }`
 (dann wird `engine` nicht geladen). Stopp, Einzelschritt und Weiter gehen per POST an `controlUrl`, ganz ohne
 JavaScript-Funktion (seit 0.5.1; vorher brauchte SSE dafür `control`). Demos: `examples/web-component/subflows-runner.html`

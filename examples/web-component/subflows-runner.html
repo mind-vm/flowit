@@ -54,6 +54,36 @@
         <h2 class="h4 mt-3">Events am Element</h2>
         <pre id="log" class="small" aria-live="off"></pre>
 
+        <h2 class="h4 mt-4">Unter-Flow in der Engine ausführen</h2>
+        <p class="text-secondary">
+          <code>{ "runner": { "resolve": true } }</code> in <code>data-plugin-options</code>: Die Engine lädt „Verdreifachen“
+          über <code>subflowResolver.resolve</code> und führt ihn als eigene Ebene aus. <code>runOutputs</code> enthält die
+          Start-Ebene, <code>outputsAt(['s'])</code> die Ausgaben im Unter-Flow.
+        </p>
+        <div class="mb-2 d-flex flex-wrap gap-2 align-items-center">
+          <button type="button" class="btn btn-primary" id="sf-run">Ausführen</button>
+          <span class="text-secondary">Start-Ebene: <strong id="sf-root">–</strong></span>
+          <span class="text-secondary">Unter-Flow: <strong id="sf-inner">–</strong></span>
+        </div>
+        <flowit-editor id="sf" fit-view aria-label="Ablauf mit ausgeführtem Unter-Flow" plugins="controls subflows runner" height="260px">
+          <script type="application/json">
+            {
+              "version": 1,
+              "nodes": [
+                { "id": "a", "type": "default", "position": { "x": 0, "y": 40 }, "data": { "label": "Sieben", "op": "seven" } },
+                { "id": "s", "type": "subflow", "position": { "x": 220, "y": 40 }, "data": { "flowId": "triple", "label": "Verdreifachen", "pins": [{ "id": "x", "kind": "target", "label": "x" }, { "id": "y", "kind": "source", "label": "y" }] } },
+                { "id": "c", "type": "default", "position": { "x": 440, "y": 40 }, "data": { "label": "Ausgabe", "op": "show" } }
+              ],
+              "edges": [
+                { "id": "as", "source": "a", "sourceHandle": "out", "target": "s", "targetHandle": "x" },
+                { "id": "sc", "source": "s", "sourceHandle": "y", "target": "c", "targetHandle": "in" }
+              ],
+              "viewport": { "x": 0, "y": 0, "zoom": 1 }
+            }
+          </script>
+          <script type="application/json" data-plugin-options>{ "runner": { "resolve": true, "outputBadge": true } }</script>
+        </flowit-editor>
+
         <h2 class="h4 mt-4">Blueprint mit Palette</h2>
         <p class="text-secondary">
           <code>&lt;flowit-editor blueprint reconnect-to-empty="palette"&gt;</code>, Vorlagen in
@@ -155,6 +185,29 @@
       $('step').addEventListener('click', () => ed.step());
       $('stop').addEventListener('click', () => ed.stop());
       $('enter').addEventListener('click', () => ed.enterSubflow('calc'));
+
+      // Unter-Flow in der Engine (Runner-Option `resolve: true`): Ausgaben je Ebene am Element.
+      const sf = $('sf');
+      const triple = {
+        version: 1,
+        nodes: [
+          { id: 'x', type: 'subflow-input', position: { x: 0, y: 0 }, data: { label: 'x' } },
+          { id: 'mul', type: 'default', position: { x: 200, y: 0 }, data: { label: 'Mal drei', op: 'triple' } },
+          { id: 'y', type: 'subflow-output', position: { x: 400, y: 0 }, data: { label: 'y' } },
+        ],
+        edges: [
+          { id: 'e1', source: 'x', sourceHandle: 'out', target: 'mul', targetHandle: 'in' },
+          { id: 'e2', source: 'mul', sourceHandle: 'out', target: 'y', targetHandle: 'in' },
+        ],
+        viewport: { x: 0, y: 0, zoom: 1 },
+      };
+      sf.subflowResolver = { resolve: (flowId) => (flowId === 'triple' ? structuredClone(triple) : undefined) };
+      sf.engineNodeTypes = { seven: () => 7, triple: ({ in: x }) => x * 3, show: ({ in: x }) => x };
+      $('sf-run').addEventListener('click', async () => {
+        const r = await sf.run();
+        $('sf-root').textContent = r.ok ? `c = ${sf.runOutputs.c?.out}` : r.error;
+        $('sf-inner').textContent = `mul = ${sf.outputsAt(['s']).mul?.out}`;
+      });
       $('leave').addEventListener('click', () => ed.leaveSubflow());
     </script>
   </body>

@@ -5,6 +5,11 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## Unveröffentlicht
 
+### Neu
+- Web Component: `runOutputs` (Ausgaben der Start-Ebene, wie Runner `outputs`) und `outputsAt(path)` (Ausgaben einer
+  Ebene im Unter-Flow, z. B. `el.outputsAt(['s'])`) am Element; ohne Token `runner` je `{}`. Demo
+  `examples/web-component/subflows-runner.html` um einen Lauf mit `resolve: true` erweitert.
+
 ### Go (go/engine)
 - `go/engine`: Feld `Resolver engine.Resolver` in `sse.Request` (gesetzt in `Source`/`Prepare`, geht als
   `RunOptions.Resolver` an den Lauf) und `engine.TakeBundle(&flow)`: macht aus dem mitgeschickten Bündel `flow.flows`

@@ -101,30 +101,39 @@ export function subflowNodeType(
 }
 
 /** Node-Typen `subflow-input` (Pins rechts, Quelle) und `subflow-output` (Pins links, Ziel). */
-export function portNodeType(type: string, t: Translate): NodeType<SubflowPortData> {
+export function portNodeType(
+  type: string,
+  t: Translate,
+): NodeType<SubflowPortData> & { exportTitle(n: Readonly<FlowNode>): string } {
   const input = type === INPUT;
+  // Die Zeile traegt den Pin-Namen wie am Subflow-Node; ein Pin ohne Namen zeigt seinen Typ. Kopf: ein Pin nennt
+  // die Art, mehrere Pins `data.label` (Gruppe).
   const rows = (n: FlowNode<SubflowPortData>): Row[] => {
-    const many = Array.isArray(n.data?.pins);
-    return portsOf(n).map((p) => ({
-      id: p.inner,
-      kind: input ? 'source' : 'target',
-      side: input ? 'right' : 'left',
-      // Ein Pin: der Titel steht im Kopf, die Zeile zeigt den Pin-Typ.
-      ...((many ? p.label : p.dataType) !== undefined
-        ? { label: (many ? p.label : p.dataType) as string }
-        : {}),
-      ...(p.dataType !== undefined ? { dataType: p.dataType } : {}),
-    }));
+    const many = n.data?.pins;
+    return portsOf(n).map((p) => {
+      const label = p.label ?? (many ? undefined : p.dataType);
+      return {
+        id: p.inner,
+        kind: input ? 'source' : 'target',
+        side: input ? 'right' : 'left',
+        ...(label !== undefined && { label }),
+        ...(p.dataType !== undefined && { dataType: p.dataType }),
+      };
+    });
   };
+  const title = (n: Readonly<FlowNode<SubflowPortData>>): string =>
+    (n.data?.pins && n.data.label) || t(input ? 'subflows.input' : 'subflows.output');
   return {
     className: 'flowit-bp flowit-subflow-port',
     handles: (n) => rows(n).map((r) => pinHandle(r, r.side)),
+    // Gelesen vom Plugin `export` (SVG-Kopf wie im DOM); kein Vertrag in `types.ts`.
+    exportTitle: title,
     render(node, el, ctx) {
       card(
         el,
         ctx as NodeRenderContext,
         {
-          title: node.data?.label ?? t(input ? 'subflows.input' : 'subflows.output'),
+          title: title(node),
           color: node.data?.color ?? (input ? 'green' : 'orange'),
         },
         rows(node),

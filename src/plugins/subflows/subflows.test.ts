@@ -203,6 +203,28 @@ describe('subflows', () => {
     expect(f.getViewport()).toEqual({ x: 5, y: 5, zoom: 0.5 });
   });
 
+  it('Port-Nodes: Zeile traegt den Pin-Namen, Kopf die Art (0.6.2)', async () => {
+    const { f, sf, el } = setup();
+    await sf.enter('A');
+    const text = (id: string, sel: string) =>
+      [...el.querySelectorAll(`.flowit-node[data-id="${id}"] ${sel}`)].map((e) => e.textContent);
+    expect(text('in', '.flowit-bp-title')).toEqual(['Input']);
+    expect(text('in', '.flowit-bp-label')).toEqual(['x']);
+    expect(text('out', '.flowit-bp-label')).toEqual(['y']);
+    // Ohne Namen zeigt ein Pin seinen Typ; mehrere Pins: `label` benennt die Gruppe.
+    f.updateNodeData('in', { label: undefined, dataType: 'number' });
+    f.updateNodeData('out', {
+      label: 'Ergebnis',
+      pins: [
+        { id: 'sum', label: 'Summe', dataType: 'number' },
+        { id: 'then', dataType: 'exec' },
+      ],
+    });
+    await vi.waitFor(() => expect(text('in', '.flowit-bp-label')).toEqual(['number']));
+    await vi.waitFor(() => expect(text('out', '.flowit-bp-title')).toEqual(['Ergebnis']));
+    expect(text('out', '.flowit-bp-label')).toEqual(['Summe']);
+  });
+
   it('refresh gleicht Pins an, Doppelklick oeffnet', async () => {
     const { f, sf } = setup();
     expect(await sf.refresh()).toBe(2);

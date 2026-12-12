@@ -3,6 +3,17 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+### Behoben
+- Plugin `subflows`: Port-Nodes (`subflow-input`/`subflow-output`) mit einem Pin beschriften die Pin-Zeile mit
+  `data.label` statt mit dem Pin-Typ; der Kopf zeigt „Eingang“ bzw. „Ausgang“. Ohne `label` steht weiter der Typ in der
+  Zeile. Mit `data.pins` bleibt `data.label` der Kopf.
+
+### Intern
+- Größenbudget `flowit.iife.js` 85 kB gzip statt 84 kB (FL-77: Wachstum ist in Ordnung; 0.6.1 lag mit Node 24 schon
+  bei 83,98 kB).
+
 ## 0.6.1 – 2026-12-12
 
 Restpunkte aus Etappe 5: Runner-Ergebnisse je Ebene an der Web Component; Go-Transporte mit Resolver je Lauf (siehe

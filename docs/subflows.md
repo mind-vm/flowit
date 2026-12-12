@@ -33,9 +33,10 @@ await sf.refresh(); // Pins aller Subflow-Nodes aus den Unter-Flows holen (sonst
 | `subflow-output` | Unter-Flow | wie `subflow-input` | Ausgang: seine Handles (links) werden Ausgangs-Pins |
 
 - **Ein Pin je Node** (ohne `data.pins`): Handle `out` (Eingang) bzw. `in` (Ausgang) im Unter-Flow; am Subflow-Node
-  heißt der Pin wie die **Node-ID**, Beschriftung `data.label`, Pin-Typ `data.dataType`.
+  heißt der Pin wie die **Node-ID**, Beschriftung `data.label`, Pin-Typ `data.dataType`. Der Port-Node selbst zeigt im
+  Kopf „Eingang“ bzw. „Ausgang“ und in der Pin-Zeile `data.label` (ohne `label` den Pin-Typ), wie der Pin am Subflow-Node.
 - **Mehrere Pins** (`data.pins`): jede `id` gilt innen und außen; IDs müssen im Unter-Flow eindeutig sein (Doppelte werden
-  mit Warnung ignoriert).
+  mit Warnung ignoriert). Kopf des Port-Nodes: `data.label` (sonst „Eingang“/„Ausgang“), Zeilen: das `label` je Pin.
 - Reihenfolge am Subflow-Node: Eingänge, dann Ausgänge, je nach Position von oben nach unten.
 - **Blueprint:** `dataType` wird durchgereicht (`'exec'`, `'number'` …): Pin-Form und -Farbe, Kompatibilität und
   Kardinalität (Exec-Ausgang und Daten-Eingang je eine Verbindung) gelten am Subflow-Node wie an Blueprint-Nodes.

@@ -386,11 +386,16 @@ export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement
             ...pa('fill', hc),
           }),
           rect(b.bw, hb - 1, iw, 1, 0, pa('fill', b.bc)),
-          // Subflow-Nodes und ihre Ports (Plugin subflows) tragen `label` statt `title`.
+          // Subflow-Nodes und ihre Ports (Plugin subflows) tragen `label` statt `title`; Port-Nodes nennen ihren Kopf
+          // selbst (`exportTitle`, ein Pin: „Eingang“/„Ausgang“ wie im DOM).
           text(
             b.bw + 12,
             ty,
-            clip(String(d.title ?? d.label ?? ''), iw - 24, font(b, '600')),
+            clip(
+              String((type as any)?.exportTitle?.(node) ?? d.title ?? d.label ?? ''),
+              iw - 24,
+              font(b, '600'),
+            ),
             b.fs,
             hc,
             {

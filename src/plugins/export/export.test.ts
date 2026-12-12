@@ -338,8 +338,8 @@ describe('toSVG', () => {
       [...el.querySelectorAll(`[data-node="${id}"] text`)].map((t) => t.textContent);
     expect(texts('s')).toEqual(['Aufbereiten', 'Zeilen', 'Ergebnis']);
     expect(texts('in')).toEqual(['Eingang', 'Zeilen']);
-    // Ein Pin: die Zeile zeigt den Pin-Typ (wie im DOM)
-    expect(texts('res')).toEqual(['Summe', 'number']);
+    // Ein Pin: Kopf nennt die Art, die Zeile den Pin-Namen (wie im DOM, 0.6.2)
+    expect(texts('res')).toEqual(['Output', 'Summe']);
   });
 
   it('Mess-Element wird entfernt, .flowit bleibt unveraendert', () => {

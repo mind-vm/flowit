@@ -421,8 +421,9 @@ await sf.refresh(); // fill data.pins from the subflows (else on first leave)
   if it throws/rejects, the switch is cancelled and `onError({ code: 'save' })` fires.
 - Node types: `subflow` (`data: { flowId, label?, color?, icon?, pins? }`; `pins` is maintained by the plugin), `subflow-input`
   and `subflow-output` inside the subflow (`data: { label?, dataType? }` = one pin, or `data: { pins: [{ id, label?, dataType? }] }`).
-  One pin: inner handle `out` (input node) / `in` (output node), pin ID on the subflow node = the node ID. Several pins: `id` is used
-  inside and outside. Inputs become target pins on the left, outputs source pins on the right, ordered by y. `dataType` passes
+  One pin: inner handle `out` (input node) / `in` (output node), pin ID on the subflow node = the node ID; the port node shows
+  "Input"/"Output" in its header and `label` (else `dataType`) on the pin row. Several pins: `id` is used inside and outside;
+  header = `data.label` (else "Input"/"Output"), rows = each pin's `label`. Inputs become target pins on the left, outputs source pins on the right, ordered by y. `dataType` passes
   through (blueprint pin shape/color/compat, exec out and data in max 1 connection). Port pins need no `kind`: `subflow-input` has
   only outputs, `subflow-output` only inputs (engine, `validate` and SVG export use the same rule).
 - Open: double-click, Enter on the focused node, or the ↗ button on the node. Back: breadcrumb (`nav[aria-label]` with

@@ -135,7 +135,10 @@ nicht geschrieben). Verschachtelung höchstens `engine.WithMaxDepth(n)` bzw. `Ru
 `engine.MaxDepth` (16); darüber `error` `max depth`. Weitere Meldungen am Subflow-Node: `missing flowId`, `cycle`
 (Zyklus über Ebenen), `resolve: <Fehler>`, `subflow: <innere IDs>`. Ohne Resolver ist `subflow` ein gewöhnlicher
 Node-Typ. Semantik (Status des Subflow-Nodes, Exec, Einzelschritt und Stop über Ebenen): [Subflows](runner.md#subflows).
-Die Pakete `sse` und `ws` reichen `path` unverändert durch.
+Die Pakete `sse` und `ws` reichen `path` unverändert durch; das Plugin `runner` zeigt damit den Status jeder Ebene
+([Unter-Flows mit dem Runner](runner.md#unter-flows-mit-dem-runner)). Woher der Resolver die Dokumente nimmt, entscheidet
+der Server: eigene Ablage (Beispiel unten) oder die Unter-Flows, die der Runner mit der Option `resolve` im Feld
+`flow.flows` mitschickt (so der [Beispielserver](#beispielserver-flowit-run)).
 
 ```go
 e := engine.New(types,
@@ -255,12 +258,24 @@ flowit-run -allow-origin http://localhost:5317
 # Seite: http://localhost:5317/examples/runner/go.html?transport=sse-post&server=http://localhost:8787
 ```
 
-Führt die Node-Typen der Runner-Demo aus (`start`, `const`, `mul`, `slow`, `check`, `show`) und bedient
-`GET /healthz`, `POST /runs/`, `GET /runs/stream`, `POST /runs/{runId}/{cmd}` und `GET /ws`. Flags (Umgebungsvariable):
+Führt die Node-Typen der Runner-Demo (`start`, `const`, `mul`, `slow`, `check`, `show`) und der Pipeline-Demo
+(`source`, `filter`, `normalize`, `enrich`, `aggregate`, `output`, `log`, `sort`, `bp-reroute`; Seite
+`examples/pipeline/?transport=websocket|sse&server=http://localhost:8787`) aus und bedient
+`GET /healthz`, `POST /runs/`, `GET /runs/stream`, `POST /runs/{runId}/{cmd}` und `GET /ws`.
+
+**Unter-Flows** (`bundle.go`, ab P53): Der Server nutzt `engine.WithResolver` und nimmt die Dokumente aus dem Feld
+`flows` des mitgeschickten Flows (`{ "flows": { "<flowId>": FlowJSON } }`), wie es das Plugin `runner` mit der Option
+`resolve` für `sse` und `websocket` schickt. Jeder Lauf sieht nur seine eigenen Unter-Flows: Beim Anlegen (WebSocket:
+`ws.Options.Prepare`; SSE: `sse.Options.Prepare` für POST, eine `Source` um `sse.QuerySource` für den GET) schreibt der
+Server `data.flowId` jedes Subflow-Nodes auf `<runId>/<flowId>` um (ohne `runId` vergibt er eine) und merkt die
+Dokumente unter der Lauf-ID; der Resolver schlägt dort nach. Nachrichten tragen keine Flow-IDs, der Client merkt davon
+nichts; ein fehlender Unter-Flow endet am Subflow-Node mit `resolve: unknown flow "<flowId>"`. Nach dem Ende des Laufs
+(oder 2 Minuten nach einem nie abgeholten POST) fällt das Bündel weg. Für einen eigenen Server mit fester Ablage reicht
+ein Resolver wie im Beispiel oben; `flows` lässt er dann unbeachtet. Flags (Umgebungsvariable):
 `-addr` (`FLOWIT_RUN_ADDR`, Default `127.0.0.1:8787`, Port 0 = frei), `-allow-origin` (`FLOWIT_RUN_ALLOW_ORIGIN`,
 Komma-getrennt, `*` nur zum Entwickeln; gilt für CORS und WebSocket), `-slow` (`FLOWIT_RUN_SLOW`, Default `400ms`).
-Erste Zeile auf stdout: `flowit-run: listening on http://HOST:PORT`. Der Quelltext (`main.go`, `demo.go`) ist die
-Vorlage für einen eigenen Server.
+Erste Zeile auf stdout: `flowit-run: listening on http://HOST:PORT`. Der Quelltext (`main.go`, `demo.go`,
+`pipeline.go`, `bundle.go`) ist die Vorlage für einen eigenen Server.
 
 ## Konformität (FL-83)
 
@@ -282,9 +297,9 @@ sich APIs mit Minor-Versionen ändern; der CHANGELOG hat je Go-Release einen eig
 
 - Keine Persistenz: Läufe leben im Speicher des Prozesses; ein Neustart oder das Schließen der Verbindung beendet sie.
   Ein Lauf ist an genau einen Strom bzw. eine Verbindung gebunden (kein Wiederverbinden, kein zweiter Zuschauer).
-- Keine Subflow-Auflösung in der Engine: `subflow`-Nodes führt ein eigener Node-Typ aus (z. B. mit einer zweiten
-  Engine-Instanz), wie in `examples/pipeline/`. Schleifen nur über die Schleifen-Nodes, keine Zyklen im Graphen;
-  Durchläufe laufen nacheinander, nicht parallel.
+- Unter-Flows nur mit Resolver (`engine.WithResolver`, ab v0.2.0); woher die Dokumente kommen, legt der Server fest
+  (eigene Ablage oder `flow.flows` wie im Beispielserver). Schleifen nur über die Schleifen-Nodes, keine Zyklen im
+  Graphen; Durchläufe laufen nacheinander, nicht parallel.
 - Kein Scheduling, keine Mandanten, keine Begrenzung paralleler Läufe; das bleibt beim Host.
 - Ein Steuerbefehl kann vor dem Strom kommen und wartet höchstens `ControlWait`; ein angelegter Lauf verfällt nach
   `ClaimTimeout`, wenn der Strom nicht kommt.

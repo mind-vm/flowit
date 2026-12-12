@@ -401,8 +401,10 @@ document.getElementById('k-run').addEventListener('click', async () => {
 // Limit: createEngine({ nodeTypes, maxIterations: 1000 }) (default 10000) -> loop node 'error' with message 'max iterations'.
 // Subflows (type 'subflow', data.flowId): createEngine({ nodeTypes, resolve: (flowId) => docs[flowId] }) runs them as their own level
 // (subflow-input/-output ports map the pins; inner messages carry path: [subflowNodeId, ...]; errors 'subflow: <ids>', 'cycle',
-// 'max depth' (maxDepth, default 16), 'missing flowId', 'resolve: <msg>'). The runner plugin ignores path until P53: same ids inside
-// color root nodes, so keep resolve off with the runner for now or filter onMessage yourself. Without resolve, nodeTypes.subflow runs.
+// 'max depth' (maxDepth, default 16), 'missing flowId', 'resolve: <msg>'). With the runner pass it there instead:
+// runner({ engine, resolve: (flowId) => docs[flowId] }) or resolve: true (= resolve of the subflows plugin). The runner keeps status
+// per level and shows the level open in the editor (double-click a subflow node during or after the run); result.outputs = start level
+// only, run.outputsAt(['s']) = inside subflow node s. Server transports get the subflows as req.flow.flows. Without resolve, nodeTypes.subflow runs.
 // Server engine instead: plugins.runner.runner({ transport: 'sse', url: (req) => `/runs/start?flow=${encodeURIComponent(JSON.stringify(req.flow))}` })
 // Each SSE `data:` line is one RunMessage, e.g. {"type":"node.status","runId":"r1","id":"sum","status":"running"}.
 ```
@@ -460,6 +462,9 @@ document.getElementById('l-open').addEventListener('click', () => ed.enterSubflo
 A server engine instead, pure JSON in `data-plugin-options` (then `engine` is not loaded; Go server: recipe (m)):
 `{ "runner": { "transport": "sse", "url": "/runs/stream", "startUrl": "/runs/", "controlUrl": "/runs/{runId}/{cmd}" } }`.
 `controlUrl` sends stop, step and resume as `POST /runs/<runId>/<cmd>`, so no JavaScript function is needed. A Blueprint palette for `reconnect-to-empty="palette"` goes under `blueprint.palette` in the same script.
+To run the subflow itself (its `subflow-input`/`subflow-output` ports and nodes) instead of the stub `subflow: () => ({})`, add
+`"resolve": true` under `runner`: the engine loads it through `subflowResolver.resolve`, the runner shows each level's status
+when you open it, and `r.outputs` keeps only the root level.
 
 ## (m) Runner against a Go server over SSE (Go engine)
 

@@ -1,5 +1,7 @@
 // Command flowit-run ist ein Beispielserver für die Go-Engine: Er führt Flows der Runner-Demo (`examples/runner/`)
-// aus und bedient beide Server-Transporte des Plugins `runner`.
+// und der Pipeline-Demo (`examples/pipeline/`) aus und bedient beide Server-Transporte des Plugins `runner`.
+// Unter-Flows (Subflow-Nodes, FL-90) löst er aus dem Feld `flows` des mitgeschickten Flows auf (Runner-Option
+// `resolve`); jeder Lauf sieht nur seine eigenen.
 //
 //	GET  /healthz                         {"service":"flowit-run","transports":["sse","websocket"]}
 //	POST /runs/                                       Transport `sse`: Lauf per POST anlegen (Runner-Option `startUrl`)
@@ -77,17 +79,40 @@ func parseConfig(args []string) (config, error) {
 
 // handler baut die Routen des Servers.
 func handler(c config) http.Handler {
-	e := engine.New(demoTypes(c.slow))
+	b := newBundles()
+	e := engine.New(demoTypes(c.slow), engine.WithResolver(b.resolve))
 	logStart := func(r *http.Request, run *engine.Run) {
 		log.Printf("Lauf %s gestartet (%s)", run.ID(), r.URL.Path)
+		b.started(run)
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{"service": "flowit-run", "transports": []string{"sse", "websocket"}})
 	})
-	mux.Handle("/runs/", http.StripPrefix("/runs", sse.New(e, sse.Options{OnStart: logStart})))
-	wsOpts := ws.Options{OnStart: logStart, OriginPatterns: c.origins}
+	mux.Handle("/runs/", http.StripPrefix("/runs", sse.New(e, sse.Options{
+		OnStart: logStart,
+		// Lauf aus der Query bzw. per POST angelegt: Unter-Flows aus `flow.flows` übernehmen.
+		Source: func(r *http.Request) (sse.Request, error) {
+			req, err := sse.QuerySource(r)
+			if err == nil {
+				err = b.take(&req.Flow, &req.RunID)
+			}
+			return req, err
+		},
+		Prepare: func(_ *http.Request, req *sse.Request) error {
+			if err := b.take(&req.Flow, &req.RunID); err != nil {
+				return err
+			}
+			b.expire(req.RunID, 2*time.Minute) // nie abgeholt (ClaimTimeout 30 s)
+			return nil
+		},
+	})))
+	wsOpts := ws.Options{
+		OnStart:        logStart,
+		OriginPatterns: c.origins,
+		Prepare:        func(_ *http.Request, req *ws.Request) error { return b.take(&req.Flow, &req.RunID) },
+	}
 	if slices.Contains(c.origins, "*") {
 		wsOpts.OriginPatterns = []string{"*"}
 	}

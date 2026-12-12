@@ -47,15 +47,19 @@ export interface LocalEngine {
   ): { stop(): void; step(): void; resume(): void };
 }
 
-/** Engine im selben Thread: Nachrichten kommen synchron an. */
+/** Liefert das Dokument eines Unter-Flows (FL-90), auch als Promise. */
+export type Resolve = (flowId: string) => FlowJSON | Promise<FlowJSON>;
+
+/** Engine im selben Thread: Nachrichten kommen synchron an. `resolve` geht je Lauf an die Engine (Unter-Flows). */
 export const localTransport =
-  (engine: LocalEngine): RunnerTransport =>
+  (engine: LocalEngine, resolve?: Resolve): RunnerTransport =>
   (req, sink) => {
     const r = engine.start(req.flow, {
       runId: req.runId,
       inputs: req.inputs,
       step: req.step,
       onMessage: (m: RunMessage) => sink.message(m),
+      ...(resolve && { resolve }),
     });
     return { stop: () => r.stop(), step: () => r.step(), resume: () => r.resume(), close() {} };
   };

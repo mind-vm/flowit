@@ -16,14 +16,19 @@ type W = {
     setSelection(s: { nodes?: string[]; edges?: string[] }): void;
     toJSON(): { nodes: unknown[] };
   };
-  runner: { state: string; outputs: Record<string, Record<string, unknown>> };
+  runner: {
+    state: string;
+    outputs: Record<string, Record<string, unknown>>;
+    outputsAt(path: string[]): Record<string, Record<string, unknown>>;
+  };
   sf: { path(): string[]; enter(id: string): Promise<boolean> };
   hist: { undo(): boolean };
   docs: Record<string, { nodes: { id: string }[]; edges: { id: string }[] }>;
   lastSVG?: string;
 };
 
-const ROOT_NODES = ['start', 'source', 'filter', 'prep', 'aggr', 'output'];
+// `out` und die Edge `x1` gibt es auf beiden Ebenen (P53: der Runner trennt sie ueber `path`).
+const ROOT_NODES = ['start', 'source', 'filter', 'prep', 'aggr', 'out'];
 const SUB_NODES = ['in', 'norm', 'enrich', 'out'];
 
 const open = async (page: Page, theme = 'light', query = '?fast') => {
@@ -63,7 +68,7 @@ for (const theme of ['light', 'dark'] as const) {
     for (const id of ROOT_NODES)
       await expect(status(page, id)).toHaveAttribute('data-flowit-status', 'done');
     await expect(status(page, 'prep').locator('.flowit-status-badge')).toHaveText('5 Zeilen');
-    await expect(status(page, 'output').locator('.flowit-status-badge')).toHaveText('566,49 €');
+    await expect(status(page, 'out').locator('.flowit-status-badge')).toHaveText('566,49 €');
     await expect(edge(page, 'x5')).toHaveClass(/is-status-done/);
     await expect(page.locator('#totals-body tr')).toHaveCount(4);
     await expect(page.locator('#totals-body')).toContainText('Nord');
@@ -81,7 +86,7 @@ test('Fehler-Schalter: error am Node, nachgelagert skipped', async ({ page, cons
   await expect(status(page, 'aggr').locator('.flowit-status-msg')).toContainText(
     'Region ohne Zuordnung',
   );
-  await expect(status(page, 'output')).toHaveAttribute('data-flowit-status', 'skipped');
+  await expect(status(page, 'out')).toHaveAttribute('data-flowit-status', 'skipped');
   await expect(status(page, 'prep')).toHaveAttribute('data-flowit-status', 'done');
   await expect(edge(page, 'x5')).not.toHaveClass(/is-status-done/);
   await docShot(page, 'docs/screenshots/p44/pipeline-error-light-desktop.png');
@@ -97,12 +102,10 @@ test('Fehler im Unter-Flow: Subflow-Node error, Rest skipped, Status im Unter-Fl
   await page.click('#run');
   await expect(page.locator('#result')).toHaveText('Fehler: failed: prep', { timeout: 10_000 });
   await expect(status(page, 'prep')).toHaveAttribute('data-flowit-status', 'error');
-  await expect(status(page, 'prep').locator('.flowit-status-msg')).toContainText(
-    'Unter-Flow: failed: enrich',
-  );
-  for (const id of ['aggr', 'output'])
+  await expect(status(page, 'prep').locator('.flowit-status-msg')).toContainText('subflow: enrich');
+  for (const id of ['aggr', 'out'])
     await expect(status(page, id)).toHaveAttribute('data-flowit-status', 'skipped');
-  // Im Unter-Flow: Status der zweiten Engine
+  // Im Unter-Flow: Status der inneren Ebene (path ["prep"])
   await node(page, 'prep').dblclick();
   await expect(node(page, 'enrich')).toBeVisible();
   await expect(status(page, 'enrich')).toHaveAttribute('data-flowit-status', 'error');
@@ -116,7 +119,7 @@ test('Fehler im Unter-Flow: Subflow-Node error, Rest skipped, Status im Unter-Fl
   await page.keyboard.press('Alt+ArrowUp');
   await expect(page.locator('#canvas .flowit-node')).toHaveCount(6);
   await expect(status(page, 'prep')).toHaveAttribute('data-flowit-status', 'error');
-  await expect(status(page, 'output')).toHaveAttribute('data-flowit-status', 'skipped');
+  await expect(status(page, 'out')).toHaveAttribute('data-flowit-status', 'skipped');
   await expect(page.locator('#run')).toBeEnabled();
   expect(consoleErrors).toEqual([]);
 });
@@ -149,7 +152,7 @@ test('Stopp bricht auch im Unter-Flow ab', async ({ page, consoleErrors }) => {
   await page.click('#stop');
   await expect(page.locator('#result')).toHaveText('Fehler: stopped');
   await expect(status(page, 'prep')).toHaveAttribute('data-flowit-status', 'skipped');
-  await expect(status(page, 'output')).toHaveAttribute('data-flowit-status', 'skipped');
+  await expect(status(page, 'out')).toHaveAttribute('data-flowit-status', 'skipped');
   await expect(page.locator('#state')).toHaveText('idle');
   expect(consoleErrors).toEqual([]);
 });
@@ -287,7 +290,7 @@ test('Handy-Viewport: Demo bedienbar, Lauf mit Ergebnis', async ({ page, console
   expect(consoleErrors).toEqual([]);
 });
 
-test('Unter-Flow während des Laufs öffnen: Status der zweiten Engine live, zurück mit Endstand', async ({
+test('Unter-Flow während des Laufs öffnen: Status der inneren Ebene live, zurück mit Endstand', async ({
   page,
   consoleErrors,
 }) => {
@@ -307,3 +310,84 @@ test('Unter-Flow während des Laufs öffnen: Status der zweiten Engine live, zur
     await expect(status(page, id)).toHaveAttribute('data-flowit-status', 'done');
   expect(consoleErrors).toEqual([]);
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`Ebenen (P53): gleiche IDs innen färben die Wurzel nicht, outputs nur Wurzel (${theme})`, async ({
+    page,
+    consoleErrors,
+  }) => {
+    await open(page, theme, '');
+    await expect(page.locator('html')).toHaveAttribute('data-bs-theme', theme);
+    await page.click('#run');
+    await expect(page.locator('#result')).toHaveText('566,49 €', { timeout: 15_000 });
+    await expect(status(page, 'out').locator('.flowit-status-badge')).toHaveText('566,49 €');
+    const keys = await page.evaluate(() => {
+      const r = (window as unknown as W).runner;
+      return {
+        root: Object.keys(r.outputs).sort(),
+        inner: Object.keys(r.outputsAt(['prep'])).sort(),
+      };
+    });
+    expect(keys.root).toEqual(['aggr', 'filter', 'out', 'prep', 'source']);
+    expect(keys.inner).toEqual(['enrich', 'in', 'norm']);
+    // Reinklicken: Status der inneren Ebene, Badge aus deren Ausgaben
+    await node(page, 'prep').dblclick();
+    await expect(page.locator('#canvas .flowit-node')).toHaveCount(4);
+    for (const id of SUB_NODES)
+      await expect(status(page, id)).toHaveAttribute('data-flowit-status', 'done');
+    await expect(status(page, 'enrich').locator('.flowit-status-badge')).toHaveText('5 Zeilen');
+    await expect(status(page, 'out').locator('.flowit-status-badge')).toHaveCount(0);
+    await expect(edge(page, 'x1')).toHaveClass(/is-status-done/);
+    await docShot(page, `docs/screenshots/p53/pipeline-subflow-status-${theme}-desktop.png`);
+    await page.keyboard.press('Alt+ArrowUp');
+    await expect(page.locator('#canvas .flowit-node')).toHaveCount(6);
+    await expect(status(page, 'out').locator('.flowit-status-badge')).toHaveText('566,49 €');
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test(`Einzelschritt über Ebenen: im Unter-Flow weiterschalten, hängt nicht (${theme})`, async ({
+    page,
+    consoleErrors,
+  }) => {
+    await open(page, theme);
+    const state = page.locator('#state');
+    // Schritte bis der Subflow-Node läuft und innen der Eingang wartet: Lauf ist paused, nicht running.
+    for (let i = 0; i < 8; i++) {
+      await page.click('#step');
+      await expect(state).toHaveText('paused', { timeout: 5_000 });
+      if ((await status(page, 'prep').getAttribute('data-flowit-status')) === 'running') break;
+    }
+    await expect(status(page, 'prep')).toHaveAttribute('data-flowit-status', 'running');
+    await expect(state).toHaveText('paused');
+    await node(page, 'prep').dblclick();
+    await expect(page.locator('#canvas .flowit-node')).toHaveCount(4);
+    await expect(status(page, 'in')).toHaveAttribute('data-flowit-status', 'queued');
+    await expect(page.locator('#step')).toBeEnabled();
+    // Innen: Eingang, Normalisieren, Anreichern, Ausgang je ein Schritt
+    for (const id of ['in', 'norm', 'enrich', 'out']) {
+      await page.click('#step');
+      await expect(status(page, id)).toHaveAttribute('data-flowit-status', 'done', {
+        timeout: 5_000,
+      });
+      await expect(state).toHaveText('paused');
+    }
+    await expect(status(page, 'out')).toHaveAttribute('data-flowit-status', 'done');
+    await expect(edge(page, 'x1')).toHaveClass(/is-status-done/);
+    // Zurück über den Breadcrumb (der Fokus liegt auf dem Knopf, nicht im Editor)
+    await page
+      .locator('#canvas nav[aria-label]')
+      .getByRole('button', { name: 'Datenpipeline' })
+      .click();
+    await expect(page.locator('#canvas .flowit-node')).toHaveCount(6);
+    await expect(status(page, 'prep')).toHaveAttribute('data-flowit-status', 'done');
+    await expect(status(page, 'aggr')).toHaveAttribute('data-flowit-status', 'queued');
+    // Gleiche IDs: inneres `out` (done) und innere Edge `x1` färben die Wurzel nicht
+    await expect(status(page, 'out')).not.toHaveAttribute('data-flowit-status', /./);
+    await expect(edge(page, 'x1')).toHaveClass(/is-status-done/);
+    await expect(edge(page, 'x5')).not.toHaveClass(/is-status-/);
+    await expect(state).toHaveText('paused');
+    await page.click('#run');
+    await expect(page.locator('#result')).toHaveText('566,49 €', { timeout: 10_000 });
+    expect(consoleErrors).toEqual([]);
+  });
+}

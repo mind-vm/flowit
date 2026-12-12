@@ -543,6 +543,17 @@ describe('Subflows (FL-90, FL-91)', () => {
     }
   });
 
+  it('resolve je Lauf (P53, Plugin runner) hat Vorrang vor der Engine-Option', async () => {
+    const e = createEngine({ nodeTypes: types });
+    expect(short(await e.run(root, { resolve: () => double }))).toContain('s.y=10');
+    expect(short(await e.run(root))).toContain('s.y="host"');
+    const other = createEngine({
+      nodeTypes: types,
+      resolve: () => Promise.reject(new Error('alt')),
+    });
+    expect(short(await other.run(root, { resolve: () => double }))).toContain('s.y=10');
+  });
+
   it('Lauf-Eingaben gelten nur auf der Wurzel; Eingaenge des Subflow-Nodes auch aus inputs', async () => {
     const msgs = await createEngine({ nodeTypes: types, resolve: () => double }).run(
       { nodes: [S('s', 'double')], edges: [] },

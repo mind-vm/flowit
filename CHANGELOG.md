@@ -36,10 +36,29 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   `missing flowId`, `resolve: <Meldung>`. Ohne `resolve` unverändert (`subflow` ist ein gewöhnlicher Node-Typ).
 - Laufprotokoll: `node.status`, `edge.status` und `node.output` haben optional `path: string[]` (FL-91, IDs der
   Subflow-Nodes von der Wurzel bis zur Ebene; Wurzel ohne `path`); `isRunMessage` prüft das Feld. Das Plugin `runner`
-  wertet `path` noch nicht aus (P53): Mit `resolve` färbt es innere Nodes mit gleicher ID auf der Wurzel ein.
+  ordnet die Nachrichten seit P53 ihrer Ebene zu (siehe unten).
 - Konformitätsfälle: Feld `flows` (Unter-Flows nach ID, Lauf mit `resolve`), Option `maxDepth`, Vergleich je Ebene
   (Node/Edge = `path` + `id`); Fälle `subflow-data`, `subflow-exec`, `subflow-error`, `subflow-cycle`, `subflow-depth`,
   `subflow-nested`, `subflow-step`, `subflow-stop`, `subflow-loop`; README-Abschnitt Subflows.
+- Runner: Status und Ausgaben je Ebene (P53, FL-80 erweitert, FL-91). Nachrichten mit `path` gehören zur Ebene des
+  Unter-Flows; angezeigt wird die Ebene, die im Plugin `subflows` offen ist, auch beim Wechsel während oder nach dem
+  Lauf (Nodes, Edges, Badges). Gleiche IDs auf verschiedenen Ebenen färben sich nicht mehr gegenseitig ein. `paused` im
+  Einzelschritt wie in der Engine: Ein Subflow-Node, dessen Ebene läuft, zählt nicht als laufend (vorher blieb der Runner
+  `running` und der Einzelschritt hing); gilt für `local`, `sse`, `websocket` und eigene Transporte.
+- Runner: neue Option `resolve` (Funktion oder `true` = `resolve` des Plugins `subflows`): Transport `local` gibt sie je
+  Lauf an die Engine, andere Transporte schicken alle erreichbaren Unter-Flows als `flow.flows = { [flowId]: FlowJSON }`
+  mit (der Lauf startet nach dem Laden, Befehle bis dahin werden nachgereicht). Neue Option `subflows` (Plugin-Instanz,
+  sonst aus `plugins` gefunden), neue Methode `outputsAt(path)`. Web Component: `{ "runner": { "resolve": true } }`.
+- Plugin `subflows`: `nodePath()` (IDs der Subflow-Nodes bis zur offenen Ebene, passend zu `path`) und `load(flowId)`.
+- Engine (JS): `resolve` auch je Lauf (`start(flow, { resolve })`, Vorrang vor `createEngine({ resolve })`).
+- Demo `examples/pipeline/`: keine zweite Engine mehr; die Engine führt den Unter-Flow über `resolve` aus, Status je Ebene
+  beim Reinklicken, Einzelschritt auch im Unter-Flow. Gleiche IDs auf beiden Ebenen (`out`, Edge `x1`; der Node
+  „Ausgabe“ heißt jetzt `out`). Fehler-Schalter als Eingang `fail`. Mit `?server=…&transport=websocket|sse` gegen den
+  Go-Beispielserver.
+
+### Geändert
+- Runner: `outputs` (auch im Ergebnis von `run()`) enthält nur noch die Start-Ebene; vorher mischte ein Lauf mit
+  `resolve` innere Ausgaben hinein (gleiche IDs überschrieben sich). Innere Ausgaben: `outputsAt(path)`.
 
 ### Go (`go/engine`, für v0.2.0)
 - `Ctx.Warn(text string)` mit derselben Semantik wie `ctx.warn` (Endstatus `warning`, `message` = letzte Warnung, jede
@@ -51,6 +70,8 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
   `RunOptions.MaxDepth`, Default `MaxDepth` (16), Konstanten `Subflow`, `SubflowInput`, `SubflowOutput`,
   `SubflowPorts(node)`. `RunMessage.Path` (JSON `path`, nur an `node.status`/`edge.status`/`node.output` und nur, wenn
   nicht leer); `Valid` lehnt leere IDs in `path` ab. `sse` und `ws` reichen `path` durch (Tests).
+- Beispielserver `flowit-run` (Modul `ws`): Resolver für Unter-Flows aus dem Feld `flows` des mitgeschickten Flows
+  (je Lauf getrennt, nach dem Lauf entfernt) und die Node-Typen der Pipeline-Demo (P53).
 
 ## 0.5.1 – 2026-12-11
 

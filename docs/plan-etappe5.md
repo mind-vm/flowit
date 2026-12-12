@@ -93,6 +93,7 @@ Status (Stand 12.12.2026, Etappe 5 abgeschlossen):
 | – | tabler-templ auf Flowit 0.6.0 (`RunnerOptions.Resolve`, `examples/flowrun` auf `go/engine` v0.2.0) | mind-vm/tabler-templ#271 |
 | – | Restpunkte: Web Component `runOutputs`/`outputsAt` (#76), Go-Transporte mit Resolver je Lauf und `engine.TakeBundle` (#77), tabler-templ-Beispiel Subflows + Runner (mind-vm/tabler-templ#273) | #76, #77 |
 | – | Release 0.6.1, Tags `go/engine/v0.3.0` und `go/engine/ws/v0.3.0` | #78 |
+| – | Port-Nodes beschriften die Pin-Zeile mit dem Namen (Fix), Budget `flowit.iife.js` 85 kB, Release 0.6.2 (Go-Module unverändert v0.3.0) | #79, #80 |
 
 Die zuvor offenen Punkte (Browser-Test `RunnerOptions.Resolve`, Resolver je Lauf in den Go-Transporten, `outputsAt` an der Web Component) sind mit 0.6.1 erledigt.
 

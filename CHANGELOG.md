@@ -3,7 +3,7 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
-## Unveröffentlicht
+## 0.6.2 – 2026-12-12
 
 ### Behoben
 - Plugin `subflows`: Port-Nodes (`subflow-input`/`subflow-output`) mit einem Pin beschriften die Pin-Zeile mit

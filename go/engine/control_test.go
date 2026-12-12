@@ -474,3 +474,98 @@ func TestControlflowWithoutStartNode(t *testing.T) {
 	wantEq(t, "final", s.final, map[string]string{})
 	wantEq(t, "end", s.end, "run.end")
 }
+
+// --- Schleifen (FL-88, FL-89) -------------------------------------------------------------------------------------
+
+func loopFlow(t *testing.T, kind string, values map[string]any) flowjson.Flow {
+	t.Helper()
+	return cfFlow(t, []map[string]any{
+		cfNode("s", "start", false, []string{"then"}, nil),
+		cfNode("l", kind, true, []string{"body", "done"}, map[string]any{"values": values}),
+		cfNode("w", "count", true, []string{"then"}, nil),
+	}, []map[string]any{
+		cfEdge("e1", "s", "then", "l", "exec"),
+		cfEdge("e2", "l", "body", "w", "exec"),
+	})
+}
+
+func loopTypes(calls *atomic.Int32) engine.NodeTypes {
+	return engine.NodeTypes{
+		"start": caseOps["start"],
+		"count": func(engine.Ctx, engine.Values) (engine.Values, error) {
+			calls.Add(1)
+			return engine.Values{}, nil
+		},
+		engine.LoopForEach: func(engine.Ctx, engine.Values) (engine.Values, error) {
+			return nil, errors.New("nie aufgerufen")
+		},
+	}
+}
+
+// maxIterations: Default, WithMaxIterations und RunOptions; for-each prüft die Länge vor dem ersten Durchlauf.
+func TestLoopMaxIterations(t *testing.T) {
+	f := loopFlow(t, engine.LoopForEach, map[string]any{"items": []any{1.0, 2.0, 3.0, 4.0, 5.0}})
+	run := func(opts []engine.Option, o engine.RunOptions) (summary, int32) {
+		var calls atomic.Int32
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		msgs, _ := engine.New(loopTypes(&calls), opts...).Run(ctx, f, o)
+		return summarize(t, msgs), calls.Load()
+	}
+	s, n := run(nil, engine.RunOptions{})
+	wantEq(t, "Default", s.final["l"], "done")
+	wantEq(t, "Aufrufe", n, int32(5))
+	s, n = run([]engine.Option{engine.WithMaxIterations(4)}, engine.RunOptions{})
+	wantEq(t, "Grenze 4", s.final["l"], "error:max iterations")
+	wantEq(t, "Aufrufe", n, int32(0))
+	wantEq(t, "Körper", s.final["w"], "skipped")
+	s, _ = run([]engine.Option{engine.WithMaxIterations(4)}, engine.RunOptions{MaxIterations: 5})
+	wantEq(t, "Lauf-Option", s.final["l"], "done")
+	s, _ = run([]engine.Option{engine.WithMaxIterations(0)}, engine.RunOptions{MaxIterations: -1})
+	wantEq(t, "ungültig = Default", s.final["l"], "done")
+}
+
+// while mit Default-Grenze und leerem Körper: 10000 Durchläufe ohne Stapelüberlauf, dann error.
+func TestLoopWhileDefaultLimit(t *testing.T) {
+	var calls atomic.Int32
+	f := cfFlow(t, []map[string]any{
+		cfNode("s", "start", false, []string{"then"}, nil),
+		cfNode("l", engine.LoopWhile, true, []string{"body", "done"}, map[string]any{"values": map[string]any{"cond": true}}),
+	}, []map[string]any{cfEdge("e1", "s", "then", "l", "exec")})
+	s := runFlow(t, loopTypes(&calls), f, engine.RunOptions{})
+	wantEq(t, "Schleife", s.final["l"], "error:max iterations")
+	wantEq(t, "Ende", s.end, "run.error: failed: l")
+}
+
+// items: kein Array → error; andere Slices aus Go-Node-Typen zählen als Liste; der eingebaute Typ geht vor NodeTypes.
+func TestLoopItems(t *testing.T) {
+	var calls atomic.Int32
+	s := runFlow(t, loopTypes(&calls), loopFlow(t, engine.LoopForEach, map[string]any{"items": "abc"}), engine.RunOptions{})
+	wantEq(t, "kein Array", s.final["l"], "error:items is not an array")
+	f := loopFlow(t, engine.LoopForEach, nil)
+	s = runFlow(t, loopTypes(&calls), f, engine.RunOptions{Inputs: map[string]engine.Values{"l": {"items": []string{"a", "b"}}}})
+	wantEq(t, "[]string", s.final["l"], "done")
+	wantEq(t, "item", s.outputs["l.item"], "b")
+	wantEq(t, "index", s.outputs["l.index"], 1.0)
+}
+
+// Einzelschritt: Jede Prüfung der Schleife ist ein Schritt, jeder Körper-Node je Durchlauf einer; dazwischen ist der
+// Lauf paused.
+func TestLoopStep(t *testing.T) {
+	var calls atomic.Int32
+	f := loopFlow(t, engine.LoopForEach, map[string]any{"items": []any{1.0, 2.0, 3.0}})
+	r := engine.New(loopTypes(&calls)).Start(context.Background(), f, engine.RunOptions{Step: true})
+	steps := 0
+	deadline := time.Now().Add(5 * time.Second)
+	for r.State() != engine.StateDone && time.Now().Before(deadline) {
+		if r.State() == engine.StatePaused {
+			r.Step()
+			steps++
+			continue
+		}
+		time.Sleep(200 * time.Microsecond)
+	}
+	wantEq(t, "Schritte", steps, 8)
+	s := summarize(t, r.History())
+	wantEq(t, "running", strings.Join(s.running, ","), "s,l,w,l,w,l,w,l")
+}

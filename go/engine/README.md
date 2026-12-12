@@ -37,7 +37,7 @@ mux.Handle("GET /ws", ws.New(e, ws.Options{}))                            // Tra
 
 | Pfad | Inhalt |
 |---|---|
-| `engine.go`, `run.go`, `graph.go`, `control.go`, `protocol.go` | Engine: eine Goroutine je Lauf hält den Zustand und erzeugt alle Nachrichten; Node-Typen laufen je Aufruf in einer eigenen Goroutine. Im Controlflow sind die Wartestellen der JS-Engine Fortsetzungen, die die Lauf-Goroutine nach dem Ergebnis aufruft. Bereite Nodes beider Betriebsarten gehen durch dieselbe Warteschlange (Einzelschritt: je `Step()` genau einer, zuerst bereit, zuerst dran). |
+| `engine.go`, `run.go`, `graph.go`, `control.go`, `loop.go`, `protocol.go` | Engine: eine Goroutine je Lauf hält den Zustand und erzeugt alle Nachrichten; Node-Typen laufen je Aufruf in einer eigenen Goroutine. Im Controlflow sind die Wartestellen der JS-Engine Fortsetzungen, die die Lauf-Goroutine nach dem Ergebnis aufruft. Bereite Nodes beider Betriebsarten gehen durch dieselbe Warteschlange (Einzelschritt: je `Step()` genau einer, zuerst bereit, zuerst dran). Schleifen-Nodes `loop.for-each`/`loop.while` (`loop.go`, FL-88) laufen in der Lauf-Goroutine selbst; ihr Start geht ebenfalls durch die Warteschlange. |
 | `flowjson/` | FlowJSON-Typen |
 | `sse/` | Transport `sse`: `POST /` (Lauf anlegen), `GET /stream` (streamen), `POST /{runId}/{cmd}` (Steuerung) |
 | `ws/` | eigenes Modul: Transport `websocket` und Beispielserver `ws/cmd/flowit-run` |

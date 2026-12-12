@@ -41,10 +41,15 @@ func (r *Run) isExec(i int) bool {
 func (r *Run) startControl() {
 	r.pulls = map[string]*pullState{}
 	r.lastOut = map[string]Values{}
+	r.loops = map[string]*loopInfo{}
+	r.looping = map[string]bool{}
 	var entries []string
 	for _, n := range r.g.nodes {
 		if p := r.g.pins[n.ID]; len(p.Out) > 0 && len(p.In) == 0 {
 			entries = append(entries, n.ID)
+		}
+		if kind := r.e.typeOf(n); (kind == LoopForEach || kind == LoopWhile) && !r.pure(n.ID) {
+			r.loops[n.ID] = &loopInfo{kind: kind, deps: loopDeps(r.g, n.ID, kind == LoopWhile)}
 		}
 	}
 	r.chains = len(entries)
@@ -57,7 +62,7 @@ func (r *Run) startControl() {
 	}
 }
 
-func (r *Run) chainDone() {
+func (r *Run) chainDone([]string) {
 	r.chains--
 	if r.chains == 0 {
 		r.finish()
@@ -65,10 +70,14 @@ func (r *Run) chainDone() {
 }
 
 // fire löst einen Exec-Node aus; k läuft, wenn er und alle von ihm ausgelösten Ketten zu Ende sind (nicht nach dem
-// Ende des Laufs).
-func (r *Run) fire(id string, k func()) {
+// Ende des Laufs), und bekommt die IDs der Nodes dieser Ketten, die `error` oder `skipped` wurden (für Schleifen).
+func (r *Run) fire(id string, k func([]string)) {
 	if r.ended {
 		return
+	}
+	lp := r.loops[id]
+	if lp != nil && lp.kind == LoopWhile {
+		r.fresh(id)
 	}
 	r.set(id, StatusQueued)
 	r.pullInputs(id, func(in Values, ok bool) {
@@ -78,12 +87,16 @@ func (r *Run) fire(id string, k func()) {
 		if !ok {
 			r.set(id, StatusSkipped)
 			r.settle(id, false)
-			k()
+			k([]string{id})
+			return
+		}
+		if lp != nil {
+			r.startLoop(id, lp.kind, in, k)
 			return
 		}
 		r.enqueue(id, in, func(out Values, err error) {
 			if err != nil {
-				k() // die Kette endet am fehlerhaften Node
+				k([]string{id}) // die Kette endet am fehlerhaften Node
 				return
 			}
 			r.lastOut[id] = out
@@ -98,23 +111,24 @@ func (r *Run) fire(id string, k func()) {
 					}
 				}
 			}
-			r.fireEach(next, k)
+			r.fireEach(next, nil, k)
 		})
 	})
 }
 
-// fireEach löst die Exec-Edges list nacheinander aus, jede erst, wenn die Kette der vorigen zu Ende ist.
-func (r *Run) fireEach(list []int, k func()) {
+// fireEach löst die Exec-Edges list nacheinander aus, jede erst, wenn die Kette der vorigen zu Ende ist; failed
+// sammelt die gescheiterten Nodes der Ketten.
+func (r *Run) fireEach(list []int, failed []string, k func([]string)) {
 	if r.ended {
 		return
 	}
 	if len(list) == 0 {
-		k()
+		k(failed)
 		return
 	}
 	i := list[0]
 	r.edge(i, EdgeActive)
-	r.fire(r.g.edges[i].Target, func() { r.fireEach(list[1:], k) })
+	r.fire(r.g.edges[i].Target, func(f []string) { r.fireEach(list[1:], append(failed, f...), k) })
 }
 
 // pullInputs zieht die Daten-Eingänge eines Nodes in Dokumentreihenfolge der Edges und setzt seine Eingänge zusammen;

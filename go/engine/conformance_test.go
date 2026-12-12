@@ -22,9 +22,10 @@ import (
 const casesDir = "../../tests/engine-cases"
 
 type caseOptions struct {
-	Step   bool   `json:"step"`
-	Steps  *int   `json:"steps"`
-	StopAt string `json:"stopAt"`
+	Step          bool   `json:"step"`
+	Steps         *int   `json:"steps"`
+	StopAt        string `json:"stopAt"`
+	MaxIterations int    `json:"maxIterations"`
 }
 
 type engineCase struct {
@@ -134,7 +135,7 @@ func runCase(t *testing.T, c engineCase) ([]engine.RunMessage, int) {
 	}
 	var run *engine.Run
 	started := make(chan struct{})
-	opts := engine.RunOptions{Inputs: c.Inputs, Step: o.Step}
+	opts := engine.RunOptions{Inputs: c.Inputs, Step: o.Step, MaxIterations: o.MaxIterations}
 	if o.StopAt != "" {
 		opts.OnMessage = func(m engine.RunMessage) {
 			if m.Type == engine.TypeNodeStatus && m.ID == o.StopAt && m.Status == engine.StatusRunning {
@@ -160,6 +161,7 @@ func runCase(t *testing.T, c engineCase) ([]engine.RunMessage, int) {
 			t.Fatalf("Wait: %v", err)
 		}
 	}
+	allVars.Delete(run.ID())
 	return run.History(), steps
 }
 
@@ -491,6 +493,48 @@ func TestCheckDetectsViolations(t *testing.T) {
 	if errs := strings.Join(checkCase(c, exp, sw, 0), ";"); !strings.Contains(errs, "Ursache") && !strings.Contains(errs, "Reihenfolge") {
 		t.Errorf("Vertauschung nicht erkannt: %q", errs)
 	}
+}
+
+// Wiederholte Nachrichten werden nach ihrer Zählung zugeordnet: vertauschte Durchläufe verletzen die Folge je Node.
+func TestCheckRepeatedMessages(t *testing.T) {
+	files, cases := loadCases(t)
+	for i, f := range files {
+		if f != "loop-for-each.json" {
+			continue
+		}
+		c := cases[i]
+		exp := expectOf(t, c)
+		var l []msg
+		for _, m := range exp {
+			d := msg{}
+			for k, v := range m {
+				d[k] = v
+			}
+			d["runId"] = "r1"
+			l = append(l, d)
+		}
+		if errs := checkCase(c, exp, l, 0); len(errs) > 0 {
+			t.Fatal(errs)
+		}
+		isOut := func(v float64) func(m msg) bool {
+			return func(m msg) bool {
+				return m.str("type") == engine.TypeNodeOutput && m.str("id") == "show" && m["value"] == v
+			}
+		}
+		sw := append([]msg{}, l...)
+		a, b := find(sw, isOut(10)), find(sw, isOut(20))
+		sw[a], sw[b] = sw[b], sw[a]
+		if errs := strings.Join(checkCase(c, exp, sw, 0), ";"); !strings.Contains(errs, "Reihenfolge n:show") {
+			t.Errorf("vertauschte Durchläufe nicht erkannt: %q", errs)
+		}
+		j := find(l, isOut(30))
+		less := append(append([]msg{}, l[:j]...), l[j+1:]...)
+		if errs := strings.Join(checkCase(c, exp, less, 0), ";"); !strings.Contains(errs, "fehlt") {
+			t.Errorf("fehlender Durchlauf nicht erkannt: %q", errs)
+		}
+		return
+	}
+	t.Fatal("loop-for-each.json fehlt")
 }
 
 func TestCheckIgnoresProgress(t *testing.T) {

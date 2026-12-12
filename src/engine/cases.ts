@@ -13,8 +13,17 @@ export interface EngineCase {
   flow: Pick<FlowJSON, 'nodes' | 'edges'>;
   inputs: Record<string, Record<string, unknown>>;
   expect: RunMessage[];
-  options?: { step?: boolean; steps?: number; stopAt?: string };
+  options?: { step?: boolean; steps?: number; stopAt?: string; maxIterations?: number };
 }
+
+/** Lauf-Variablen der Operationen `set`/`get`, je Lauf-ID. */
+const vars = new Map<string, Map<string, unknown>>();
+const varsOf = (runId: string) => {
+  const m = vars.get(runId) ?? new Map<string, unknown>();
+  vars.set(runId, m);
+  return m;
+};
+const nameOf = (data: unknown) => String((data as { name?: unknown } | undefined)?.name ?? '');
 
 const flat = (i: Record<string, unknown>): unknown[] => Object.values(i).flat();
 
@@ -51,6 +60,11 @@ export const CASE_OPS: Record<string, EngineNodeType> = {
   print: (i) => ({ out: i.value }),
   branch: (i) => ({ true: !!i.cond, false: !i.cond }),
   sequence: () => ({}),
+  set: (i, ctx) => {
+    varsOf(ctx.runId).set(nameOf(ctx.node.data), i.value);
+    return { out: i.value };
+  },
+  get: (_i, ctx) => ({ out: varsOf(ctx.runId).get(nameOf(ctx.node.data)) }),
 };
 
 const RUN = '$run';
@@ -63,6 +77,7 @@ export async function runCase(c: EngineCase): Promise<{ messages: RunMessage[]; 
   const run = engine.start(c.flow, {
     inputs: c.inputs,
     step: o.step,
+    maxIterations: o.maxIterations,
     onMessage: (m) => {
       if (o.stopAt && m.type === 'node.status' && m.id === o.stopAt && m.status === 'running')
         setTimeout(() => run.stop(), 0);
@@ -79,6 +94,7 @@ export async function runCase(c: EngineCase): Promise<{ messages: RunMessage[]; 
     }
   }
   await run.done;
+  vars.delete(run.runId);
   return { messages: [...run.messages], steps };
 }
 

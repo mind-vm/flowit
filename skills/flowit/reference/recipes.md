@@ -395,6 +395,10 @@ document.getElementById('k-run').addEventListener('click', async () => {
   const result = await run.run({ x: { value: 5 } });   // run inputs override data.values
   document.getElementById('k-log').textContent = result.ok ? `sum = ${result.outputs.sum.out}` : result.error;
 });
+// Loops (Blueprint, controlflow): built-in node types, no entry in nodeTypes. Pins in data.pins as for any exec node:
+// { op: 'loop.for-each', pins: [exec in 'exec', data in 'items' (array), exec out 'body', exec out 'done', data out 'item', data out 'index'] }
+// { op: 'loop.while',    pins: [exec in 'exec', data in 'cond', exec out 'body', exec out 'done'] }  // cond pulled again before every pass
+// Limit: createEngine({ nodeTypes, maxIterations: 1000 }) (default 10000) -> loop node 'error' with message 'max iterations'.
 // Server engine instead: plugins.runner.runner({ transport: 'sse', url: (req) => `/runs/start?flow=${encodeURIComponent(JSON.stringify(req.flow))}` })
 // Each SSE `data:` line is one RunMessage, e.g. {"type":"node.status","runId":"r1","id":"sum","status":"running"}.
 ```

@@ -1,0 +1,412 @@
+{
+  "name": "controlflow: Schleife mit maxIterations",
+  "description": "loop.while mit immer wahrem cond: nach maxIterations Durchläufen endet die Schleife mit error (max iterations), done wird skipped.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "blueprint",
+        "position": {
+          "x": 2400,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "start",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "loop",
+        "type": "blueprint",
+        "position": {
+          "x": 2600,
+          "y": 0
+        },
+        "data": {
+          "op": "loop.while",
+          "title": "loop",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "cond",
+              "kind": "target",
+              "side": "left",
+              "dataType": "boolean"
+            },
+            {
+              "id": "body",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "done",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ],
+          "values": {
+            "cond": true
+          }
+        }
+      },
+      {
+        "id": "tick",
+        "type": "blueprint",
+        "position": {
+          "x": 2800,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "tick",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ],
+          "values": {
+            "value": "tick"
+          }
+        }
+      },
+      {
+        "id": "after",
+        "type": "blueprint",
+        "position": {
+          "x": 3000,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "after",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "start-then-loop",
+        "source": "start",
+        "sourceHandle": "then",
+        "target": "loop",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "loop-body-tick",
+        "source": "loop",
+        "sourceHandle": "body",
+        "target": "tick",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "loop-done-after",
+        "source": "loop",
+        "sourceHandle": "done",
+        "target": "after",
+        "targetHandle": "exec"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "options": {
+    "maxIterations": 3
+  },
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "start-then-loop",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "loop-body-tick",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "tick",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "tick",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "tick",
+      "handle": "out",
+      "value": "tick"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "tick",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "loop-body-tick",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "loop-body-tick",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "tick",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "tick",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "tick",
+      "handle": "out",
+      "value": "tick"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "tick",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "loop-body-tick",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "loop-body-tick",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "tick",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "tick",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "tick",
+      "handle": "out",
+      "value": "tick"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "tick",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "loop-body-tick",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "loop",
+      "status": "error",
+      "message": "max iterations"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "start-then-loop",
+      "status": "error"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "skipped"
+    },
+    {
+      "type": "run.error",
+      "runId": "$run",
+      "message": "failed: loop"
+    }
+  ]
+}

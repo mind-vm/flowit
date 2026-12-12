@@ -337,7 +337,7 @@ createFlow(el, { plugins: [blueprint({ pinTypes, palette })], replaceOnMax: true
   `accepts` lists source types this target type takes by conversion (drawn dashed). Color = `color` or token `--flowit-pin-<id>`
   (predefined: exec, any, boolean, number, int, float, string, object, array, vector).
 - Rules: exec connects only to exec; `any` fits every data type; otherwise same type or listed in `accepts`. Data cycles forbidden, exec cycles
-  (loops) allowed (`allowCycles`). Cardinality: exec output 1, exec input many, data input 1, data output many (override per pin `maxConnections`).
+  allowed for drawing (`allowCycles`); engines reject every cycle, loops run through the nodes `loop.for-each`/`loop.while` (section 8.5). Cardinality: exec output 1, exec input many, data input 1, data output many (override per pin `maxConnections`).
   `replaceOnMax: true` replaces the old edge when dropping on an occupied input.
 - Node: `{ id, type: 'blueprint', position, data: { title, subtitle?, color?, icon?, pins, fields?, values? } }`. Pin:
   `{ id, kind: 'source'|'target', side: 'left'|'right', dataType, label }`; inputs on the left, outputs on the right. `color` is a Tabler color name.
@@ -441,7 +441,7 @@ await sf.refresh(); // fill data.pins from the subflows (else on first leave)
 ```js
 const { createEngine } = Flowit.plugins.engine;
 const { runner } = Flowit.plugins.runner;
-const engine = createEngine({ nodeTypes: {                 // name = node.data.op, else node.type
+const engine = createEngine({ maxIterations: 10000, nodeTypes: {   // name = node.data.op, else node.type; loop.* is built in
   const: (inputs) => ({ out: inputs.value }),             // inputs: data.values, then run inputs, then edge values
   add: (inputs) => ({ out: inputs.a + inputs.b }),        // return { handle: value }; other values mean { out: value }
   fetch: { async run(inputs, ctx) { ctx.progress(0.5); const r = await fetch(inputs.url, { signal: ctx.signal }); if (!r.ok) ctx.warn(`HTTP ${r.status}`); return { body: await r.text() }; } },
@@ -459,6 +459,16 @@ run.step(); run.stop(); run.state;                       // 'idle' | 'running' |
   without errors, else `run.error` (`failed: a, b`, `stopped`, `cycle: a, b`). Warnings: `ctx.warn(text)` (Go `Ctx.Warn`) makes a node
   that ends without error end `warning` instead of `done` (`message` = last warning, each also to `onLog` as `'warning', text`); otherwise
   like `done` (outputs flow, exec outputs fire, incoming edges end `done`, run ends `run.end`); throwing after a warning is `error`. Cycles (data or exec) are rejected before the start.
+- Loops (built-in node types, controlflow only, no host node type needed; the `loop.` namespace is reserved): `data.op: 'loop.for-each'`
+  (data input `items` array; data outputs `item`, `index`) and `'loop.while'` (data input `cond`, pulled again before every pass), both
+  with an exec input and exec outputs `body` and `done` in `data.pins`. A pass fires the `body` chain to its end, then the next pass,
+  finally `done`. Every check is a run of the loop node (`queued`, `running`, for-each `node.output` index/item, `done`; n passes = n + 1
+  checks); its incoming edges stay `active` until the loop ends. Body nodes repeat `queued`/`running`/`done` (and their edges) per pass.
+  Limit `maxIterations` (default 10000; `createEngine({ maxIterations })` or per run `start(flow, { maxIterations })`, Go
+  `WithMaxIterations`/`RunOptions.MaxIterations`) -> loop `error` `max iterations`. A body node ending `error`/`skipped` stops the loop
+  after that pass: loop `error` `body: <ids>`, the `done` chain is `skipped`. Pure nodes that depend (over data edges, through pure nodes)
+  on `item`/`index` or on an output of a body exec node, and for `while` every pure node before `cond`, are evaluated again per pass;
+  other pure nodes still once per run. Single step: every check and every body node run is one step. Stop: an unfinished loop ends `skipped`.
 - Run protocol (`RunMessage`, type exported from the core): `run.start`, `node.status { id, status, message?, progress? }`,
   `edge.status { id, status: 'active'|'done'|'error' }`, `node.output { id, handle, value }`, `run.end`, `run.error { message }`;
   every message has `runId`. `isRunMessage(x)` in `Flowit.plugins.engine`.

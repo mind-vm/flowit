@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/mind-vm/flowit/go/engine"
@@ -84,6 +85,47 @@ var caseOps = engine.NodeTypes{
 	"sequence": func(engine.Ctx, engine.Values) (engine.Values, error) {
 		return engine.Values{}, nil
 	},
+	"set": func(ctx engine.Ctx, in engine.Values) (engine.Values, error) {
+		v, ok := in["value"]
+		vars := runVars(ctx.RunID())
+		vars.Lock()
+		defer vars.Unlock()
+		if ok {
+			vars.m[varName(ctx)] = v
+		} else {
+			delete(vars.m, varName(ctx))
+		}
+		return pass(in, "value", "out"), nil
+	},
+	"get": func(ctx engine.Ctx, _ engine.Values) (engine.Values, error) {
+		vars := runVars(ctx.RunID())
+		vars.Lock()
+		defer vars.Unlock()
+		if v, ok := vars.m[varName(ctx)]; ok {
+			return engine.Values{"out": v}, nil
+		}
+		return engine.Values{}, nil
+	},
+}
+
+// Lauf-Variablen der Operationen set/get, je Lauf-ID (JS: `vars` in `src/engine/cases.ts`).
+type varStore struct {
+	sync.Mutex
+	m map[string]any
+}
+
+var allVars sync.Map // runID → *varStore
+
+func runVars(runID string) *varStore {
+	v, _ := allVars.LoadOrStore(runID, &varStore{m: map[string]any{}})
+	return v.(*varStore)
+}
+
+func varName(ctx engine.Ctx) string {
+	if n, ok := ctx.Node().Data["name"]; ok && n != nil {
+		return jsString(n)
+	}
+	return ""
 }
 
 // pass liefert `{ to: in[from] }`; fehlt der Eingang, gibt es keinen Ausgang (JS: `undefined`).

@@ -1,0 +1,868 @@
+{
+  "name": "controlflow: reine Nodes in Schleifen",
+  "description": "Ein reiner Node, der von item abhängt (mul), läuft je Durchlauf; reine Nodes ohne diese Abhängigkeit (list, k) einmal je Lauf; nach der Schleife gilt das Ergebnis des letzten Durchlaufs.",
+  "flow": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "start",
+        "type": "blueprint",
+        "position": {
+          "x": 3200,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "start",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            }
+          ]
+        }
+      },
+      {
+        "id": "list",
+        "type": "blueprint",
+        "position": {
+          "x": 3400,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "title": "list",
+          "pins": [
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ],
+          "values": {
+            "value": [1, 2, 3]
+          }
+        }
+      },
+      {
+        "id": "each",
+        "type": "blueprint",
+        "position": {
+          "x": 3600,
+          "y": 0
+        },
+        "data": {
+          "op": "loop.for-each",
+          "title": "each",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "items",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "body",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "done",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "item",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            },
+            {
+              "id": "index",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number"
+            }
+          ]
+        }
+      },
+      {
+        "id": "k",
+        "type": "blueprint",
+        "position": {
+          "x": 3800,
+          "y": 0
+        },
+        "data": {
+          "op": "const",
+          "title": "k",
+          "pins": [
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ],
+          "values": {
+            "value": 10
+          }
+        }
+      },
+      {
+        "id": "mul",
+        "type": "blueprint",
+        "position": {
+          "x": 4000,
+          "y": 0
+        },
+        "data": {
+          "op": "mul",
+          "title": "mul",
+          "pins": [
+            {
+              "id": "a",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "b",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ]
+        }
+      },
+      {
+        "id": "show",
+        "type": "blueprint",
+        "position": {
+          "x": 4200,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "show",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ]
+        }
+      },
+      {
+        "id": "after",
+        "type": "blueprint",
+        "position": {
+          "x": 4400,
+          "y": 0
+        },
+        "data": {
+          "op": "print",
+          "title": "after",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec"
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "start-then-each",
+        "source": "start",
+        "sourceHandle": "then",
+        "target": "each",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "list-out-each",
+        "source": "list",
+        "sourceHandle": "out",
+        "target": "each",
+        "targetHandle": "items"
+      },
+      {
+        "id": "each-body-show",
+        "source": "each",
+        "sourceHandle": "body",
+        "target": "show",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "each-item-mul",
+        "source": "each",
+        "sourceHandle": "item",
+        "target": "mul",
+        "targetHandle": "a"
+      },
+      {
+        "id": "k-out-mul",
+        "source": "k",
+        "sourceHandle": "out",
+        "target": "mul",
+        "targetHandle": "b"
+      },
+      {
+        "id": "mul-out-show",
+        "source": "mul",
+        "sourceHandle": "out",
+        "target": "show",
+        "targetHandle": "value"
+      },
+      {
+        "id": "each-done-after",
+        "source": "each",
+        "sourceHandle": "done",
+        "target": "after",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "mul-out-after",
+        "source": "mul",
+        "sourceHandle": "out",
+        "target": "after",
+        "targetHandle": "value"
+      }
+    ],
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    }
+  },
+  "inputs": {},
+  "expect": [
+    {
+      "type": "run.start",
+      "runId": "$run"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "start",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "start-then-each",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "list",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "list",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "list",
+      "handle": "out",
+      "value": [1, 2, 3]
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "list",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "list-out-each",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "index",
+      "value": 0
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "item",
+      "value": 1
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "mul",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-item-mul",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "k",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "k",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "k",
+      "handle": "out",
+      "value": 10
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "k",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "k-out-mul",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "mul",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "mul",
+      "handle": "out",
+      "value": 10
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "mul",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-item-mul",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "k-out-mul",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "mul-out-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "show",
+      "handle": "out",
+      "value": 10
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "mul-out-show",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "index",
+      "value": 1
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "item",
+      "value": 2
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "mul",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-item-mul",
+      "status": "active"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "k-out-mul",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "mul",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "mul",
+      "handle": "out",
+      "value": 20
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "mul",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-item-mul",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "k-out-mul",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "mul-out-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "show",
+      "handle": "out",
+      "value": 20
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "mul-out-show",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "index",
+      "value": 2
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "each",
+      "handle": "item",
+      "value": 3
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "mul",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-item-mul",
+      "status": "active"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "k-out-mul",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "mul",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "mul",
+      "handle": "out",
+      "value": 30
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "mul",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-item-mul",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "k-out-mul",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "mul-out-show",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "show",
+      "handle": "out",
+      "value": 30
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-body-show",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "mul-out-show",
+      "status": "done"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "queued"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "running"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "each",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "start-then-each",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "list-out-each",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-done-after",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "queued"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "mul-out-after",
+      "status": "active"
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "running"
+    },
+    {
+      "type": "node.output",
+      "runId": "$run",
+      "id": "after",
+      "handle": "out",
+      "value": 30
+    },
+    {
+      "type": "node.status",
+      "runId": "$run",
+      "id": "after",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "each-done-after",
+      "status": "done"
+    },
+    {
+      "type": "edge.status",
+      "runId": "$run",
+      "id": "mul-out-after",
+      "status": "done"
+    },
+    {
+      "type": "run.end",
+      "runId": "$run"
+    }
+  ]
+}

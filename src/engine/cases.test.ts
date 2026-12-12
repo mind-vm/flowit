@@ -64,6 +64,24 @@ describe('Vergleich (checkCase)', () => {
     expect(checkCase(c, swapped).join()).toMatch(/Ursache|Reihenfolge/);
   });
 
+  it('ordnet wiederholte Nachrichten nach ihrer Zaehlung (Schleifen)', () => {
+    const lc = cases.find(([f]) => f === 'loop-for-each.json')?.[1] as EngineCase;
+    const l = sub(lc.expect);
+    expect(checkCase(lc, l)).toEqual([]);
+    // zwei Durchlaeufe vertauschen: Multimenge gleich, Folge je Node falsch
+    const i10 = l.findIndex((m) => m.type === 'node.output' && m.id === 'show' && m.value === 10);
+    const i20 = l.findIndex((m) => m.type === 'node.output' && m.id === 'show' && m.value === 20);
+    [l[i10], l[i20]] = [l[i20] as RunMessage, l[i10] as RunMessage];
+    expect(checkCase(lc, l).join()).toMatch(/Reihenfolge n:show/);
+    // ein Durchlauf zu wenig
+    const less = sub(lc.expect);
+    less.splice(
+      less.findIndex((m) => m.type === 'node.output' && m.id === 'show' && m.value === 30),
+      1,
+    );
+    expect(checkCase(lc, less).join()).toMatch(/fehlt/);
+  });
+
   it('ignoriert Zwischenstaende mit Fortschritt', () => {
     const l = sub(c.expect);
     const i = l.findIndex(

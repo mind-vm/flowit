@@ -25,6 +25,9 @@
           kommt aus dem Laufprotokoll und landet im Plugin <code>status</code>. Während eines Laufs ist der Editor
           gesperrt (<code>lockWhileRunning</code>). <em>Schritt</em> führt einen Node nach dem anderen aus.
           Derselbe Flow gegen die Go-Engine per SSE oder WebSocket: <a href="go.html">Runner mit Go-Engine</a>.
+          Schleifen: <a id="flow-link" href="?flow=loop">Beispiel mit <code>loop.for-each</code></a>; weitere Nodes
+          (auch <em>Für jedes</em> und <em>Solange</em>) über die Palette: Leertaste auf der Fläche oder einen Pin ins
+          Leere ziehen.
         </p>
         <div class="btn-list mb-2 align-items-center">
           <button id="run" class="btn btn-primary" type="button">Ausführen</button>
@@ -51,14 +54,54 @@
       const { status } = window.Flowit.plugins.status;
       const { runner } = window.Flowit.plugins.runner;
       const { createEngine } = window.Flowit.plugins.engine;
-      const fast = new URLSearchParams(location.search).has('fast');
+      const params = new URLSearchParams(location.search);
+      const fast = params.has('fast');
+      const loopDemo = params.get('flow') === 'loop';
 
-      const pinTypes = [definePinType({ id: 'exec', label: 'Ausführung' }), definePinType({ id: 'number', label: 'Zahl' })];
+      const pinTypes = [
+        definePinType({ id: 'exec', label: 'Ausführung' }),
+        definePinType({ id: 'number', label: 'Zahl', accepts: ['boolean'] }),
+        definePinType({ id: 'boolean', label: 'Boolean', shape: 'diamond', accepts: ['number'] }),
+        definePinType({ id: 'array', label: 'Liste', shape: 'square' }),
+        definePinType({ id: 'any', label: 'Beliebig' }),
+      ];
       const inp = (id, dataType, label = '') => ({ id, kind: 'target', side: 'left', dataType, label });
       const out = (id, dataType, label = '') => ({ id, kind: 'source', side: 'right', dataType, label });
       const bp = (id, x, y, data) => ({ id, type: 'blueprint', position: { x, y }, data });
 
-      const nodes = [
+      // Palette-Vorlagen (Leertaste oder Pin ins Leere): Name des Node-Typs in data.op; loop.* ist in der Engine eingebaut.
+      const tpl = (op, category, title, keywords, color, pins, extra = {}) => ({
+        id: op, category, title, keywords, data: { op, title, color, pins, ...extra },
+      });
+      const palette = [
+        tpl('loop.for-each', 'Schleife', 'Für jedes', ['for each', 'foreach', 'loop', 'liste', 'wiederholen'], 'orange', [
+          inp('exec', 'exec'), inp('items', 'array', 'Liste'),
+          out('body', 'exec', 'Durchlauf'), out('done', 'exec', 'Fertig'), out('item', 'any', 'Element'), out('index', 'number', 'Index'),
+        ], { subtitle: 'loop.for-each' }),
+        tpl('loop.while', 'Schleife', 'Solange', ['while', 'loop', 'bedingung', 'wiederholen'], 'orange', [
+          inp('exec', 'exec'), inp('cond', 'boolean', 'Bedingung'), out('body', 'exec', 'Durchlauf'), out('done', 'exec', 'Fertig'),
+        ], { subtitle: 'loop.while' }),
+        tpl('list', 'Daten', 'Liste', ['array', 'zahlen'], 'indigo', [out('out', 'array', 'Liste')], { subtitle: '[1, 2, 3]', values: { value: [1, 2, 3] } }),
+        tpl('const', 'Daten', 'Zahl', ['number', 'konstante'], 'indigo', [inp('value', 'number', 'Wert'), out('out', 'number', 'Zahl')], {
+          fields: [{ pin: 'value', kind: 'number' }], values: { value: 1 },
+        }),
+        tpl('mul', 'Mathematik', 'Multiplizieren', ['mal', 'times'], 'cyan', [inp('x', 'number', 'A'), inp('y', 'number', 'B'), out('out', 'number', 'A·B')], { subtitle: 'rein' }),
+        tpl('slow', 'Ablauf', 'Verdoppeln', ['doppelt', 'slow'], 'purple', [
+          inp('exec', 'exec'), inp('value', 'number', 'Wert'), out('then', 'exec'), out('out', 'number', 'Doppelt'),
+        ], { subtitle: 'dauert' }),
+        tpl('check', 'Ablauf', 'Prüfen', ['grenze', 'check'], 'orange', [
+          inp('exec', 'exec'), inp('value', 'number', 'Wert'), inp('limit', 'number', 'Grenze'), out('then', 'exec'), out('out', 'number', 'Wert'),
+        ], { subtitle: 'Wert ≤ Grenze', fields: [{ pin: 'limit', kind: 'number' }], values: { limit: 100 } }),
+        tpl('show', 'Ausgabe', 'Ergebnis', ['ausgabe', 'print'], 'green', [inp('exec', 'exec'), inp('value', 'any', 'Wert'), out('then', 'exec'), out('out', 'any', 'Ergebnis')], { subtitle: 'Ausgabe' }),
+      ];
+
+      const nodes = loopDemo ? [
+        bp('start', 0, 0, { op: 'start', title: 'Bei Start', subtitle: 'Event', color: 'blue', pins: [out('then', 'exec')] }),
+        bp('each', 240, 0, { ...palette[0].data, values: { items: [1, 2, 3] }, subtitle: 'items = [1, 2, 3]' }),
+        bp('slow', 540, -40, { op: 'slow', title: 'Verdoppeln', subtitle: 'dauert', color: 'purple', pins: [inp('exec', 'exec'), inp('value', 'number', 'Wert'), out('then', 'exec'), out('out', 'number', 'Doppelt')] }),
+        bp('show', 820, -40, { op: 'show', title: 'Ergebnis', subtitle: 'je Durchlauf', color: 'green', pins: [inp('exec', 'exec'), inp('value', 'number', 'Wert'), out('out', 'number', 'Ergebnis')] }),
+        bp('total', 540, 200, { op: 'show', title: 'Anzahl', subtitle: 'nach der Schleife', color: 'green', pins: [inp('exec', 'exec'), inp('value', 'number', 'Index'), out('out', 'number', 'Letzter Index')] }),
+      ] : [
         bp('start', 0, 0, { op: 'start', title: 'Bei Start', subtitle: 'Event', color: 'blue', pins: [out('then', 'exec')] }),
         bp('a', 0, 140, { op: 'const', title: 'Zahl A', color: 'indigo', pins: [inp('value', 'number', 'Wert'), out('out', 'number', 'Zahl')], fields: [{ pin: 'value', kind: 'number' }], values: { value: 6 } }),
         bp('b', 0, 270, { op: 'const', title: 'Zahl B', color: 'indigo', pins: [inp('value', 'number', 'Wert'), out('out', 'number', 'Zahl')], fields: [{ pin: 'value', kind: 'number' }], values: { value: 7 } }),
@@ -68,7 +111,15 @@
         bp('show', 1080, 0, { op: 'show', title: 'Ergebnis', subtitle: 'Ausgabe', color: 'green', pins: [inp('exec', 'exec'), inp('value', 'number', 'Wert'), out('out', 'number', 'Ergebnis')] }),
       ];
       const e = (id, source, sourceHandle, target, targetHandle) => ({ id, source, sourceHandle, target, targetHandle });
-      const edges = [
+      const edges = loopDemo ? [
+        e('x1', 'start', 'then', 'each', 'exec'),
+        e('x2', 'each', 'body', 'slow', 'exec'),
+        e('x3', 'slow', 'then', 'show', 'exec'),
+        e('x4', 'each', 'done', 'total', 'exec'),
+        e('d1', 'each', 'item', 'slow', 'value'),
+        e('d2', 'slow', 'out', 'show', 'value'),
+        e('d3', 'each', 'index', 'total', 'value'),
+      ] : [
         e('x1', 'start', 'then', 'slow', 'exec'),
         e('x2', 'slow', 'then', 'check', 'exec'),
         e('x3', 'check', 'then', 'show', 'exec'),
@@ -89,6 +140,7 @@
         nodeTypes: {
           start: () => ({}),
           const: (i) => ({ out: Number(i.value) }),
+          list: (i) => ({ out: i.value }),
           mul: (i) => ({ out: Number(i.x) * Number(i.y) }),
           slow: async (i, ctx) => {
             for (let k = 1; k <= 4; k++) {
@@ -117,7 +169,7 @@
       });
       const canvas = document.getElementById('canvas');
       const flow = createFlow(canvas, {
-        plugins: [blueprint({ pinTypes }), status(), run],
+        plugins: [blueprint({ pinTypes, palette }), status(), run],
         replaceOnMax: true,
         nodes,
         edges,
@@ -144,7 +196,12 @@
         $('stop').disabled = state === 'idle';
         $('fail').disabled = state !== 'idle';
       });
+      if (loopDemo) {
+        $('flow-link').href = '?';
+        $('flow-link').textContent = 'zurück zum Beispiel ohne Schleife';
+      }
       window.flow = flow;
+      window.palette = palette;
       window.runner = run;
     </script>
   </body>

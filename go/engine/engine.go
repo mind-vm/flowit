@@ -6,7 +6,8 @@
 // Fehler mit nachgelagert `skipped`) und Controlflow (Exec-Pins, auch an Subflow-Ports: Start-Nodes, Ketten Tiefe
 // zuerst, Exec-Ausgänge in Pin-Reihenfolge, reine Nodes bei Bedarf und höchstens einmal je Lauf gezogen), jeweils mit
 // Stop, Einzelschritt und Zyklen, die vor dem Start abgelehnt werden. Ctx.Warn lässt einen Node mit `warning` statt
-// `done` enden (FL-87), sonst wie `done`.
+// `done` enden (FL-87), sonst wie `done`. Schleifen über die eingebauten Typen `loop.for-each` und `loop.while`
+// (FL-88), reine Nodes, die vom Durchlauf abhängen, je Durchlauf neu ausgewertet (FL-89, LoopDeps).
 //
 // Nur Standardbibliothek. Node-Typen laufen je in einer eigenen Goroutine (unabhängige Nodes parallel); alle
 // Nachrichten entstehen in einer Goroutine je Lauf und kommen in Protokollreihenfolge an.
@@ -61,6 +62,25 @@ type NodeTypes map[string]NodeType
 // Option konfiguriert eine Engine.
 type Option func(*Engine)
 
+// Eingebaute Schleifen-Typen (FL-88); der Namensraum `loop.` ist reserviert, gleichnamige NodeTypes werden nie
+// aufgerufen.
+const (
+	LoopForEach = "loop.for-each"
+	LoopWhile   = "loop.while"
+	// MaxIterations ist der Default für die Höchstzahl der Durchläufe je Schleife.
+	MaxIterations = 10000
+)
+
+// WithMaxIterations setzt die Höchstzahl der Durchläufe je Schleife (Default MaxIterations); Werte < 1 lassen den
+// Default. RunOptions.MaxIterations überschreibt sie je Lauf.
+func WithMaxIterations(n int) Option {
+	return func(e *Engine) {
+		if n >= 1 {
+			e.maxIter = n
+		}
+	}
+}
+
 // WithTypeOf setzt eine eigene Zuordnung Node → Name in NodeTypes.
 func WithTypeOf(f func(flowjson.Node) string) Option {
 	return func(e *Engine) { e.typeOf = f }
@@ -68,13 +88,14 @@ func WithTypeOf(f func(flowjson.Node) string) Option {
 
 // Engine führt Flows aus. Sie ist zustandslos zwischen Läufen und kann parallel mehrere Läufe starten.
 type Engine struct {
-	types  NodeTypes
-	typeOf func(flowjson.Node) string
+	types   NodeTypes
+	typeOf  func(flowjson.Node) string
+	maxIter int
 }
 
 // New legt eine Engine an. Die Zuordnung types wird kopiert.
 func New(types NodeTypes, opts ...Option) *Engine {
-	e := &Engine{types: make(NodeTypes, len(types)), typeOf: defaultTypeOf}
+	e := &Engine{types: make(NodeTypes, len(types)), typeOf: defaultTypeOf, maxIter: MaxIterations}
 	for k, v := range types {
 		e.types[k] = v
 	}
@@ -104,6 +125,9 @@ type RunOptions struct {
 	OnMessage func(RunMessage)
 	// OnLog ist das Ziel von Ctx.Log; wird aus den Node-Goroutinen aufgerufen, also ggf. parallel.
 	OnLog func(nodeID string, args []any)
+	// MaxIterations ist die Höchstzahl der Durchläufe je Schleife für diesen Lauf (< 1: Wert der Engine,
+	// WithMaxIterations, Default MaxIterations).
+	MaxIterations int
 }
 
 // Start startet einen Lauf und kehrt sofort zurück. Der Lauf endet mit `run.end` oder `run.error`; wird ctx beendet,

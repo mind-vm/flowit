@@ -69,16 +69,21 @@ type Run struct {
 	ran     map[string]bool // Nodes, die mindestens einmal `running` waren
 
 	// Nur Controlflow (control.go):
-	pulls   map[string]*pullState // reine Nodes: höchstens eine Auswertung je Lauf
+	pulls   map[string]*pullState // reine Nodes: höchstens eine Auswertung je Lauf (bzw. je Durchlauf, FL-89)
 	lastOut map[string]Values     // letzte Ausgabe je Exec-Node
 	chains  int                   // Ketten (Start-Nodes), die noch laufen
+	loops   map[string]*loopInfo  // Schleifen-Nodes (FL-88)
+	looping map[string]bool       // Schleifen, deren Durchläufe gerade laufen (bei Stop `skipped`)
+	maxIter int                   // Höchstzahl der Durchläufe je Schleife
 }
 
-// queued ist ein bereiter Node in der Warteschlange: Eingänge stehen fest, k bekommt das Ergebnis.
+// queued ist ein bereiter Node in der Warteschlange: Eingänge stehen fest, k bekommt das Ergebnis. Eine Schleife
+// (loop) läuft nicht als Node-Typ, sondern in der Lauf-Goroutine; sie braucht trotzdem einen Schritt.
 type queued struct {
-	id string
-	in Values
-	k  func(Values, error)
+	id   string
+	in   Values
+	k    func(Values, error)
+	loop func()
 }
 
 // task ist ein laufender Node-Aufruf; k läuft in der Lauf-Goroutine, nachdem Ausgaben und Status gemeldet sind.
@@ -159,8 +164,13 @@ func newRun(parent context.Context, e *Engine, flow flowjson.Flow, o RunOptions)
 		id = newRunID()
 	}
 	g := newGraph(flow)
+	maxIter := e.maxIter
+	if o.MaxIterations >= 1 {
+		maxIter = o.MaxIterations
+	}
 	return &Run{
-		id: id, e: e, opts: o, ctx: ctx, cancel: cancel,
+		maxIter: maxIter,
+		id:      id, e: e, opts: o, ctx: ctx, cancel: cancel,
 		events:   make(chan event, 64),
 		wake:     make(chan struct{}, 1),
 		done:     make(chan struct{}),
@@ -450,7 +460,15 @@ func (r *Run) finish() {
 			case StatusRunning:
 				r.setMsg(n.ID, StatusSkipped, "stopped")
 			case StatusQueued:
-				r.set(n.ID, StatusSkipped)
+				if r.looping[n.ID] {
+					r.setMsg(n.ID, StatusSkipped, "stopped")
+				} else {
+					r.set(n.ID, StatusSkipped)
+				}
+			default:
+				if r.looping[n.ID] {
+					r.setMsg(n.ID, StatusSkipped, "stopped")
+				}
 			}
 		}
 	}
@@ -496,6 +514,10 @@ func (r *Run) pump() {
 		}
 		q := r.queue[0]
 		r.queue = r.queue[1:]
+		if q.loop != nil {
+			q.loop()
+			continue
+		}
 		r.launch(q)
 	}
 }

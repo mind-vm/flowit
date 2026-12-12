@@ -21,12 +21,12 @@ Konformitätsfälle, mindestens einen Fall, JS-Engine (`src/engine/`) und Go-Eng
 
 ---
 
-## 2. Entscheidungen FL-87..FL-91 (Empfehlungen, Fragen in Kap. 6)
+## 2. Entscheidungen FL-87..FL-91 (Fragen in Kap. 6 entschieden am 12.12.2026)
 
 | Nr. | Entscheidung |
 |---|---|
 | FL-87 | **Endstatus `warning`:** Node-Typen rufen `ctx.warn(text)` (JS) bzw. `Ctx.Warn(text)` (Go). Der Node endet mit `warning` statt `done`, Ausgänge fließen normal weiter, Edge-Ende `done`. Mehrere Warnungen: die letzte Meldung gilt (alle über `log`). Der Lauf endet mit `run.end` (Warnungen sind kein Fehler). Kein Einfluss auf `skipped`. |
-| FL-88 | **Schleifen über eingebaute Schleifen-Nodes, nicht über Zyklen im Graphen** (Empfehlung, Frage 1): Die Engine kennt die Typen `loop.for-each` (Exec-Eingang, Daten-Eingang `items`; Exec-Ausgänge `body` und `done`; Daten-Ausgänge `item`, `index`) und `loop.while` (Exec-Eingang, Daten-Eingang `cond`, wird vor jedem Durchlauf neu gezogen; Exec-Ausgänge `body`, `done`). Der Durchlauf feuert die `body`-Kette bis zu deren Ende, danach den nächsten Durchlauf, am Schluss `done`. Graph-Zyklen bleiben verboten. Grenze `maxIterations` (Default 10.000, Option je Lauf) → Node `error` mit Meldung `max iterations`. |
+| FL-88 | **Schleifen über eingebaute Schleifen-Nodes, nicht über Zyklen im Graphen** (Frage 1, entschieden): Die Engine kennt die Typen `loop.for-each` (Exec-Eingang, Daten-Eingang `items`; Exec-Ausgänge `body` und `done`; Daten-Ausgänge `item`, `index`) und `loop.while` (Exec-Eingang, Daten-Eingang `cond`, wird vor jedem Durchlauf neu gezogen; Exec-Ausgänge `body`, `done`). Der Durchlauf feuert die `body`-Kette bis zu deren Ende, danach den nächsten Durchlauf, am Schluss `done`. Graph-Zyklen bleiben verboten. Grenze `maxIterations` (Default 10.000, Option je Lauf) → Node `error` mit Meldung `max iterations`. |
 | FL-89 | **Reine Nodes in Schleifen:** Ein reiner Node, der (transitiv) von `item`/`index` einer Schleife abhängt, wird je Durchlauf neu ausgewertet; alle anderen weiterhin einmal je Lauf. Exec-Nodes im Körper laufen je Durchlauf (wie heute „mehrfach ausgelöst“). Status je Durchlauf: `queued`/`running`/`done` wiederholen sich; Prüfer-Regeln dafür in der README (z. B. Zählung statt Gleichheit bei wiederholten Status). |
 | FL-90 | **Subflow-Ausführung in der Engine:** Option `resolve(flowId) → Flow` (JS: Promise; Go: `func(ctx, flowID) (flowjson.Flow, error)`). Ein `subflow`-Node läuft, indem die Engine den Unter-Flow auflöst und als eigene Ebene ausführt: Eingänge des Subflow-Nodes → Ausgänge der `subflow-input`-Ports, Eingänge der `subflow-output`-Ports → Ausgänge des Subflow-Nodes; Exec über die Exec-Ports. Fehler innen → Subflow-Node `error` (Meldung `subflow: <innere ids>`), `skipped` wie gewohnt. Zyklen über Ebenen (A → B → A) werden beim Auflösen erkannt (`error`, Meldung `cycle`). Tiefe begrenzt (Default 16). Ohne `resolve` verhält sich `subflow` wie heute (unbekannter Typ, es sei denn, der Host liefert einen Node-Typ). |
 | FL-91 | **`path` im Laufprotokoll:** `node.status`, `edge.status` und `node.output` bekommen ein optionales Feld `path: string[]` (IDs der Subflow-Nodes von der Wurzel bis zur Ebene; fehlt oder `[]` = Wurzel). `run.*` bleibt ohne `path`. Einzelschritt gilt für alle Ebenen (jeder innere Node ist ein Schritt), Stop für alle. Der Runner zeigt Status je Ebene: auf der Ebene, die gerade im Editor offen ist (FL-80 erweitert). Ältere Clients ignorieren `path` und sehen nur die Wurzel-Nachrichten korrekt; der Runner filtert künftig nach Ebene. |
@@ -76,17 +76,18 @@ Host-Typen kollidieren). Pins wie in FL-88; die Blueprint-Palette bekommt passen
 | P53 | Runner und Status je Ebene mit `path` (FL-80 erweitert); Demo `examples/pipeline/` ohne zweite Engine; tabler-templ-Beispiel profitiert automatisch | P52 |
 | P54 | Doku, `llms-full.txt`, Skill, Release 0.6.0 und `go/engine` v0.2.0 (+ `ws` v0.2.0), tabler-templ-Update | P50..P53 |
 
-Status (Stand 11.12.2026):
+Status (Stand 12.12.2026):
 
 | PR | Status | PR-Nr. |
 |---|---|---|
-| – | Plan Etappe 5 (dieser PR) | – |
-| P50..P54 | geplant | – |
+| – | Plan Etappe 5 (dieser PR) | #66 |
+| P50 | gemergt | #67 |
+| P51..P54 | geplant | – |
 
 Dateigrenzen: P50..P52 je `src/engine/**`, `go/engine/**` (ohne `ws`, außer P52 für `path`), `tests/engine-cases/**`,
 `docs/runner.md`, `docs/go-engine.md`; P51 zusätzlich Blueprint-Palette-Vorlagen in Demos; P53 `src/plugins/runner/**`,
 `src/plugins/subflows/**` (nur Anbindung), `examples/pipeline/**`, E2E. Parallel nur P51 und P52 (beide ändern
-`engine.ts`/`run.go` – deshalb nacheinander, P51 zuerst, sofern Frage 1 wie empfohlen entschieden wird).
+`engine.ts`/`run.go` – deshalb nacheinander, P51 zuerst).
 
 ---
 
@@ -99,9 +100,9 @@ Dateigrenzen: P50..P52 je `src/engine/**`, `go/engine/**` (ohne `ws`, außer P52
 
 ---
 
-## 6. Offene Fragen an den Benutzer
+## 6. Fragen an den Benutzer (entschieden am 12.12.2026)
 
-| # | Frage | Empfehlung |
-|---|---|---|
-| 1 | Schleifen als **eingebaute Schleifen-Nodes** (`loop.for-each`, `loop.while`, kein Zyklus im Graphen) oder als **erlaubte Exec-Zyklen im Graphen** (Blueprint `allowCycles.exec`, Abbruch über `maxIterations`)? | Schleifen-Nodes: klare Semantik (Durchlauf = Körper-Kette bis zum Ende), gut testbar, gleich in JS und Go, kein Raten, wann ein Zyklus „fertig“ ist; so arbeiten auch Unreal-Blueprints (`ForEachLoop`, `WhileLoop`). Zyklen im Graphen später optional. |
-| 2 | Release-Schnitt: alles zusammen als 0.6.0 / `go/engine` v0.2.0, oder `warning` (P50) vorab als 0.5.2 / v0.1.1? | Alles zusammen; P50 ist klein und hat ohne Schleifen/Subflows wenig Eigenwert. |
+| # | Frage | Empfehlung | Entscheidung |
+|---|---|---|---|
+| 1 | Schleifen als **eingebaute Schleifen-Nodes** (`loop.for-each`, `loop.while`, kein Zyklus im Graphen) oder als **erlaubte Exec-Zyklen im Graphen** (Blueprint `allowCycles.exec`, Abbruch über `maxIterations`)? | Schleifen-Nodes: klare Semantik (Durchlauf = Körper-Kette bis zum Ende), gut testbar, gleich in JS und Go, kein Raten, wann ein Zyklus „fertig“ ist; so arbeiten auch Unreal-Blueprints (`ForEachLoop`, `WhileLoop`). Zyklen im Graphen später optional. | Schleifen-Nodes |
+| 2 | Release-Schnitt: alles zusammen als 0.6.0 / `go/engine` v0.2.0, oder `warning` (P50) vorab als 0.5.2 / v0.1.1? | Alles zusammen; P50 ist klein und hat ohne Schleifen/Subflows wenig Eigenwert. | Alles zusammen als 0.6.0 / v0.2.0 |

@@ -397,6 +397,7 @@ export interface BlueprintNodeData {
 | FL-29 | Core-Budget darf für die Texte auf bis zu 24 kB gzip steigen (`scripts/size.mjs`), bleibt aber schlank: kompakte Texttabellen, Englisch Default, Deutsch als zweite Tabelle; Plugins tragen ihre eigenen Texte im Plugin-Bundle. | Teamlead, 10.12.2026 |
 | FL-30 | Sprache = `lang` des nächsten Vorfahren (bzw. Option `locale` bei `createFlow`), Default Englisch; nur `en`/`de`; eigene Texte per Option `messages` überschreibbar. Die Demos unter `examples/` setzen `<html lang="de">`. Das native `change`-Event der Web Component feuert nur für nicht-transiente Änderungen (für `hx-trigger="change"` ohne eval-Filter). | Teamlead, 10.12.2026 |
 | FL-31..FL-43 | Etappe 2 (Culling, Spatial Index, LOD, Budgets, Blueprint-Palette, Reroute, Kommentar-Rahmen): siehe [plan-etappe2.md](plan-etappe2.md) Kap. 2. | Claude (Planung) im Auftrag des Benutzers, 10.12.2026 |
+| FL-92..FL-96 | Etappe 6 (Inline-Felder mit `readonly`/`hint`/`initial`, Pin-`description`, Nur-Lese-Semantik der Felder und `layout({ allowReadonly })`, Rahmen per `parentId` und `frameFlow`, kompakte Nodes): siehe [plan-etappe6.md](plan-etappe6.md) Kap. 2. | Teamlead (Empfehlung, Fragen in Kap. 9 offen), 15.12.2026 |
 | FL-87..FL-91 | Etappe 5 (Endstatus `warning`, Schleifen-Nodes, Subflow-Ausführung in der Engine, `path` im Laufprotokoll): siehe [plan-etappe5.md](plan-etappe5.md) Kap. 2. | Teamlead (Empfehlung), 11.12.2026 |
 | FL-81..FL-86 | Etappe 4 (Go-Engine als Modul `go/engine/` im flowit-Repository, Versionierung, Konformitätspflicht, Go-API, Transporte, Prüfen): siehe [plan-etappe4.md](plan-etappe4.md) Kap. 2. | Benutzer, 11.12.2026 |
 | FL-61..FL-80 | Etappe 3 (Edge-Reconnect, Export SVG/PNG, orthogonales Routing, Subflows mit Breadcrumbs, Laufprotokoll und Runner): siehe [plan-etappe3.md](plan-etappe3.md) Kap. 2. | Benutzer, 11.12.2026 |
@@ -491,6 +492,7 @@ Status (Stand 10.12.2026):
 | – | Release 0.6.0, `go/engine` v0.2.0, `go/engine/ws` v0.2.0 | #74 |
 | – | Restpunkte Etappe 5, Release 0.6.1, `go/engine` v0.3.0, `go/engine/ws` v0.3.0 | #76..#78 |
 | – | Pin-Beschriftung der Subflow-Port-Nodes, Budget `flowit.iife.js` 85 kB, Release 0.6.2 | #79, #80 |
+| P55 | Plan Etappe 6 (P55..P60, Release 0.7.0; Schnitt in [plan-etappe6.md](plan-etappe6.md)) | #81 |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

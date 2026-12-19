@@ -159,7 +159,7 @@ Rahmen um die Auswahl.
 </flowit-editor>
 ```
 
-Weitere Optionen des Plugins (`palette`, `quickAddKey`, `allowCycles`, `reroute`) stehen als JSON unter `blueprint` in
+Weitere Optionen des Plugins (`palette`, `quickAddKey`, `allowCycles`, `reroute`, `valuesInReadonly`) stehen als JSON unter `blueprint` in
 `data-plugin-options` (seit P45a); `data-pin-types` geht bei den Pin-Typen vor. Mit einer Palette öffnet ein ins Leere
 gezogener Pin das Suchmenü, mit `reconnect-to-empty="palette"` auch das Umhängen einer Edge ins Leere:
 

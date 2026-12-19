@@ -48,7 +48,8 @@ des Aufrufs (überschreiben die des Plugins):
 | `fitView` | danach `fitView` (`true` oder `FitViewOptions`) |
 
 Das Ergebnis ist `{ changed, warnings }`. Ohne Animation sind die Positionen gesetzt, sobald der Aufruf zurückkehrt.
-Plugin-Optionen: `direction`, `spacing`, `animate`, `fitView`, `duration` (250), `shortcut` (`'Mod+Shift+l'`, `false` = aus).
+Plugin-Optionen: `direction`, `spacing`, `animate`, `fitView`, `duration` (250), `shortcut` (`'Mod+Shift+l'`, `false` = aus),
+`allowReadonly` (Default `false`; an der Web Component als `{"layout":{"allowReadonly":true}}` in `data-plugin-options`).
 
 Bedienung:
 
@@ -106,6 +107,7 @@ Widersprüche werden deterministisch aufgelöst und als Warnung in `result.warni
 | `order-duplicate` | gleiche `order` in einer Ebene | der spätere Node rückt dahinter |
 | `fixed-overlap` | zwei `fixed`-Nodes überlappen | bleiben, wo sie sind |
 | `frame-fixed` | ein Rahmen enthält einen `fixed`-Node | der Rahmen bleibt samt Inhalt fix |
+| `readonly` | `flow.layout()` im Nur-Lese-Modus ohne `allowReadonly` | nichts wird bewegt (`changed: 0`) |
 
 Rückkanten und Zyklen im Graphen selbst sind kein Fehler: Rückkanten zählen nicht für die Ebenen.
 

@@ -437,7 +437,8 @@
         await flow.layout(); // without allowReadonly: changed 0 and a warning `readonly`
         flow.fitView();
         // Pending changes: derive them from values against initial (one node.update per keystroke, so never count events).
-        const same = (kind, a, b) => kind === 'number' ? Number(a ?? NaN) === Number(b ?? NaN) || (a ?? '') === (b ?? '') : String(a ?? '') === String(b ?? '');
+        const val = (kind, v) => kind === 'number' ? (v === null || v === '' ? null : Number(v)) : kind === 'checkbox' ? v === true || v === 'true' : v === null ? '' : String(v);
+        const same = (kind, a, b) => { const x = val(kind, a), y = val(kind, b); return x === y || (Number.isNaN(x) && Number.isNaN(y)); };
         const pending = () => flow.getNodes().flatMap((n) => (n.data.fields ?? [])
           .filter((f) => f.initial !== undefined && n.data.values?.[f.pin] !== undefined && !same(f.kind, n.data.values[f.pin], f.initial))
           .map((f) => `${n.data.title}: ${f.initial} -> ${n.data.values[f.pin]}`));

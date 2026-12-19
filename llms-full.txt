@@ -214,7 +214,8 @@ Layout (module `layout`, `src/layout/layered.ts`; pure functions `Flowit.layoutL
   Conflicts resolve deterministically and come back as warnings.
 - Blueprint: exec edges take priority (straight exec path), pin order reduces crossings. Comment frames are re-fitted around their content.
 - In the editor use plugin `layout` (section 8): `await flow.layout({ direction, spacing, animate, selectionOnly, fitView })`, one undo step,
-  shortcut `Mod+Shift+L`. `readonly` editors are not arranged.
+  shortcut `Mod+Shift+L`. In readonly mode it returns `changed: 0` and the warning `readonly`,
+  unless `layout({ allowReadonly: true })`.
 
 ## 7. Events
 

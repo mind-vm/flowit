@@ -231,6 +231,3 @@ export function createBlueprintNodeType(locked: Locked = () => false): Blueprint
     },
   };
 }
-
-/** Node-Typ ohne Sperre durch den Editor (nur `field.readonly`); `blueprint()` registriert die Fabrik-Variante. */
-export const blueprintNodeType: NodeType<BlueprintNodeData> = createBlueprintNodeType();

@@ -232,14 +232,27 @@ Abweichungen in P58:
 - **Datendraht im Test von Abschnitt 4 nach 1** (statt 1 nach 4), mit `zahlung` zuerst im Dokument: Ein Draht in
   Ablaufrichtung verschiebt auch ohne den Exec-Filter nichts, der Test würde also nichts prüfen. Der rückwärtige Draht
   dreht ohne Filter die Rahmen (Gegenprobe im Test von `layered.test.ts` festgehalten).
-- **`layout`-Budget nicht angehoben:** `layout` 6,57 → 6,74 kB, bleibt unter 7 kB. **IIFE gesamt 84,48 → 85,09 kB**:
-  P58 reißt 85 kB, deshalb hebt P58 (statt P60) das Budget nach Kap. 5 auf **87 kB** (`scripts/size.mjs`, Kommentar mit
-  Messwert).
+- **`layout`-Budget nicht angehoben:** `layout` 6,57 → 6,80 kB (mit P59), bleibt unter 7 kB. **IIFE gesamt 84,48 →
+  85,09 kB** (P58 allein), mit P59 zusammen 85,42 kB: P58 reißt 85 kB, deshalb hebt P58 (statt P60) das Budget nach
+  Kap. 5 auf **87 kB** (`scripts/size.mjs`, Kommentar mit Messwert).
 - **`validate`:** ein `parentId`, das kein String ist, meldet `bad-field` (wie die anderen Felder).
 - **Builder:** `graph().toJSON()` setzt Rahmen ohne Größe auf `frame: false` (`format/builder.ts`, unverändert), dort
   wirkt `parentId` deshalb nicht; `layoutInput({ positions: false })` ordnet `parentId` aber zu (Unit-Test).
 - **Rezept (n)** heißt jetzt „… with editable values and sections“ und zeigt zwei Rahmen; `tests/e2e/agent-recipes.spec.ts`
   prüft Lage und Mitglieder.
+
+Abweichungen in P59:
+
+- **Fixture setzt `compact` schon:** Das Golden aus thinking-core trägt `compact: true` an 11 Nodes (die vier
+  Abschnitte, `>` an `#…#cond`, `Standard (??)` an `#…#timeout`, `#const:LIMIT`, `#var:text` und die drei
+  Text-Ausdrücke). `compact.html` setzt deshalb beim Laden nichts, sondern zeigt die Fixture, wie sie ist, und fügt nur
+  einen eigenen Node `NICHT` hinzu (Fixture byte-gleich); ein Schalter nimmt `compact` zum Vergleich weg. Folge: Auch
+  `index.html` und `readonly.html` (P56, P57) zeigen diese Nodes jetzt kompakt; ihre Tests bleiben grün.
+- **Budget `export` 6 → 7 kB wie geplant:** erst mit dem Review (Titel mittig zwischen den Spalten, Breite der
+  Spalten wie im DOM) überschritten, 6,11 kB gzip (vorher 5,84). IIFE gesamt 84,81 kB (vorher 84,48), bleibt bei 85 kB.
+- **Schema:** `compact` steht nicht in `schema/flowit.schema.json` (`BlueprintNodeData` erlaubt weitere Schlüssel, das
+  Laden ist also nicht betroffen); die Datei gehört nicht zu P59, Beschreibung bei Gelegenheit (P60) nachtragen.
+- **Test der Anker-Schätzung in `layered.test.ts`** statt in einem neuen `document.test.ts`, das P58 anlegt.
 
 ---
 

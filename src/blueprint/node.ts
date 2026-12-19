@@ -1,6 +1,6 @@
 /**
  * Blueprint-Node-Renderer (plan 1.9): Card mit farbigem Header, Pin-Zeilen links (Eingaenge) und rechts
- * (Ausgaenge), Inline-Felder an Daten-Eingaengen. Handles werden per `ctx.handle(id)` in die Zeilen gesetzt.
+ * (Ausgaenge), Inline-Felder an Daten-Eingaengen. `compact` (FL-96): ohne Header, Titel mittig zwischen den Spalten. Handles werden per `ctx.handle(id)` in die Zeilen gesetzt.
  * Ob ein Inline-Feld sichtbar ist, entscheidet CSS (`.is-connected` am Handle), nicht JS.
  */
 
@@ -37,7 +37,7 @@ export function blueprintHandles(node: FlowNode<BlueprintNodeData>): HandleDef[]
 }
 
 const signature = (d: BlueprintNodeData): string =>
-  JSON.stringify([d.title, d.subtitle, d.color, d.icon, d.pins, d.fields]);
+  JSON.stringify([d.title, d.subtitle, d.color, d.icon, d.pins, d.fields, d.compact === true]);
 
 type Control = HTMLInputElement | HTMLSelectElement;
 interface Slot {
@@ -147,18 +147,23 @@ function build(
   const map = new Map<string, Slot>();
   controls.set(el, map);
   el.dataset.color = d.color ?? 'secondary';
+  // Kompakt (FL-96): kein Kopf, Titel gross zwischen den Pin-Spalten; `subtitle` und `icon` entfallen.
+  const compact = d.compact === true;
+  el.classList.toggle('is-compact', compact);
 
-  const header = h(
-    'div',
-    { class: 'flowit-bp-header' },
-    d.icon ? h('i', { class: `flowit-bp-icon ${d.icon}`, 'aria-hidden': 'true' }) : null,
-    h(
-      'div',
-      { class: 'flowit-bp-titles' },
-      h('div', { class: 'flowit-bp-title' }, d.title),
-      d.subtitle ? h('div', { class: 'flowit-bp-subtitle' }, d.subtitle) : null,
-    ),
-  );
+  const header = compact
+    ? null
+    : h(
+        'div',
+        { class: 'flowit-bp-header' },
+        d.icon ? h('i', { class: `flowit-bp-icon ${d.icon}`, 'aria-hidden': 'true' }) : null,
+        h(
+          'div',
+          { class: 'flowit-bp-titles' },
+          h('div', { class: 'flowit-bp-title' }, d.title),
+          d.subtitle ? h('div', { class: 'flowit-bp-subtitle' }, d.subtitle) : null,
+        ),
+      );
 
   const row = (p: BlueprintPin): HTMLElement => {
     const handle = ctx.handle(p.id);
@@ -188,7 +193,15 @@ function build(
       ...pins.filter((p) => p.kind === kind).map(row),
     );
 
-  el.replaceChildren(header, h('div', { class: 'flowit-bp-body' }, col('target'), col('source')));
+  const body = h(
+    'div',
+    { class: 'flowit-bp-body' },
+    col('target'),
+    compact ? h('div', { class: 'flowit-bp-title' }, d.title) : null,
+    col('source'),
+  );
+  if (header) el.replaceChildren(header, body);
+  else el.replaceChildren(body);
   sigs.set(el, signature(d));
   syncValues(el, d);
 }

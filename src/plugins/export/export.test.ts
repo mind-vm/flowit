@@ -288,6 +288,79 @@ describe('toSVG', () => {
     expect(el.querySelector('[data-node="r"] circle')).not.toBeNull();
   });
 
+  it('kompakter Blueprint-Node: ohne Kopf, Titel gross und mittig (FL-96)', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const pins = [
+      { id: 'a', kind: 'target', side: 'left', dataType: 'number', label: 'A' },
+      { id: 'b', kind: 'target', side: 'left', dataType: 'number' },
+      { id: 'out', kind: 'source', side: 'right', dataType: 'boolean' },
+    ];
+    const flow = createFlow(host, {
+      nodes: [
+        {
+          id: 'k',
+          type: 'blueprint',
+          position: { x: 0, y: 0 },
+          width: 120,
+          height: 76,
+          data: { title: '>', subtitle: 'weg', color: 'blue', compact: true, pins },
+        },
+        { id: 'v', type: 'blueprint', position: { x: 0, y: 200 }, data: { title: 'Voll', pins } },
+      ],
+      plugins: [blueprint({ pinTypes: [{ id: 'number' }, { id: 'boolean' }] }), exporter()],
+    }) as FlowWithExport;
+    const el = flow.toSVG();
+    const k = el.querySelector('[data-node="k"]');
+    // Kein Kopf: weder Kopf-Pfad noch Kopf-Trennlinie, nur Rahmen und Pins.
+    expect(k?.querySelectorAll('path')).toHaveLength(0);
+    expect(el.querySelector('[data-node="v"] path')).not.toBeNull();
+    const texts = [...(k?.querySelectorAll('text') ?? [])];
+    expect(texts.map((t) => t.textContent)).toEqual(['>', 'A']);
+    const t = texts[0];
+    expect(t?.getAttribute('text-anchor')).toBe('middle');
+    // Mitte zwischen den Spalten: Eingang „A“ (24 + 8) links, leerer Ausgang (24) rechts, je 4 Abstand.
+    expect(Number(t?.getAttribute('x'))).toBe((1 + 32 + 4 + (120 - 1 - 24 - 4)) / 2);
+    expect(Number(t?.getAttribute('font-size'))).toBeGreaterThan(
+      Number(texts[1]?.getAttribute('font-size')),
+    );
+    // Pins ohne Kopf, beide Spalten oben wie im DOM: Rand 1 + Innenabstand 8 + halbe Zeile 14 (geschaetzt).
+    const ys = [...(k?.querySelectorAll('circle') ?? [])].map((c) => c.getAttribute('cy'));
+    expect(ys).toEqual(['23', '55', '23']);
+    flow.destroy();
+  });
+
+  it('kompakter Node: Titel zwischen den Spalten ueberdeckt keine Eingangsbeschriftung', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const pins = [
+      { id: 'a', kind: 'target', side: 'left', dataType: 'number', label: 'k.betrag' },
+      { id: 'b', kind: 'target', side: 'left', dataType: 'number', label: 'LIMIT' },
+      { id: 'out', kind: 'source', side: 'right', dataType: 'boolean' },
+    ];
+    const flow = createFlow(host, {
+      nodes: [
+        {
+          id: 'k',
+          type: 'blueprint',
+          position: { x: 0, y: 0 },
+          width: 140,
+          height: 76,
+          data: { title: '>', compact: true, pins },
+        },
+      ],
+      plugins: [blueprint({ pinTypes: [{ id: 'number' }, { id: 'boolean' }] }), exporter()],
+    }) as FlowWithExport;
+    const texts = [...flow.toSVG().querySelectorAll('[data-node="k"] text')];
+    const title = texts.find((t) => t.getAttribute('text-anchor') === 'middle') as Element;
+    const label = texts.find((t) => t.textContent === 'k.betrag') as Element;
+    // Messung ohne Canvas (happy-dom): 8 px je Zeichen; Titel 1,5-fach, also hoechstens 12 px je Zeichen.
+    const labelRight = Number(label.getAttribute('x')) + 'k.betrag'.length * 8;
+    const titleLeft = Number(title.getAttribute('x')) - ('>'.length * 12) / 2;
+    expect(titleLeft).toBeGreaterThan(labelRight);
+    flow.destroy();
+  });
+
   it('Subflow-Node: Titel aus data.label; Port-Nodes: Pins ohne kind und Ein-Pin-Format beschriftet', () => {
     const host = document.createElement('div');
     document.body.append(host);

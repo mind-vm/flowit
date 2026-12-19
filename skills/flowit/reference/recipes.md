@@ -548,3 +548,52 @@ WebSocket instead: module `github.com/mind-vm/flowit/go/engine/ws`, `mux.Handle(
 takes precedence over `controlUrl`. On another origin: CORS for
 `GET`, `POST` with `Content-Type: application/json` and the control routes. A ready server with the demo node types:
 `go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@v0.3.0`.
+
+## (n) Read-only workflow view with editable values
+
+A host shows a flow it does not let users restructure, but lets them change some values (thresholds, deadlines). The
+structure is locked by `readonly`; `valuesInReadonly` keeps exactly the fields without `readonly` editable; the
+document may come without positions, so `layout({ allowReadonly: true })` arranges it from code. A field the host does
+not allow to change gets `readonly` and the reason as `hint`. Pending changes are derived from `values` against
+`initial`.
+
+```js
+// (n) Read-only view whose values may change: structure locked, fields without `readonly` stay editable.
+const { createFlow, plugins } = Flowit;
+const { blueprint, definePinType } = plugins.blueprint;
+const pinTypes = [definePinType({ id: 'exec' }), definePinType({ id: 'number', label: 'Number' }), definePinType({ id: 'string', label: 'Text' })];
+const inp = (id, dataType, label = '') => ({ id, kind: 'target', side: 'left', dataType, label });
+const out = (id, dataType, label = '') => ({ id, kind: 'source', side: 'right', dataType, label });
+const flow = createFlow(document.getElementById('r-n'), {
+  readonly: true, // no drag, connect, delete, palette, reroute
+  plugins: [
+    blueprint({ pinTypes, valuesInReadonly: true }), // fields without `readonly` stay editable
+    plugins.layout.layout({ direction: 'LR', allowReadonly: true }), // flow.layout() from code still arranges
+    plugins.controls.controls({ showLock: false }), // the host decides, not a lock button
+  ],
+  nodes: [ // positions may all be {0,0}: the layout below arranges them
+    { id: 'limit', type: 'blueprint', position: { x: 0, y: 0 },
+      data: { title: 'LIMIT', color: 'green', pins: [inp('v', 'number', 'Value'), out('out', 'number')],
+        fields: [{ pin: 'v', kind: 'number', initial: 10000 }], values: { v: 10000 } } },
+    { id: 'approve', type: 'blueprint', position: { x: 0, y: 0 },
+      data: { title: 'Approval', color: 'orange',
+        pins: [inp('in', 'exec'), inp('amount', 'number', 'Amount'), inp('ttl', 'string', 'Deadline'), out('ok', 'exec', 'Approved')],
+        fields: [{ pin: 'ttl', kind: 'text', initial: '2d', readonly: true, hint: 'Not editable: the deadline comes from the input.' }],
+        values: { ttl: '2d' } } },
+  ],
+  edges: [{ id: 'd1', source: 'limit', sourceHandle: 'out', target: 'approve', targetHandle: 'amount' }],
+});
+await flow.layout(); // without allowReadonly: changed 0 and a warning `readonly`
+flow.fitView();
+// Pending changes: derive them from values against initial (one node.update per keystroke, so never count events).
+const val = (kind, v) => kind === 'number' ? (v === null || v === '' ? null : Number(v)) : kind === 'checkbox' ? v === true || v === 'true' : v === null ? '' : String(v);
+const same = (kind, a, b) => { const x = val(kind, a), y = val(kind, b); return x === y || (Number.isNaN(x) && Number.isNaN(y)); };
+const pending = () => flow.getNodes().flatMap((n) => (n.data.fields ?? [])
+  .filter((f) => f.initial !== undefined && n.data.values?.[f.pin] !== undefined && !same(f.kind, n.data.values[f.pin], f.initial))
+  .map((f) => `${n.data.title}: ${f.initial} -> ${n.data.values[f.pin]}`));
+flow.on('changes', () => { document.getElementById('n-log').textContent = pending().join(', ') || 'none'; });
+```
+
+The changed field gets `is-changed`, the node `data-flowit-changed="<count>"`. In this mode a fork's exec output needs no
+`maxConnections`: nothing can be connected. In an editable view a fork with one branch and `maxConnections: 1` would
+have that branch replaced by a new connection (`replaceOnMax`).

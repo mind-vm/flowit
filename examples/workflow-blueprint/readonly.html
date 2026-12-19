@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Workflow als Blueprint, nur lesend</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .wb-canvas { height: max(560px, calc(100vh - 230px)); }
+      .wb-changes { margin: 0 0 0.75rem; min-height: 1.5rem; }
+      .wb-changes li { font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Workflow als Blueprint, nur lesend</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Die Ansicht, wie die Workflow-Oberfläche von thinking-core sie nutzt: Der Editor ist <code>readonly</code>
+          (kein Verschieben, Verbinden, Löschen, keine Umleitung per Doppelklick), aber mit
+          <code>blueprint({ valuesInReadonly: true })</code> bleiben die Felder ohne <code>readonly</code> bedienbar.
+          Das Dokument kommt ohne Positionen; <code>layout({ allowReadonly: true })</code> erlaubt das Anordnen aus Code.
+          <a href="?values=0">Ohne <code>valuesInReadonly</code></a> sind alle Felder gesperrt.
+        </p>
+        <div class="wb-changes">
+          <strong>Ausstehende Änderungen: <span id="count">0</span></strong>
+          <ul id="changes" class="mb-0"></ul>
+        </div>
+        <div class="flowit-demo-canvas wb-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      (async () => {
+        const { createFlow, h } = window.Flowit;
+        const P = window.Flowit.plugins;
+        const { blueprint, definePinType } = P.blueprint;
+
+        const pinTypes = [
+          definePinType({ id: 'exec', label: 'Ablauf' }),
+          definePinType({ id: 'any', label: 'Beliebig' }),
+          definePinType({ id: 'boolean', label: 'Ja/Nein', shape: 'diamond' }),
+          definePinType({ id: 'number', label: 'Zahl' }),
+          definePinType({ id: 'string', label: 'Text' }),
+          definePinType({ id: 'duration', label: 'Dauer', color: 'var(--tblr-yellow, #f59f00)' }),
+          definePinType({ id: 'object', label: 'Objekt', shape: 'square' }),
+          definePinType({ id: 'array', label: 'Liste', shape: 'square' }),
+        ];
+
+        const doc = await (await fetch('./rechnungsfreigabe.blueprint.json')).json();
+        // Nur Demo: ein Feld, das der Host sperrt, wie die Engine es fuer eine mehrfach verwendete Konstante tut.
+        // Bewusst nicht in der Fixture, damit sie byte-gleich mit dem Golden aus thinking-core bleibt.
+        const locked = {
+          id: 'demo:gesperrt',
+          type: 'blueprint',
+          position: { x: 0, y: 0 },
+          data: {
+            title: 'Gesperrt',
+            subtitle: 'Beispiel',
+            color: 'red',
+            pins: [{ id: 'v', kind: 'target', dataType: 'number', label: 'Wert' }],
+            fields: [
+              {
+                pin: 'v',
+                kind: 'number',
+                initial: 500,
+                readonly: true,
+                hint: 'Nicht änderbar: Die Konstante wird an zwei Stellen verwendet (Zeilen 9 und 21).',
+              },
+            ],
+            values: { v: 500 },
+          },
+        };
+
+        const values = new URLSearchParams(location.search).get('values') !== '0';
+        const flow = createFlow(document.getElementById('canvas'), {
+          readonly: true,
+          plugins: [
+            blueprint({ pinTypes, valuesInReadonly: values }),
+            P.layout.layout({ direction: 'LR', allowReadonly: true }),
+            P.controls.controls({ position: 'bottom-left', showLock: false }),
+            P.minimap.minimap(),
+          ],
+          replaceOnMax: true,
+          nodes: [...doc.blueprint.nodes, locked],
+          edges: doc.blueprint.edges,
+        });
+        window.flow = flow;
+        window.fixture = doc;
+
+        // Aenderungen aus `values` gegen `initial` ableiten, nicht Events zaehlen (ein node.update je Tastendruck).
+        // Dieselben Regeln wie die Marke am Feld: Zahl als Zahl (leer = null), Checkbox als Boolean, sonst Text.
+        const fieldValue = (kind, v) =>
+          kind === 'number'
+            ? v === null || v === '' ? null : Number(v)
+            : kind === 'checkbox'
+              ? v === true || v === 'true'
+              : v === null ? '' : String(v);
+        const list = document.getElementById('changes');
+        const render = () => {
+          const items = [];
+          for (const n of flow.getNodes()) {
+            for (const f of n.data?.fields ?? []) {
+              const v = n.data.values?.[f.pin];
+              if (f.initial === undefined || v === undefined) continue;
+              const same = fieldValue(f.kind, v) === fieldValue(f.kind, f.initial);
+              if (!same) items.push(h('li', {}, `${n.data.title}: ${f.initial} → ${v ?? '(leer)'}`));
+            }
+          }
+          list.replaceChildren(...items);
+          document.getElementById('count').textContent = String(items.length);
+        };
+        flow.on('changes', render);
+        render();
+
+        window.layoutResult = await flow.layout();
+        flow.fitView({ padding: 0.1 });
+        document.body.dataset.ready = '1';
+      })();
+    </script>
+  </body>

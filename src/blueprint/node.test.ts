@@ -197,3 +197,73 @@ describe('Pin-Beschreibung (FL-93)', () => {
     flow.destroy();
   });
 });
+
+describe('Nur-Lese-Modus und Felder (FL-94)', () => {
+  const fields: BlueprintField[] = [
+    { pin: 'limit', kind: 'number', initial: 10000 },
+    { pin: 'frist', kind: 'text', initial: '2d', readonly: true },
+  ];
+  const mountRo = (opts: { valuesInReadonly?: boolean } = {}) => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const flow = createFlow(el, {
+      readonly: true,
+      plugins: [blueprint({ pinTypes, ...opts })],
+      nodes: [node(fields)],
+    });
+    const nodeEl = () => el.querySelector('.flowit-node[data-id="n"]') as HTMLElement;
+    const control = (pin: string) =>
+      nodeEl().querySelector(
+        `.flowit-bp-pin[data-pin="${pin}"] .flowit-bp-field > *`,
+      ) as HTMLInputElement;
+    return { flow, nodeEl, control };
+  };
+
+  it('ohne Option sperrt readonly alle Felder; eine Eingabe schreibt nichts', () => {
+    const { flow, control } = mountRo();
+    expect(control('limit').disabled).toBe(true);
+    expect(control('frist').disabled).toBe(true);
+    let changes = 0;
+    flow.on('changes', () => changes++);
+    type(control('limit'), '1');
+    expect(changes).toBe(0);
+    expect(data(flow)).not.toHaveProperty('values');
+    flow.destroy();
+  });
+
+  it('mit valuesInReadonly bleiben genau die Felder ohne field.readonly bedienbar', () => {
+    const { flow, control } = mountRo({ valuesInReadonly: true });
+    expect(control('limit').disabled).toBe(false);
+    expect(control('frist').disabled).toBe(true);
+    type(control('limit'), '15000');
+    expect(data(flow)?.values).toEqual({ limit: 15000 });
+    flow.destroy();
+  });
+
+  it('setReadonly schaltet disabled um, ohne den Node neu aufzubauen (Fokus bleibt)', () => {
+    const { flow, control } = mountRo();
+    const c = control('limit');
+    flow.setReadonly(false);
+    expect(control('limit')).toBe(c);
+    expect(c.disabled).toBe(false);
+    expect(control('frist').disabled).toBe(true);
+    c.focus();
+    type(c, '12');
+    flow.setReadonly(true);
+    expect(c.disabled).toBe(true);
+    expect(control('limit')).toBe(c);
+    // Gesperrt, nachdem getippt wurde: ein weiteres input schreibt nicht mehr.
+    type(c, '13');
+    expect(data(flow)?.values).toEqual({ limit: 12 });
+    flow.destroy();
+  });
+
+  it('zwei Editoren sperren sich nicht gegenseitig', () => {
+    const a = mountRo();
+    const b = mount(node(fields));
+    expect(a.control('limit').disabled).toBe(true);
+    expect(b.control('limit').disabled).toBe(false);
+    a.flow.destroy();
+    b.flow.destroy();
+  });
+});

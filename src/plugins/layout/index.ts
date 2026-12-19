@@ -44,6 +44,11 @@ export interface LayoutPluginOptions {
   duration?: number;
   /** Tastenkuerzel (Default `'Mod+Shift+l'`), `false` schaltet es ab. */
   shortcut?: string | false;
+  /**
+   * `flow.layout()` aus Code auch im Nur-Lese-Modus (FL-94), etwa fuer eine Ansicht, deren Dokument ohne Positionen
+   * kommt. Tastenkuerzel, Controls-Button und Kontextmenue bleiben gesperrt. Default `false`.
+   */
+  allowReadonly?: boolean;
 }
 
 export interface LayoutPlugin extends FlowPlugin {
@@ -52,6 +57,13 @@ export interface LayoutPlugin extends FlowPlugin {
 }
 
 const EMPTY: FlowLayoutResult = { changed: 0, warnings: [] };
+// Sonst verweigert das Layout still, und der Host erfaehrt nicht, warum nichts geschah (M5).
+const READONLY: FlowLayoutResult = {
+  changed: 0,
+  warnings: [
+    { code: 'readonly', id: '', message: 'flow is readonly; use layout({ allowReadonly: true })' },
+  ],
+};
 const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 
 /** Erzeugt das Layout-Plugin. */
@@ -63,7 +75,9 @@ export function layout(options: LayoutPluginOptions = {}): LayoutPlugin {
 
   const run = (o: FlowLayoutOptions = {}): Promise<FlowLayoutResult> => {
     const c = ctx;
-    if (!c || c.store.readonly.peek()) return Promise.resolve(EMPTY);
+    if (!c) return Promise.resolve(EMPTY);
+    if (c.store.readonly.peek() && options.allowReadonly !== true)
+      return Promise.resolve({ ...READONLY, warnings: READONLY.warnings.map((w) => ({ ...w })) });
     stopAnimation?.(true);
     const { store } = c;
     const nodes = c.flow.getNodes();

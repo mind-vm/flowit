@@ -82,6 +82,10 @@
         <p class="text-secondary">Result: <code id="k-log">–</code></p>
         <div class="flowit-demo-canvas mb-4" id="r-k"></div>
 
+        <h2 class="h4">(n) Read-only view with editable values</h2>
+        <p class="text-secondary">Pending changes: <code id="n-log">none</code></p>
+        <div class="flowit-demo-canvas mb-4" id="r-n"></div>
+
         <h2 class="h4">(l) Web component with subflows and a run</h2>
         <div class="btn-list mb-2"><button id="l-run" type="button" class="btn btn-primary">Run order</button><button id="l-open" type="button" class="btn">Open shipping</button></div>
         <p class="text-secondary">State: <code id="l-log">–</code></p>
@@ -403,6 +407,44 @@
         });
         window.recipes.k = { flow, run };
       }
+
+      (async () => {
+        // (n) Read-only view whose values may change: structure locked, fields without `readonly` stay editable.
+        const { createFlow, plugins } = Flowit;
+        const { blueprint, definePinType } = plugins.blueprint;
+        const pinTypes = [definePinType({ id: 'exec' }), definePinType({ id: 'number', label: 'Number' }), definePinType({ id: 'string', label: 'Text' })];
+        const inp = (id, dataType, label = '') => ({ id, kind: 'target', side: 'left', dataType, label });
+        const out = (id, dataType, label = '') => ({ id, kind: 'source', side: 'right', dataType, label });
+        const flow = createFlow(document.getElementById('r-n'), {
+          readonly: true, // no drag, connect, delete, palette, reroute
+          plugins: [
+            blueprint({ pinTypes, valuesInReadonly: true }), // fields without `readonly` stay editable
+            plugins.layout.layout({ direction: 'LR', allowReadonly: true }), // flow.layout() from code still arranges
+            plugins.controls.controls({ showLock: false }), // the host decides, not a lock button
+          ],
+          nodes: [ // positions may all be {0,0}: the layout below arranges them
+            { id: 'limit', type: 'blueprint', position: { x: 0, y: 0 },
+              data: { title: 'LIMIT', color: 'green', pins: [inp('v', 'number', 'Value'), out('out', 'number')],
+                fields: [{ pin: 'v', kind: 'number', initial: 10000 }], values: { v: 10000 } } },
+            { id: 'approve', type: 'blueprint', position: { x: 0, y: 0 },
+              data: { title: 'Approval', color: 'orange',
+                pins: [inp('in', 'exec'), inp('amount', 'number', 'Amount'), inp('ttl', 'string', 'Deadline'), out('ok', 'exec', 'Approved')],
+                fields: [{ pin: 'ttl', kind: 'text', initial: '2d', readonly: true, hint: 'Not editable: the deadline comes from the input.' }],
+                values: { ttl: '2d' } } },
+          ],
+          edges: [{ id: 'd1', source: 'limit', sourceHandle: 'out', target: 'approve', targetHandle: 'amount' }],
+        });
+        await flow.layout(); // without allowReadonly: changed 0 and a warning `readonly`
+        flow.fitView();
+        // Pending changes: derive them from values against initial (one node.update per keystroke, so never count events).
+        const val = (kind, v) => kind === 'number' ? (v === null || v === '' ? null : Number(v)) : kind === 'checkbox' ? v === true || v === 'true' : v === null ? '' : String(v);
+        const same = (kind, a, b) => { const x = val(kind, a), y = val(kind, b); return x === y || (Number.isNaN(x) && Number.isNaN(y)); };
+        const pending = () => flow.getNodes().flatMap((n) => (n.data.fields ?? [])
+          .filter((f) => f.initial !== undefined && n.data.values?.[f.pin] !== undefined && !same(f.kind, n.data.values[f.pin], f.initial))
+          .map((f) => `${n.data.title}: ${f.initial} -> ${n.data.values[f.pin]}`));
+        flow.on('changes', () => { document.getElementById('n-log').textContent = pending().join(', ') || 'none'; });
+        window.recipes.n = { flow, pending };
+      })();
 
       {
         // (l) Web component with subflows and a run: functions go through element properties, everything else is markup.

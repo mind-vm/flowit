@@ -214,7 +214,8 @@ Layout (module `layout`, `src/layout/layered.ts`; pure functions `Flowit.layoutL
   Conflicts resolve deterministically and come back as warnings.
 - Blueprint: exec edges take priority (straight exec path), pin order reduces crossings. Comment frames are re-fitted around their content.
 - In the editor use plugin `layout` (section 8): `await flow.layout({ direction, spacing, animate, selectionOnly, fitView })`, one undo step,
-  shortcut `Mod+Shift+L`. `readonly` editors are not arranged.
+  shortcut `Mod+Shift+L`. In readonly mode it returns `changed: 0` and the warning `readonly`,
+  unless `layout({ allowReadonly: true })`.
 
 ## 7. Events
 
@@ -297,12 +298,14 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
   and with `clipboard` copy/cut/paste/duplicate; with `layout` "Arrange".
 - `history({ maxSize: 100, mergeMs: 500, onChange })`: undo/redo (Mod+Z, Mod+Shift+Z, Mod+Y); API `undo()`, `redo()`, `canUndo()`, `canRedo()`, `clear()`, `subscribe(cb)`,
   `snapshot()` / `restore(s)` (copy and restore the undo/redo stacks, type `HistorySnapshot`; `subflows` uses it for undo per level).
-- `blueprint({ pinTypes, allowCycles: { data, exec }, palette, quickAddKey: ' ', reroute: true })`: blueprint mode (section 8.1).
+- `blueprint({ pinTypes, allowCycles: { data, exec }, palette, quickAddKey: ' ', reroute: true, valuesInReadonly: false })`: blueprint mode (section 8.1).
 - `comment({ colors, defaultColor: 'yellow', key: 'c' })`, API `createAround(ids, { title, color })`: comment frames that group nodes visually and move them along.
   A frame is a normal node of type `comment` (`zIndex` -1, `width`/`height`, `data: { title, color }`). JS only.
 - `lod({ simple: 0.6, far: 0.3, hysteresis: 0.1, color(node) })`: level of detail by zoom. `simple`: title only. `far`: pure overview (SVG, pan/zoom/select/box-select; no drag or connect).
   Use with large flows and keep culling on.
-- `layout({ direction, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l' })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.
+- `layout({ direction, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l', allowReadonly: false })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.
+  In readonly mode `flow.layout()` returns `changed: 0` with warning `{ code: 'readonly' }`, unless `allowReadonly: true` (then code may arrange;
+  shortcut, controls button and context menu stay locked).
 - `status({ edgesFollowNodes: false, announce: true, announceMs: 600 })`: run state on nodes/edges (section 8.2).
 - `routing({ padding: 16, radius: 8, bendPenalty: 24, spread: 6, name: 'orthogonal', maxObstacles: 150 })`: registers the edge type
   `orthogonal`: right-angled paths that go around nodes (A* on a sparse grid; cost = length + `bendPenalty` per bend). Use per edge
@@ -355,7 +358,10 @@ createFlow(el, { plugins: [blueprint({ pinTypes, palette })], replaceOnMax: true
   `openPalette(at, from?)` on the plugin object opens it from code. Titles come from the host (localize them).
   With `reconnectToEmpty: 'palette'` (createFlow option) dropping a reconnect grip in empty space opens it too; the picked node
   gets the dragged end of the existing edge (`node.add` + `edge.update`, one ChangeSet, the edge keeps its ID).
-- Reroute: double-click an edge inserts a `bp-reroute` node (pins `in`/`out` of the source pin type); `insertReroute(flow, edgeId, at)`; `reroute: false` disables.
+- Read-only: `readonly` locks the inline fields too (since 0.7.0). `blueprint({ valuesInReadonly: true })` keeps exactly the fields
+  without `field.readonly` editable; drag, connect, delete, palette and reroute stay locked. `setReadonly` toggles fields without rebuilding.
+  Read-only view with editable values: `readonly: true` + `valuesInReadonly` + `controls({ showLock: false })` + `layout({ allowReadonly: true })`.
+- Reroute: double-click an edge inserts a `bp-reroute` node (not in readonly mode) (pins `in`/`out` of the source pin type); `insertReroute(flow, edgeId, at)`; `reroute: false` disables.
 - Pure helpers: `checkPins(registry, source, target)`, `needsConversion`, `wouldCycle`.
 - Web component: attribute `blueprint` and pin types as `<script type="application/json" data-pin-types>[{ "id": "exec" }, { "id": "string" }]</script>`;
   no palette via attributes.

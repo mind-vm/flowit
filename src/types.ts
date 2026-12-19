@@ -1105,6 +1105,12 @@ export interface BlueprintOptions {
   quickAddKey?: string | false;
   /** Reroute-Knoten (`bp-reroute`, Doppelklick auf Edge). Default `true` (FL-41). */
   reroute?: boolean;
+  /**
+   * Inline-Felder im Nur-Lese-Modus bedienbar lassen (FL-94). Default `false`: `readonly` sperrt auch die Felder.
+   * Mit `true` bleiben genau die Felder ohne `field.readonly` bedienbar; Drag, Connect, Loeschen, Palette und Reroute
+   * bleiben gesperrt. Fuer eine Ansicht, in der nur Werte geaendert werden duerfen.
+   */
+  valuesInReadonly?: boolean;
 }
 
 /** Node-Vorlage der Blueprint-Palette (FL-40). */

@@ -59,7 +59,11 @@ Bedienung:
 - **Web Component:** `<flowit-editor plugins="controls layout" layout-direction="TB">`; der Button über
   `<script type="application/json" data-plugin-options>{"controls":{"showLayout":true}}</script>`.
 
-Schreibgeschützte Editoren (`readonly`) werden nicht angeordnet.
+Schreibgeschützte Editoren (`readonly`) werden nicht angeordnet: `flow.layout()` liefert dann `changed: 0` und die
+Warnung `{ code: 'readonly', id: '', message: 'flow is readonly; use layout({ allowReadonly: true })' }`. Mit
+`layout({ allowReadonly: true })` ordnet `flow.layout()` aus Code auch im Nur-Lese-Modus an (ein ChangeSet wie sonst),
+etwa für eine Ansicht, deren Dokument ohne Positionen kommt. Tastenkürzel, Controls-Button und Kontextmenü bleiben
+gesperrt.
 
 ## Hinweise je Node (`node.layout`)
 

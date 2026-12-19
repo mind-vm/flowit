@@ -195,8 +195,9 @@ Status:
 | PR | Status | PR-Nr. |
 |---|---|---|
 | P55 | gemergt | #81 |
-| P56 | offen | – |
-| P57..P60 | geplant | – |
+| P56 | gemergt | #82 |
+| P57 | offen | – |
+| P58..P60 | geplant | – |
 
 Abweichungen in P56:
 
@@ -233,3 +234,13 @@ Abweichungen in P56:
 | 2 | `frameFlow` als `LayoutDirection` oder nur `'TB'`? | `LayoutDirection`: gleicher Code, keine Sonderfall-Prüfung; getestet wird `TB`. |
 | 3 | Budgets anheben (CSS 8 kB, `export` 7 kB, ggf. `layout` 8 kB, IIFE 87 kB)? | Ja, je im PR mit Messwert; CSS und `export` haben heute 0,15 bzw. 0,18 kB Spielraum. |
 | 4 | P56 mit von Hand gebauter Fixture beginnen, falls thinking-core PR2 noch nicht gemergt ist? | Ja, mit `SOURCE` „vorläufig“; Release erst mit dem Golden. |
+
+Abweichungen in P57:
+
+- **Reroute im Nur-Lese-Modus (M6) im E2E statt in `reroute.test.ts`:** Der Unit-Test läuft ohne DOM, und
+  `edgedblclick` entsteht erst aus einem echten Doppelklick. `tests/e2e/workflow-blueprint-readonly.spec.ts` prüft
+  beides: nur lesend fügt der Doppelklick nichts ein, editierbar fügt derselbe Doppelklick einen Reroute ein.
+- **Nebenbefund (Core, nicht behoben):** An einer kurzen Edge (unter etwa 90 px auf dem Schirm) decken nach dem ersten
+  Klick die Griffe zum Umhängen der nun ausgewählten Edge ihre Mitte ab; der zweite Klick wird dann `panedblclick`
+  statt `edgedblclick`, ein Reroute lässt sich dort nicht per Doppelklick einfügen. Gemessen an der Rechnungsfreigabe
+  nach `fitView` (fast alle Exec-Kanten 82 px).

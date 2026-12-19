@@ -172,6 +172,8 @@ export function installReroute(
   labelers.set(flow, (t) => rr('rr.label', { type: pinLabel(reg, t) }));
   const generateId = ctx.options.generateId;
   return flow.on('edgedblclick', ({ edge, position }) => {
+    // Eine Strukturaenderung: im Nur-Lese-Modus nichts einfuegen (M6). `insertReroute` aus Code bleibt dem Host.
+    if (ctx.store.readonly.peek()) return;
     const id = insertReroute(flow, edge.id, position, generateId ? { generateId } : {});
     if (id) flow.setSelection({ nodes: [id] });
   });

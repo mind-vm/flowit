@@ -65,7 +65,9 @@ export type LayoutWarningCode =
   | 'fixed-ref'
   | 'order-duplicate'
   | 'fixed-overlap'
-  | 'frame-fixed';
+  | 'frame-fixed'
+  /** `flow.layout()` im Nur-Lese-Modus ohne `layout({ allowReadonly: true })` (FL-94). */
+  | 'readonly';
 
 export interface LayoutWarning {
   code: LayoutWarningCode;

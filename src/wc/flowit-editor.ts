@@ -608,7 +608,8 @@ export class FlowitEditorElement extends HTMLElement {
       } catch (error) {
         this.#fail('JSON in script[data-pin-types] ist ungueltig', error);
       }
-      // Weitere Blueprint-Optionen (`palette`, `quickAddKey`, `allowCycles`, `reroute`) aus `data-plugin-options`.
+      // Weitere Blueprint-Optionen (`palette`, `quickAddKey`, `allowCycles`, `reroute`, `valuesInReadonly`) aus
+      // `data-plugin-options`.
       const bp = this.#pluginOptions().blueprint as Partial<BlueprintOptions> | undefined;
       if (factory) plugins.push(factory({ ...bp, pinTypes: pt ? pinTypes : (bp?.pinTypes ?? []) }));
       else this.#fail('Attribut "blueprint" gesetzt, aber das Blueprint-Plugin ist nicht geladen');

@@ -95,8 +95,18 @@ Ein Pin kann neben `label` eine `description` tragen: Sie wird Tooltip (`title`)
 `aria-description` des Handles. Ohne `description` bleibt `label` der Tooltip. Das gilt für jedes Handle
 (`HandleDef.description`), nicht nur im Blueprint.
 
-Demo: [`examples/workflow-blueprint/`](../examples/workflow-blueprint/) lädt die Rechnungsfreigabe aus der
-Workflow-Engine von thinking-core.
+### Nur lesen, Werte ändern
+
+Im Nur-Lese-Modus (`readonly`) sind auch die Inline-Felder gesperrt (ab 0.7.0; vorher blieben sie bedienbar). Mit
+`blueprint({ pinTypes, valuesInReadonly: true })` bleiben genau die Felder ohne `field.readonly` bedienbar; Verschieben,
+Verbinden, Löschen, Palette und Reroute bleiben gesperrt. `setReadonly` schaltet die Felder um, ohne den Node neu
+aufzubauen. Ein Doppelklick auf eine Edge fügt im Nur-Lese-Modus keinen Reroute ein. Für eine solche Ansicht:
+`controls({ showLock: false })`, und `layout({ allowReadonly: true })`, wenn das Dokument ohne Positionen kommt
+(siehe [Layout](layout.md)).
+
+Demos: [`examples/workflow-blueprint/`](../examples/workflow-blueprint/) lädt die Rechnungsfreigabe aus der
+Workflow-Engine von thinking-core, editierbar; [`readonly.html`](../examples/workflow-blueprint/readonly.html) zeigt
+sie als Nur-Lese-Ansicht mit änderbaren Werten.
 
 ## Suchmenü (Palette)
 

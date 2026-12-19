@@ -4,7 +4,7 @@ import { docShot, expect, test } from './fixtures';
 test.describe('agent-recipes', () => {
   test('alle Rezepte bauen auf, ohne Konsolenfehler', async ({ page, consoleErrors }) => {
     await page.goto('/examples/agent-recipes/');
-    await expect(page.locator('.flowit')).toHaveCount(12);
+    await expect(page.locator('.flowit')).toHaveCount(13);
     for (const id of [
       '#a-form',
       '#r-b',
@@ -18,6 +18,7 @@ test.describe('agent-recipes', () => {
       '#r-j',
       '#r-k',
       '#r-l',
+      '#r-n',
     ]) {
       await expect(page.locator(`${id} .flowit-node`).first()).toBeVisible();
     }
@@ -220,6 +221,36 @@ test.describe('agent-recipes', () => {
       data: { weight: 2 },
     });
     await expect(page.locator('#h-log')).toHaveText('e1: reconnected -> b');
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('n: Nur-Lese-Ansicht, Struktur gesperrt, Wert änderbar, gesperrtes Feld mit Grund', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.goto('/examples/agent-recipes/');
+    const limit = page.locator('#r-n .flowit-node[data-id="limit"] .flowit-bp-field input');
+    const ttl = page.locator('#r-n .flowit-node[data-id="approve"] .flowit-bp-field input');
+    await expect(limit).toBeEnabled();
+    await expect(ttl).toBeDisabled();
+    await expect(
+      page.locator('#r-n .flowit-node[data-id="approve"] .flowit-bp-field'),
+    ).toHaveAttribute('title', /Not editable/);
+    // Das Layout aus Code hat die beiden Nodes trotz readonly auseinandergezogen.
+    const xs = await page.evaluate(() =>
+      (
+        window as unknown as {
+          recipes: { n: { flow: { getNodes(): { position: { x: number } }[] } } };
+        }
+      ).recipes.n.flow
+        .getNodes()
+        .map((n) => n.position.x),
+    );
+    expect(xs[0]).not.toBe(xs[1]);
+    await limit.fill('15000');
+    await expect(page.locator('#n-log')).toHaveText('LIMIT: 10000 -> 15000');
+    await limit.fill('10000');
+    await expect(page.locator('#n-log')).toHaveText('none');
     expect(consoleErrors).toEqual([]);
   });
 });

@@ -46,6 +46,9 @@ interface Slot {
   wrap: HTMLElement;
 }
 
+/** Gesperrt durch den Editor (FL-94), unabhaengig von `field.readonly`. */
+type Locked = () => boolean;
+
 const sigs = new WeakMap<HTMLElement, string>();
 const controls = new WeakMap<HTMLElement, Map<string, Slot>>();
 
@@ -80,6 +83,7 @@ function makeControl(
   pin: BlueprintPin,
   node: Readonly<FlowNode<BlueprintNodeData>>,
   ctx: NodeRenderContext<BlueprintNodeData>,
+  locked: Locked,
 ): Control {
   const label = pin.label ?? pin.id;
   let c: Control;
@@ -95,11 +99,12 @@ function makeControl(
       'aria-label': label,
     });
   }
-  if (f.readonly) c.disabled = true;
+  c.disabled = f.readonly === true || locked();
   if (f.hint !== undefined) c.setAttribute('aria-description', f.hint);
   const commit = () => {
-    // Zweite Sperre: ein programmatisch ausgeloestes `input` an einem gesperrten Feld schreibt nicht.
-    if (c.disabled) return;
+    // Zweite Sperre: ein programmatisch ausgeloestes `input` an einem gesperrten Feld schreibt nicht, auch wenn der
+    // Editor gesperrt wurde, nachdem `disabled` zuletzt gesetzt war.
+    if (c.disabled || f.readonly || locked()) return;
     const cur = ctx.flow.getNode(node.id)?.data as BlueprintNodeData | undefined;
     let v: string | number | boolean | null = c.value;
     if (c instanceof HTMLInputElement && f.kind === 'checkbox') v = c.checked;
@@ -135,6 +140,7 @@ function build(
   node: Readonly<FlowNode<BlueprintNodeData>>,
   el: HTMLElement,
   ctx: NodeRenderContext<BlueprintNodeData>,
+  locked: Locked,
 ): void {
   const d = node.data;
   const pins = d.pins ?? [];
@@ -165,7 +171,7 @@ function build(
     if (label) r.append(label);
     const f = (d.fields ?? []).find((x) => x.pin === p.id);
     if (f && p.kind === 'target' && p.dataType !== EXEC) {
-      const c = makeControl(f, p, node, ctx);
+      const c = makeControl(f, p, node, ctx, locked);
       // `title` am Wrapper: an `disabled`-Elementen liefern Browser Zeigerereignisse nicht einheitlich (FL-92).
       const wrap = h('span', { class: 'flowit-bp-field nodrag nowheel' }, c);
       if (f.hint !== undefined) wrap.title = f.hint;
@@ -187,17 +193,44 @@ function build(
   syncValues(el, d);
 }
 
-export const blueprintNodeType: NodeType<BlueprintNodeData> = {
-  className: 'flowit-bp',
-  handles: blueprintHandles,
-  render: build,
-  update(node, el, ctx) {
-    // Nur Werte geaendert (Tippen in einem Inline-Feld): nichts neu aufbauen, Fokus bleibt erhalten.
-    if (sigs.get(el) === signature(node.data)) syncValues(el, node.data);
-    else build(node, el, ctx);
-  },
-  destroy(el) {
-    controls.delete(el);
-    sigs.delete(el);
-  },
-};
+/** Node-Typ `blueprint` mit Sperre durch den Editor; `sync()` zieht `disabled` an allen gemounteten Nodes nach. */
+export interface BlueprintNodeType extends NodeType<BlueprintNodeData> {
+  sync(): void;
+}
+
+/**
+ * Fabrik statt Modul-Konstante (FL-94): Die Sperre haengt am Editor (`store.readonly` und `valuesInReadonly`), und
+ * zwei Editoren auf einer Seite duerfen sich nicht gegenseitig sperren.
+ */
+export function createBlueprintNodeType(locked: Locked = () => false): BlueprintNodeType {
+  // Nur gemountete Elemente: per Culling abgehaengte Nodes lesen die Sperre beim naechsten `render`.
+  const mounted = new Set<HTMLElement>();
+  return {
+    className: 'flowit-bp',
+    handles: blueprintHandles,
+    render(node, el, ctx) {
+      mounted.add(el);
+      build(node, el, ctx, locked);
+    },
+    update(node, el, ctx) {
+      // Nur Werte geaendert (Tippen in einem Inline-Feld): nichts neu aufbauen, Fokus bleibt erhalten.
+      if (sigs.get(el) === signature(node.data)) syncValues(el, node.data);
+      else build(node, el, ctx, locked);
+    },
+    destroy(el) {
+      mounted.delete(el);
+      controls.delete(el);
+      sigs.delete(el);
+    },
+    sync() {
+      const l = locked();
+      for (const el of mounted) {
+        for (const { c, f } of controls.get(el)?.values() ?? [])
+          c.disabled = f.readonly === true || l;
+      }
+    },
+  };
+}
+
+/** Node-Typ ohne Sperre durch den Editor (nur `field.readonly`); `blueprint()` registriert die Fabrik-Variante. */
+export const blueprintNodeType: NodeType<BlueprintNodeData> = createBlueprintNodeType();

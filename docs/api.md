@@ -23,7 +23,7 @@ const flow = createFlow(container, options);
 | `isValidConnection(c, flow)` | letzte Validierungsstufe für Verbindungen |
 | `filterChanges(changes)` | Veto/Umbau vor dem Anwenden; `[]` verwirft alles |
 | `deleteKeys` | Default `['Backspace', 'Delete']` |
-| `readonly` | keine Drag-/Connect-/Lösch-Interaktion |
+| `readonly` | keine Drag-/Connect-/Lösch-Interaktion; Blueprint-Felder sind gesperrt, außer mit `blueprint({ valuesInReadonly: true })` |
 | `generateId` | ID-Generator, Default `crypto.randomUUID()` |
 | `plugins` | Plugins, die beim Erzeugen installiert werden |
 | `ariaLabel`, `nodeAriaLabel(node)` | Beschriftungen für Screenreader |

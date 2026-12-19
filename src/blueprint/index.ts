@@ -25,7 +25,7 @@ import type {
 } from '../types.ts';
 import { checkPins, type GraphEdge, needsConversion, wouldCycle } from './compat.ts';
 import { BP, bpT } from './messages.ts';
-import { blueprintNodeType } from './node.ts';
+import { createBlueprintNodeType } from './node.ts';
 import { installPalette } from './palette-menu.ts';
 import {
   createPinRegistry,
@@ -92,7 +92,15 @@ export function blueprint(options: BlueprintOptions): BlueprintPlugin {
       const { store, layers } = ctx;
       tr = translator(BP, { locale: ctx.locale, messages: ctx.options.messages });
       reg = createPinRegistry(options.pinTypes, tr('bp.exec'));
-      flow.registerNodeType('blueprint', blueprintNodeType);
+      // Felder sperrt der Nur-Lese-Modus, ausser der Host laesst Werte darin aendern (FL-94).
+      const nodeType = createBlueprintNodeType(
+        () => store.readonly.peek() && options.valuesInReadonly !== true,
+      );
+      flow.registerNodeType('blueprint', nodeType);
+      const stopLock = effect(() => {
+        store.readonly.value;
+        untracked(() => nodeType.sync());
+      });
       // Ersetzen am belegten Eingang bzw. Exec-Ausgang gehoert zum Blueprint-Verhalten.
       const opts = ctx.options as { replaceOnMax?: boolean };
       if (opts.replaceOnMax === undefined) opts.replaceOnMax = true;
@@ -222,6 +230,7 @@ export function blueprint(options: BlueprintOptions): BlueprintPlugin {
       const stopReroute = installReroute(ctx, options, tr);
 
       return () => {
+        stopLock();
         stopReroute();
         stopPalette();
         openPalette = () => {};

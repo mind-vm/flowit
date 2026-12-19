@@ -98,6 +98,7 @@ const NODE_KEYS = [
   'deletable',
   'connectable',
   'layout',
+  'parentId',
 ] as const;
 const EDGE_KEYS = ['type', 'label', 'animated', 'markerEnd', 'data', 'reconnectable'] as const;
 const END_KEYS = ['source', 'sourceHandle', 'target', 'targetHandle'] as const;
@@ -176,6 +177,10 @@ function applyNodeUpdate(store: Store, id: string, patch: NodePatch): FlowChange
     if (has('layout')) {
       if (patch.layout) s.layout = { ...patch.layout };
       else delete s.layout;
+    }
+    if (has('parentId')) {
+      if (patch.parentId) s.parentId = patch.parentId;
+      else delete s.parentId;
     }
     if (has('draggable') || has('deletable') || has('connectable')) {
       const f = s.flags.peek();

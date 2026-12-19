@@ -1,7 +1,8 @@
 /**
  * Brücke vom Dokument zum Layout (P33): macht aus `FlowNode[]`/`FlowEdge[]` die Eingabe von `layoutGraph`.
  * Rein (kein DOM, kein Store). Liest Blueprint-Pins (`data.pins`): Exec-Kanten, Pin-Reihenfolge (Slots) und die
- * Zeile des Exec-Pins (Anker), und findet per Geometrie, welcher Node in welchem Kommentar-Rahmen liegt.
+ * Zeile des Exec-Pins (Anker), und findet, welcher Node in welchem Kommentar-Rahmen liegt: `parentId` auf einen Rahmen
+ * zuerst (FL-95), sonst per Geometrie.
  */
 
 import type { FlowEdge, FlowNode, Size } from '../types.ts';
@@ -18,7 +19,7 @@ export interface LayoutInputOptions {
   sizeOf?: (node: FlowNode) => Size | undefined;
   /** Gemessener Querversatz des Exec-Pins von der Oberkante; Default aus der Pin-Zeile geschätzt. */
   anchorOf?: (node: FlowNode) => number | undefined;
-  /** `false`: Positionen nicht weitergeben (Builder: kein Anker, keine Rahmen-Zugehörigkeit). Default `true`. */
+  /** `false`: Positionen nicht weitergeben (Builder: kein Anker, nur Rahmen-Zugehörigkeit per `parentId`). Default `true`. */
   positions?: boolean;
 }
 
@@ -63,13 +64,25 @@ export function layoutInput(
     return ln;
   });
 
+  // FL-95: `parentId` auf einen Rahmen der Eingabe ist ausdrückliche Zugehörigkeit. Ein Rahmen mit solchen
+  // Mitgliedern nimmt keine geometrischen dazu (bei Startpositionen {0,0} wäre die Geometrie beliebig, M7).
+  const frameIds = new Set(nodes.flatMap((n) => (n.type === 'comment' ? [n.id] : [])));
+  const explicit = new Set<string>();
+  nodes.forEach((n, i) => {
+    const p = n.parentId;
+    if (p !== undefined && p !== n.id && frameIds.has(p)) {
+      (out[i] as LayoutNode).group = p;
+      explicit.add(p);
+    }
+  });
+
   if (withPos) {
-    // Zugehörigkeit zu Kommentar-Rahmen: der kleinste Rahmen, der den Node ganz enthält.
-    const frames = out.filter((n) => n.frame && n.position);
+    // Sonst: der kleinste Rahmen (ohne ausdrückliche Mitglieder), der den Node ganz enthält.
+    const frames = out.filter((n) => n.frame && n.position && !explicit.has(n.id));
     const e = 0.01;
     for (const n of out) {
       const p = n.position;
-      if (!p) continue;
+      if (!p || n.group !== undefined) continue;
       let best: LayoutNode | undefined;
       for (const f of frames) {
         const fp = f.position;

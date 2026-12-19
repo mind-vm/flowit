@@ -46,7 +46,10 @@ Nodes neu; Edges, die ein verschobener Node jetzt blockiert, folgen nach dem Los
 
 Der Rahmen ist ein normaler Node vom Typ `comment` hinter allen anderen (`zIndex` −1) und liegt im Dokument
 (`data: { title, color }`, `width`/`height`). Ziehen an der Kopfzeile bewegt alle enthaltenen Nodes samt Kanten in einem
-Undo-Schritt mit (auch gecullte). Titel per Doppelklick bearbeiten (Enter übernimmt, Esc verwirft), Farbe über die Punkte
+Undo-Schritt mit (auch gecullte): die, die ganz im Rahmen liegen, und dazu alle mit `parentId` auf den Rahmen, auch wenn
+sie außerhalb liegen (FL-95). `createAround` und die Taste `c` setzen kein `parentId` (Rahmen von Hand bleiben
+geometrisch); das Löschen eines Rahmens lässt `parentId` der Mitglieder stehen (`validate` meldet es als `parent-ref`,
+das Layout ordnet sie dann geometrisch zu). Titel per Doppelklick bearbeiten (Enter übernimmt, Esc verwirft), Farbe über die Punkte
 in der Kopfzeile, Größe über die Eckgriffe. Nur per JavaScript (ESM oder `Flowit.plugins.comment.comment()`), nicht als
 Token der Web Component.
 
@@ -58,7 +61,7 @@ c.createAround(['a', 'b'], { title: 'Berechnung' });
 
 ### `layout`
 
-Auto-Layout im Editor: `flow.layout({ direction, spacing, animate, selectionOnly, fitView })` ordnet in einem
+Auto-Layout im Editor: `flow.layout({ direction, frameFlow, spacing, animate, selectionOnly, fitView })` ordnet in einem
 ChangeSet (ein Undo-Schritt) an, Tastenkürzel `Mod+Shift+L`; `controls({ showLayout: true })` ergänzt den Button
 „Anordnen“, das Kontextmenü den Eintrag „Anordnen“. Mit der Web Component: `plugins="layout"` und
 `layout-direction="TB"`. Richtungen, Hinweise je Node, Exec-Vorrang und Rahmen: [layout.md](layout.md).

@@ -57,6 +57,12 @@ describe('expandFrames', () => {
     expect(added).not.toContain('deep');
     expect(added).not.toContain('outer');
   });
+  it('Mitglieder per parentId zusaetzlich zur Geometrie, auch weit draussen (FL-95)', () => {
+    const members = (f: string) => (f === 'inner' ? ['far', 'deep'] : []);
+    const added = expandFrames(['outer'], isFrame, rectOf, query, members);
+    expect(new Set(added)).toEqual(new Set(['inner', 'deep', 'side', 'far']));
+    expect(added.filter((i) => i === 'deep')).toHaveLength(1);
+  });
   it('ohne Rahmen nichts', () => {
     expect(expandFrames(['deep'], isFrame, rectOf, query)).toEqual([]);
   });

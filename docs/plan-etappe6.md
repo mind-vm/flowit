@@ -212,6 +212,27 @@ Abweichungen in P56:
 - **Gesperrtes Feld in der Demo:** Das Golden hat kein gesperrtes Feld. Die Demo fügt einen eigenen Node „Gesperrt“
   mit `readonly` und `hint` hinzu, damit die Fixture byte-gleich bleibt.
 
+Abweichungen in P58:
+
+- **Vier Rahmen statt fünf:** Das Golden der Rechnungsfreigabe hat vier Abschnitte (`prüfung`, `rechnung`, `versand`,
+  `zahlung`) und noch keine Rahmen. Demo (`frames.html`) und Tests legen sie selbst an, die Fixture bleibt byte-gleich.
+  Regel: ein `comment`-Node je Id-Präfix vor dem ersten `/`, alle an `{0,0}`; ein Datenknoten `#<Verbraucher>#<pin>`
+  gehört zum Abschnitt seines Verbrauchers; `#input`, `#const:*`, `#var:*` und `/agent:klassifizieren` bleiben außerhalb.
+  thinking-core kann dieselbe Regel beim Erzeugen anwenden.
+- **Ein Rahmen mit `parentId`-Mitgliedern nimmt keine geometrischen dazu** (Ergänzung zu FL-95): Bei Startpositionen
+  `{0,0}` liegt jeder kleine Node geometrisch in jedem Rahmen, `#input` wäre sonst im ersten Rahmen gelandet. Rahmen
+  ohne solche Mitglieder ordnen weiter geometrisch zu; bestehende Tests unverändert grün.
+- **Datendraht im Test von Abschnitt 4 nach 1** (statt 1 nach 4), mit `zahlung` zuerst im Dokument: Ein Draht in
+  Ablaufrichtung verschiebt auch ohne den Exec-Filter nichts, der Test würde also nichts prüfen. Der rückwärtige Draht
+  dreht ohne Filter die Rahmen (Gegenprobe im Test von `layered.test.ts` festgehalten).
+- **`layout`-Budget nicht angehoben:** `layout` 6,57 → 6,72 kB, bleibt unter 7 kB. **IIFE gesamt 84,48 → 84,94 kB**
+  (Budget 85 kB): Der nächste PR (P59) reißt es voraussichtlich und hebt es nach Kap. 5 an.
+- **`validate`:** ein `parentId`, das kein String ist, meldet `bad-field` (wie die anderen Felder).
+- **Builder:** `graph().toJSON()` setzt Rahmen ohne Größe auf `frame: false` (`format/builder.ts`, unverändert), dort
+  wirkt `parentId` deshalb nicht; `layoutInput({ positions: false })` ordnet `parentId` aber zu (Unit-Test).
+- **Rezept (n)** heißt jetzt „… with editable values and sections“ und zeigt zwei Rahmen; `tests/e2e/agent-recipes.spec.ts`
+  prüft Lage und Mitglieder.
+
 ---
 
 ## 8. Ausblick (nicht geplant)

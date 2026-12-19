@@ -55,6 +55,11 @@ export interface LayoutOptions {
   framePadding?: number;
   /** Zusatzhoehe oben im Rahmen fuer die Kopfzeile (Default 36). */
   frameHeader?: number;
+  /**
+   * Richtung nur fuer die Wurzelebene (Rahmen und lose Nodes, FL-95); der Inhalt jedes Rahmens laeuft in `direction`.
+   * Gesetzt zaehlen auf der Wurzelebene nur Exec-Kanten fuer die Ebenen. Default: `direction`.
+   */
+  frameFlow?: LayoutDirection;
 }
 
 export type LayoutWarningCode =
@@ -87,6 +92,8 @@ export interface LayoutResult {
 /** Optionen von `flow.layout()` (Plugin `layout`). */
 export interface FlowLayoutOptions {
   direction?: LayoutDirection;
+  /** Richtung der Wurzelebene (Rahmen untereinander: `'TB'`), siehe `LayoutOptions.frameFlow`. */
+  frameFlow?: LayoutDirection;
   /** Abstaende (`gapX`, `gapY`, Rahmen-Rand). */
   spacing?: Pick<LayoutOptions, 'gapX' | 'gapY' | 'framePadding' | 'frameHeader'>;
   /** Positionen ueber ~250 ms interpolieren (nicht bei `prefers-reduced-motion`). */
@@ -663,16 +670,22 @@ export function layoutGraph(
 ): LayoutResult {
   const warnings: LayoutWarning[] = [];
   const warn: Warn = (code, id, message) => void warnings.push({ code, id, message });
-  const dir = opts.direction ?? 'LR';
-  const horiz = dir === 'LR' || dir === 'RL';
-  const cfg: Cfg = {
-    horiz,
-    dir,
-    rankGap: (horiz ? opts.gapX : opts.gapY) ?? 80,
-    nodeGap: (horiz ? opts.gapY : opts.gapX) ?? 40,
-    pad: opts.framePadding ?? 24,
-    head: opts.frameHeader ?? 36,
+  const mkCfg = (dir: LayoutDirection): Cfg => {
+    const horiz = dir === 'LR' || dir === 'RL';
+    return {
+      horiz,
+      dir,
+      rankGap: (horiz ? opts.gapX : opts.gapY) ?? 80,
+      nodeGap: (horiz ? opts.gapY : opts.gapX) ?? 40,
+      pad: opts.framePadding ?? 24,
+      head: opts.frameHeader ?? 36,
+    };
   };
+  const cfg = mkCfg(opts.direction ?? 'LR');
+  // FL-95: eigene Richtung der Wurzelebene; dort zaehlen dann nur Exec-Kanten (Datendraehte verschieben keine Abschnitte).
+  const flow = opts.frameFlow;
+  const rootCfg = flow ? mkCfg(flow) : cfg;
+  const { horiz } = rootCfg;
 
   const byId = new Map<string, LayoutNode>();
   for (const nd of nodes) if (!byId.has(nd.id)) byId.set(nd.id, nd);
@@ -762,6 +775,7 @@ export function layoutGraph(
   const levelEdges = (level: string | undefined, skip: (id: string) => boolean): LayoutEdge[] => {
     const out: LayoutEdge[] = [];
     for (const e of edges) {
+      if (flow && level === undefined && !e.exec) continue;
       const s = lift(e.source, level);
       const t = lift(e.target, level);
       if (s === undefined || t === undefined || s === t || skip(s) || skip(t)) continue;
@@ -825,7 +839,7 @@ export function layoutGraph(
   const arranged = arrange(
     movable.map((id) => itemOf(id, undefined)),
     levelEdges(undefined, isFixed),
-    cfg,
+    rootCfg,
     warn,
   );
 
@@ -855,7 +869,7 @@ export function layoutGraph(
   // Platzieren; ueberlappt ein Element ein fixiertes oder schon platziertes, rutscht es auf der Querachse weiter.
   const placed: Rect[] = [];
   const moved: Rect[] = [];
-  const margin = cfg.nodeGap / 2;
+  const margin = rootCfg.nodeGap / 2;
   for (const id of arranged.order) {
     const rel = arranged.pos.get(id) as XY;
     const size = clusters.get(id)?.size ?? sizeOf(id);
@@ -865,8 +879,8 @@ export function layoutGraph(
     for (let k = 0; blocker && k < 2000; k++) {
       wasMoved = true;
       r = horiz
-        ? { ...r, y: blocker.y + blocker.height + cfg.nodeGap }
-        : { ...r, x: blocker.x + blocker.width + cfg.nodeGap };
+        ? { ...r, y: blocker.y + blocker.height + rootCfg.nodeGap }
+        : { ...r, x: blocker.x + blocker.width + rootCfg.nodeGap };
       blocker = obstacles.find((b) => hit(r, b, margin)) ?? placed.find((b) => hit(r, b, margin));
     }
     placed.push(r);

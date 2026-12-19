@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Workflow als Blueprint, Abschnitte als Rahmen</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .wb-canvas { height: max(640px, calc(100vh - 230px)); }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Workflow als Blueprint, Abschnitte als Rahmen</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Die Rechnungsfreigabe kommt ohne Positionen (alle Nodes an <code>{0,0}</code>). Jeder Abschnitt ist ein
+          <code>comment</code>-Rahmen, seine Nodes zeigen per <code>parentId</code> darauf.
+          <code>layout({ direction: 'LR', frameFlow: 'TB', allowReadonly: true })</code> legt die Rahmen untereinander
+          (Reihenfolge nur aus Exec-Kanten) und darin den Ablauf von links nach rechts. Regel der Demo: Abschnitt =
+          Id-Präfix vor dem ersten <code>/</code>; ein Datenknoten <code>#&lt;Verbraucher&gt;#&lt;pin&gt;</code> gehört zum
+          Abschnitt seines Verbrauchers; <code>#input</code>, <code>#const:*</code>, <code>#var:*</code> und
+          <code>/agent:klassifizieren</code> stehen außerhalb. <a href="?edit=1">Editierbar</a>: Ein gezogener Rahmen
+          nimmt seine Mitglieder per <code>parentId</code> mit.
+        </p>
+        <div class="flowit-demo-canvas wb-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      (async () => {
+        const { createFlow } = window.Flowit;
+        const P = window.Flowit.plugins;
+        const { blueprint, definePinType } = P.blueprint;
+
+        const pinTypes = [
+          definePinType({ id: 'exec', label: 'Ablauf' }),
+          definePinType({ id: 'any', label: 'Beliebig' }),
+          definePinType({ id: 'boolean', label: 'Ja/Nein', shape: 'diamond' }),
+          definePinType({ id: 'number', label: 'Zahl' }),
+          definePinType({ id: 'string', label: 'Text' }),
+          definePinType({ id: 'duration', label: 'Dauer', color: 'var(--tblr-yellow, #f59f00)' }),
+          definePinType({ id: 'object', label: 'Objekt', shape: 'square' }),
+          definePinType({ id: 'array', label: 'Liste', shape: 'square' }),
+        ];
+
+        const doc = await (await fetch('./rechnungsfreigabe.blueprint.json')).json();
+
+        // Abschnitt eines Nodes aus seiner Id (Demo-Regel; die Fixture bleibt byte-gleich mit dem Golden).
+        const sectionOf = (id) => {
+          let own = id;
+          if (id.startsWith('#')) {
+            const last = id.lastIndexOf('#');
+            if (last <= 0) return undefined; // #input, #const:*, #var:*
+            own = id.slice(1, last);
+          }
+          const slash = own.indexOf('/');
+          return slash > 0 ? own.slice(0, slash) : undefined; // /agent:klassifizieren: kein Abschnitt
+        };
+        const sections = [];
+        for (const n of doc.blueprint.nodes) {
+          const s = sectionOf(n.id);
+          if (s && !sections.includes(s)) sections.push(s);
+        }
+        const colors = ['blue', 'green', 'orange', 'purple', 'teal', 'red'];
+        const frames = sections.map((s, i) => ({
+          id: `frame:${s}`,
+          type: 'comment',
+          position: { x: 0, y: 0 },
+          data: { title: s[0].toUpperCase() + s.slice(1), color: colors[i % colors.length] },
+        }));
+        const nodes = doc.blueprint.nodes.map((n) => {
+          const s = sectionOf(n.id);
+          return s ? { ...n, parentId: `frame:${s}` } : n;
+        });
+
+        const edit = new URLSearchParams(location.search).get('edit') === '1';
+        const flow = createFlow(document.getElementById('canvas'), {
+          readonly: !edit,
+          plugins: [
+            blueprint({ pinTypes, reroute: false, valuesInReadonly: true }),
+            P.comment.comment(),
+            P.controls.controls({ position: 'bottom-left', showLock: false }),
+            P.minimap.minimap(),
+            P.layout.layout({ direction: 'LR', frameFlow: 'TB', allowReadonly: true }),
+          ],
+          replaceOnMax: true,
+          nodes: [...frames, ...nodes],
+          edges: doc.blueprint.edges,
+        });
+        window.flow = flow;
+        window.fixture = doc;
+        window.sections = sections;
+        window.sectionOf = sectionOf;
+
+        window.layoutResult = await flow.layout();
+        flow.fitView({ padding: 0.05 });
+        document.body.dataset.ready = '1';
+      })();
+    </script>
+  </body>
+</html>

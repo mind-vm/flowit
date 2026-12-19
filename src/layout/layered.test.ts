@@ -370,6 +370,40 @@ describe('Kommentar-Rahmen und Reroute', () => {
     expect(r.positions.size).toBe(0);
   });
 
+  it('frameFlow: Wurzelebene in eigener Richtung, nur Exec-Kanten zaehlen dort, Inhalt in direction (FL-95)', () => {
+    const nodes = [
+      node('x'),
+      node('a', { group: 'f' }),
+      node('b', { group: 'f' }),
+      node('c', { group: 'g' }),
+      node('d', { group: 'g' }),
+      frame('g', 0, 0, 10, 10),
+      frame('f', 0, 0, 10, 10),
+    ];
+    const edges = [
+      edge('a', 'b', { exec: true }),
+      edge('b', 'c', { exec: true }),
+      edge('c', 'd', { exec: true }),
+      // Datendraht von g zurueck nach f: darf die Reihenfolge der Rahmen nicht drehen.
+      edge('d', 'a'),
+      edge('x', 'd'),
+    ];
+    const r = layoutGraph(nodes, edges, { direction: 'LR', frameFlow: 'TB' });
+    const p = (id: string) => r.positions.get(id) as { x: number; y: number };
+    const s = (id: string) => r.sizes.get(id) as { width: number; height: number };
+    expect(p('g').y).toBeGreaterThanOrEqual(p('f').y + s('f').height);
+    expect(p('a').x).toBeLessThan(p('b').x);
+    expect(p('a').y).toBe(p('b').y);
+    expect(p('c').x).toBeLessThan(p('d').x);
+    // `x` hat keine Exec-Kante: erste Ebene, neben dem ersten Rahmen (Querachse bei TB ist x).
+    expect(p('x').y).toBe(p('f').y);
+    expect(p('x').x + 100 <= p('f').x || p('f').x + s('f').width <= p('x').x).toBe(true);
+    // Ohne frameFlow zaehlen alle Kanten: der Datendraht dreht die Rahmen (g vor f), alles nebeneinander.
+    const lr = layoutGraph(nodes, edges, { direction: 'LR' });
+    const q = (id: string) => lr.positions.get(id) as { x: number; y: number };
+    expect(q('g').x).toBeLessThan(q('f').x);
+  });
+
   it('Reroute (klein) wird wie ein Node behandelt', () => {
     const nodes = [node('a'), node('r', { width: 22, height: 22 }), node('b')];
     const r = layoutLayered(nodes, chain('arb'));

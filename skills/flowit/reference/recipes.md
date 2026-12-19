@@ -549,13 +549,14 @@ takes precedence over `controlUrl`. On another origin: CORS for
 `GET`, `POST` with `Content-Type: application/json` and the control routes. A ready server with the demo node types:
 `go install github.com/mind-vm/flowit/go/engine/ws/cmd/flowit-run@v0.3.0`.
 
-## (n) Read-only workflow view with editable values
+## (n) Read-only workflow view with editable values and sections
 
 A host shows a flow it does not let users restructure, but lets them change some values (thresholds, deadlines). The
 structure is locked by `readonly`; `valuesInReadonly` keeps exactly the fields without `readonly` editable; the
-document may come without positions, so `layout({ allowReadonly: true })` arranges it from code. A field the host does
-not allow to change gets `readonly` and the reason as `hint`. Pending changes are derived from `values` against
-`initial`.
+document may come without positions, so `layout({ allowReadonly: true })` arranges it from code. Sections are
+`comment` frames; each node names its frame in `parentId` (positions alone cannot say it when all are `{0,0}`), and
+`frameFlow: 'TB'` stacks the frames while the flow inside runs left to right. A field the host does not allow to change
+gets `readonly` and the reason as `hint`. Pending changes are derived from `values` against `initial`.
 
 ```js
 // (n) Read-only view whose values may change: structure locked, fields without `readonly` stay editable.
@@ -568,20 +569,29 @@ const flow = createFlow(document.getElementById('r-n'), {
   readonly: true, // no drag, connect, delete, palette, reroute
   plugins: [
     blueprint({ pinTypes, valuesInReadonly: true }), // fields without `readonly` stay editable
-    plugins.layout.layout({ direction: 'LR', allowReadonly: true }), // flow.layout() from code still arranges
+    plugins.comment.comment(), // sections as frames: members point to them with `parentId`
+    // flow.layout() from code still arranges; frames stacked top to bottom (only exec edges order them), content left to right
+    plugins.layout.layout({ direction: 'LR', frameFlow: 'TB', allowReadonly: true }),
     plugins.controls.controls({ showLock: false }), // the host decides, not a lock button
   ],
-  nodes: [ // positions may all be {0,0}: the layout below arranges them
-    { id: 'limit', type: 'blueprint', position: { x: 0, y: 0 },
+  nodes: [ // positions may all be {0,0}: the layout below arranges them, `parentId` says which frame a node is in
+    { id: 'f-check', type: 'comment', position: { x: 0, y: 0 }, data: { title: 'Check', color: 'blue' } },
+    { id: 'f-approve', type: 'comment', position: { x: 0, y: 0 }, data: { title: 'Approval', color: 'orange' } },
+    { id: 'start', type: 'blueprint', position: { x: 0, y: 0 }, parentId: 'f-check',
+      data: { title: 'Start', pins: [out('next', 'exec')] } },
+    { id: 'limit', type: 'blueprint', position: { x: 0, y: 0 }, parentId: 'f-check',
       data: { title: 'LIMIT', color: 'green', pins: [inp('v', 'number', 'Value'), out('out', 'number')],
         fields: [{ pin: 'v', kind: 'number', initial: 10000 }], values: { v: 10000 } } },
-    { id: 'approve', type: 'blueprint', position: { x: 0, y: 0 },
+    { id: 'approve', type: 'blueprint', position: { x: 0, y: 0 }, parentId: 'f-approve',
       data: { title: 'Approval', color: 'orange',
         pins: [inp('in', 'exec'), inp('amount', 'number', 'Amount'), inp('ttl', 'string', 'Deadline'), out('ok', 'exec', 'Approved')],
         fields: [{ pin: 'ttl', kind: 'text', initial: '2d', readonly: true, hint: 'Not editable: the deadline comes from the input.' }],
         values: { ttl: '2d' } } },
   ],
-  edges: [{ id: 'd1', source: 'limit', sourceHandle: 'out', target: 'approve', targetHandle: 'amount' }],
+  edges: [
+    { id: 'x1', source: 'start', sourceHandle: 'next', target: 'approve', targetHandle: 'in' },
+    { id: 'd1', source: 'limit', sourceHandle: 'out', target: 'approve', targetHandle: 'amount' },
+  ],
 });
 await flow.layout(); // without allowReadonly: changed 0 and a warning `readonly`
 flow.fitView();

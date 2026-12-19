@@ -147,7 +147,10 @@
           },
           "additionalProperties": false
         },
-        "parentId": { "type": "string", "description": "Reserved for groups; currently ignored." },
+        "parentId": {
+          "type": "string",
+          "description": "Membership in a comment frame (node of type 'comment'): auto-layout arranges the node inside that frame. Positions stay absolute. Other parents are reserved for groups."
+        },
         "selected": {
           "type": "boolean",
           "description": "Local editor state. Not written by toJSON; ignored on load."

@@ -194,8 +194,20 @@ Status:
 
 | PR | Status | PR-Nr. |
 |---|---|---|
-| P55 | offen (dieser Plan) | #81 |
-| P56..P60 | geplant | – |
+| P55 | gemergt | #81 |
+| P56 | offen | – |
+| P57..P60 | geplant | – |
+
+Abweichungen in P56:
+
+- **CSS-Budget bleibt 7 kB:** Mit Marke, Rand und Token liegt `flowit.css` bei 6,94 kB gzip; die in Kap. 5
+  geplante Anhebung auf 8 kB war nicht nötig.
+- **Fork in der Fixture:** Das Golden der Rechnungsfreigabe hat an der Fork nur einen Zweig mit Anker-Aufruf
+  (`anschreiben`), also `maxConnections` 1. Der E2E-Test prüft deshalb, dass alle Fork-Kanten der Fixture im DOM
+  stehen (M1); die Ablehnung eines weiteren Zweigs bei `maxConnections` = Zahl der Zweige (M3) ist Core-Verhalten
+  und bleibt durch die Messung belegt, nicht durch diese Fixture.
+- **Gesperrtes Feld in der Demo:** Das Golden hat kein gesperrtes Feld. Die Demo fügt einen eigenen Node „Gesperrt“
+  mit `readonly` und `hint` hinzu, damit die Fixture byte-gleich bleibt.
 
 ---
 

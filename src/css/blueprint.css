@@ -84,6 +84,23 @@
 .flowit-bp-field .form-control,
 .flowit-bp-field .form-select { width: 6.5rem; }
 .flowit-bp-field:has(.form-check-input) { padding-inline: 0.25rem; }
+/* FL-92: vom Ausgangswert abweichend (Rand am Feld, Marke mit Anzahl am Node) */
+.flowit-bp { --flowit-bp-changed: var(--tblr-yellow, #f59f00); }
+.flowit-bp-field.is-changed > * { border-color: var(--flowit-bp-changed); box-shadow: 0 0 0 1px var(--flowit-bp-changed); }
+.flowit-bp[data-flowit-changed]::after {
+  content: attr(data-flowit-changed);
+  position: absolute;
+  top: -0.5rem;
+  right: -0.5rem;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  font: 600 0.7rem/1.25rem var(--flowit-font);
+  text-align: center;
+  color: #fff;
+  background: var(--flowit-bp-changed);
+  border-radius: 1rem;
+}
+.flowit-bp-field > :disabled { cursor: not-allowed; }
 /* Inline-Wert nur an unverbundenen Eingaengen */
 .flowit-bp-pin:has(> .flowit-handle.is-connected) .flowit-bp-field { display: none; }
 

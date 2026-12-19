@@ -27,8 +27,12 @@ function setAttrs(el: HTMLElement, d: HandleDef): void {
   el.dataset.side = d.side;
   if (d.dataType !== undefined) el.dataset.pin = d.dataType;
   else delete el.dataset.pin;
-  if (d.label !== undefined) el.title = d.label;
+  const title = d.description ?? d.label;
+  if (title !== undefined) el.title = title;
   else el.removeAttribute('title');
+  // Nur gesetzt, wenn es mehr sagt als die Beschriftung; sonst lesen Screenreader das Label zweimal.
+  if (d.description !== undefined) el.setAttribute('aria-description', d.description);
+  else el.removeAttribute('aria-description');
 }
 
 export function createHandleHost(

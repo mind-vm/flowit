@@ -22,3 +22,9 @@ jobs:
         working-directory: go/engine
       - run: go build ./...
         working-directory: go/engine/ws # eigenes Modul (go.work im Repo-Wurzelverzeichnis verbindet es mit go/engine)
+      - run: go build ./...
+        working-directory: go/server # App-Server (Connect RPC, Etappe 7)
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web # React-Adapter und App (tsc + vite build gegen dist/)

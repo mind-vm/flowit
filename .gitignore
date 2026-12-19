@@ -7,3 +7,7 @@ playwright-report/
 release/
 # Go-Binaries (go build in cmd/)
 go/engine/ws/cmd/flowit-run/flowit-run
+# flowit-server (go/server): Binary und Default-Datenverzeichnis
+go/server/cmd/flowit-server/flowit-server
+/data/
+go/server/data/

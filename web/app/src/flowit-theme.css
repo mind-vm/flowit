@@ -1,0 +1,65 @@
+/*
+ * Bruecke shadcn -> Flowit (FL-97). Die Zeichenflaeche behaelt ihr eigenes CSS (flowit.css). Dessen Tokens
+ * (--flowit-*) zeigen per Default auf Tabler-Variablen (--tblr-*); hier zeigen diese Tabler-Variablen auf die
+ * shadcn-Variablen. So folgen Kern und alle Plugins (Controls, MiniMap, Menues, Toolbar, Suche) dem App-Theme,
+ * ohne dass Flowit von shadcn weiss. Die Blueprint-Farben (--tblr-blue, -lt …) bleiben bei den Flowit-Fallbacks.
+ *
+ * Dark Mode: Die App setzt `.dark` (shadcn) und `data-bs-theme="dark"` (Flowit) zusammen am <html>; die Werte unten
+ * folgen den shadcn-Variablen, die unter `.dark` wechseln.
+ *
+ * Kaskade: flowit.css ist ungeschichtet und schlaegt damit Tailwinds Ebenen (Preflight, Utilities). Eigene Regeln
+ * fuer Flowit-Elemente gehoeren deshalb hierher (ungeschichtet), nicht in @layer.
+ */
+:root {
+  --tblr-bg-surface: var(--card);
+  --tblr-bg-surface-secondary: color-mix(in oklab, var(--muted) 60%, var(--background));
+  --tblr-body-color: var(--card-foreground);
+  --tblr-secondary: var(--muted-foreground);
+  --tblr-border-color: var(--border);
+  --tblr-border-color-translucent: var(--border);
+  --tblr-border-radius: var(--radius-sm);
+  --tblr-border-radius-lg: var(--radius-md);
+  --tblr-active-bg: var(--accent);
+  --tblr-primary: var(--brand);
+  --tblr-danger: var(--destructive);
+  --tblr-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.06);
+  --tblr-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.08);
+  --tblr-shadow-dropdown: 0 8px 24px -6px rgb(0 0 0 / 0.18);
+  --tblr-shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.22);
+  --tblr-font-sans-serif: var(--font-sans);
+  --tblr-font-size: 0.8125rem;
+  --tblr-font-weight-medium: 500;
+  --tblr-font-weight-bold: 600;
+  --tblr-focus-ring-width: 2px;
+  --tblr-focus-ring-color: color-mix(in oklab, var(--brand) 45%, transparent);
+}
+
+/* Blueprint-Kopfzeilen im Dark Mode: Die Flowit-Fallbacks der Tönungen (--tblr-<farbe>-lt) sind hell; ohne Tabler
+   mischen wir sie hier mit der Kartenfarbe. */
+.dark {
+  --tblr-blue-lt: color-mix(in oklab, #066fd1 24%, var(--card));
+  --tblr-azure-lt: color-mix(in oklab, #4299e1 24%, var(--card));
+  --tblr-indigo-lt: color-mix(in oklab, #4263eb 24%, var(--card));
+  --tblr-purple-lt: color-mix(in oklab, #ae3ec9 24%, var(--card));
+  --tblr-pink-lt: color-mix(in oklab, #d6336c 24%, var(--card));
+  --tblr-red-lt: color-mix(in oklab, #d63939 24%, var(--card));
+  --tblr-orange-lt: color-mix(in oklab, #f76707 24%, var(--card));
+  --tblr-yellow-lt: color-mix(in oklab, #f59f00 24%, var(--card));
+  --tblr-lime-lt: color-mix(in oklab, #74b816 24%, var(--card));
+  --tblr-green-lt: color-mix(in oklab, #2fb344 24%, var(--card));
+  --tblr-teal-lt: color-mix(in oklab, #0ca678 24%, var(--card));
+  --tblr-cyan-lt: color-mix(in oklab, #17a2b8 24%, var(--card));
+  --tblr-secondary-lt: color-mix(in oklab, #6c7a91 24%, var(--card));
+  --tblr-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --tblr-shadow-dropdown: 0 8px 24px -6px rgb(0 0 0 / 0.6);
+  --tblr-shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+}
+
+/* Node-Arten im Standardmodus: Farbstreifen links (wie examples/full). */
+.flowit-node.is-kind {
+  background: linear-gradient(to right, var(--kind) 4px, var(--flowit-node-bg) 4px);
+}
+.flowit-node.is-kind-start { --kind: oklch(0.65 0.17 150); }
+.flowit-node.is-kind-task { --kind: var(--brand); }
+.flowit-node.is-kind-decision { --kind: oklch(0.7 0.18 50); }
+.flowit-node.is-kind-end { --kind: var(--destructive); }

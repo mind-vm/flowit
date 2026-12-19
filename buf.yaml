@@ -1,0 +1,10 @@
+# Protobuf-Vertrag der Flowit-App (Etappe 7). Lint und Breaking-Checks: `npx buf lint` / `npx buf breaking` in web/.
+version: v2
+modules:
+  - path: proto
+lint:
+  use:
+    - STANDARD
+breaking:
+  use:
+    - FILE

@@ -1,0 +1,180 @@
+// API der Flowit-App (Etappe 7, FL-98): Flows speichern, Bausteine vom Server, Läufe der Go-Engine über Connect RPC.
+//
+// Das Flow-Dokument geht als FlowJSON-Text durch (FL-99): `schema/flowit.schema.json` bleibt die einzige Wahrheit,
+// unbekannte Felder bleiben erhalten (flowjson.Parse). Das Laufprotokoll ist 1:1 `RunMessage` aus
+// `src/engine/protocol.ts` bzw. `go/engine/protocol.go` (FL-100): gleiche Feldnamen, `type` und `status` als Text.
+syntax = "proto3";
+
+package flowit.v1;
+
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/mind-vm/flowit/go/server/gen/flowit/v1;flowitv1";
+
+// ---------------------------------------------------------------- Flows
+
+// Kopfdaten eines gespeicherten Flows (Liste).
+message FlowSummary {
+  string id = 1;
+  string name = 2;
+  // "standard" (Ablauf) oder "blueprint" (ausführbar, Bausteine aus dem CatalogService).
+  string mode = 3;
+  int32 node_count = 4;
+  int32 edge_count = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+// Ein gespeicherter Flow mit Dokument.
+message Flow {
+  string id = 1;
+  string name = 2;
+  string mode = 3;
+  // FlowJSON (`{"version":1,"nodes":[…],"edges":[…],"viewport":{…}}`), wie `flow.toJSON()` es liefert.
+  string document_json = 4;
+  google.protobuf.Timestamp created_at = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message ListFlowsRequest {}
+
+message ListFlowsResponse {
+  repeated FlowSummary flows = 1;
+}
+
+message GetFlowRequest {
+  string id = 1;
+}
+
+message GetFlowResponse {
+  Flow flow = 1;
+}
+
+message CreateFlowRequest {
+  string name = 1;
+  string mode = 2;
+  // Leer: Startdokument des Modus vom Server.
+  string document_json = 3;
+}
+
+message CreateFlowResponse {
+  Flow flow = 1;
+}
+
+message UpdateFlowRequest {
+  string id = 1;
+  // Leer lässt den Namen, sonst neu.
+  string name = 2;
+  // Leer lässt das Dokument, sonst neu.
+  string document_json = 3;
+}
+
+message UpdateFlowResponse {
+  Flow flow = 1;
+}
+
+message DeleteFlowRequest {
+  string id = 1;
+}
+
+message DeleteFlowResponse {}
+
+service FlowService {
+  rpc ListFlows(ListFlowsRequest) returns (ListFlowsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetFlow(GetFlowRequest) returns (GetFlowResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateFlow(CreateFlowRequest) returns (CreateFlowResponse);
+  rpc UpdateFlow(UpdateFlowRequest) returns (UpdateFlowResponse);
+  rpc DeleteFlow(DeleteFlowRequest) returns (DeleteFlowResponse);
+}
+
+// ---------------------------------------------------------------- Bausteine
+
+// Eine Vorlage der Blueprint-Palette (JS: `PaletteTemplate`): Der Server kennt die Node-Typen seiner Engine und
+// liefert dazu Pins, Felder und Ausgangswerte; `data.op` nennt den Node-Typ.
+message NodeTemplate {
+  string id = 1;
+  string category = 2;
+  string title = 3;
+  repeated string keywords = 4;
+  // `data` des Blueprint-Nodes (title, subtitle, color, op, pins, fields, values).
+  google.protobuf.Struct data = 5;
+}
+
+// Ein Pin-Typ (JS: `definePinType`).
+message PinType {
+  string id = 1;
+  string label = 2;
+  // "circle" (Default), "diamond", "square".
+  string shape = 3;
+  repeated string accepts = 4;
+}
+
+message GetCatalogRequest {}
+
+message GetCatalogResponse {
+  repeated PinType pin_types = 1;
+  repeated NodeTemplate templates = 2;
+}
+
+service CatalogService {
+  rpc GetCatalog(GetCatalogRequest) returns (GetCatalogResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// ---------------------------------------------------------------- Läufe
+
+message StartRunRequest {
+  // Vom Client vergeben (Runner, P49), damit Steuerbefehle schon vor `run.start` treffen. Leer: der Server vergibt.
+  string run_id = 1;
+  // FlowJSON des Laufs, Unter-Flows in `flows` (Runner-Option `resolve`).
+  string flow_json = 2;
+  // Eingaben je Node: `{ [nodeId]: { [handle]: wert } }`.
+  google.protobuf.Struct inputs = 3;
+  // Im Einzelschritt starten.
+  bool step = 4;
+}
+
+// Eine Nachricht des Laufprotokolls (FL-71), Felder wie `RunMessage` in `go/engine/protocol.go`.
+message RunMessage {
+  // run.start, node.status, edge.status, node.output, run.end, run.error
+  string type = 1;
+  string run_id = 2;
+  string id = 3;
+  string status = 4;
+  string message = 5;
+  optional double progress = 6;
+  string handle = 7;
+  // Nur `node.output`; immer gesetzt (auch JSON null).
+  google.protobuf.Value value = 8;
+  repeated string path = 9;
+}
+
+message StartRunResponse {
+  RunMessage message = 1;
+}
+
+enum RunCommand {
+  RUN_COMMAND_UNSPECIFIED = 0;
+  RUN_COMMAND_STOP = 1;
+  RUN_COMMAND_STEP = 2;
+  RUN_COMMAND_RESUME = 3;
+}
+
+message ControlRunRequest {
+  string run_id = 1;
+  RunCommand command = 2;
+}
+
+message ControlRunResponse {}
+
+service RunService {
+  // Startet einen Lauf und streamt sein Protokoll bis `run.end` bzw. `run.error`. Bricht der Client ab, stoppt der Lauf.
+  rpc StartRun(StartRunRequest) returns (stream StartRunResponse);
+  // Stop, Einzelschritt, Weiterlaufen. Wartet kurz auf einen noch nicht gestarteten Lauf (NOT_FOUND danach).
+  rpc ControlRun(ControlRunRequest) returns (ControlRunResponse);
+}

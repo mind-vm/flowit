@@ -36,6 +36,22 @@ Unter-Flow (`subflows`, Breadcrumb), Ausführen, Schritt und Stopp über `runner
 Unter-Flow über `resolve` selbst ausführt; Status je Ebene), Status und laufende Kanten, Fehler mit nachgelagert
 übersprungenen Nodes, orthogonales Routing, Umhängen mit Suchmenü, Undo/Redo und Export als SVG/PNG mit Status.
 
+## App: React, Tailwind/shadcn, Go-Server über Connect RPC
+
+Unter `web/` liegt eine Anwendung um Flowit: Flows auf dem Server speichern, im Editor bearbeiten (Palette, Fläche,
+Eigenschaften, Autospeichern) und Blueprints auf der Go-Engine ausführen (Einzelschritt, Stopp, Laufprotokoll).
+Oberfläche mit Vite, React, TanStack Router, Tailwind und shadcn/ui; Server `go/server` mit Connect RPC
+(`proto/flowit/v1/flowit.proto`). Die Bibliothek bleibt framework-frei, der React-Adapter `web/react`
+(`<Flowit>`, Hooks, React-Node-Typen, Connect-Transport für `runner`) baut darauf auf.
+
+```sh
+npm ci && npm run build && (cd web && npm ci)
+go run ./go/server/cmd/flowit-server     # API auf 127.0.0.1:8788
+(cd web && npm run dev)                  # App auf http://localhost:5318
+```
+
+Plan, Entscheidungen FL-97..FL-102 und nächste Schritte: [`docs/plan-etappe7.md`](docs/plan-etappe7.md).
+
 ## Schnellstart
 
 Ohne Build, mit dem IIFE-Bundle:
@@ -116,6 +132,7 @@ entscheidet der Benutzer. `npm run build` erzeugt `dist/flowit.js` (ESM), `dist/
 | Laden: eine Datei, Core + Plugins, dynamisch (CSP, SRI) | [`docs/loading.md`](docs/loading.md) |
 | Einbindung in Go/templ-Apps mit tabler-templ | [`docs/templ.md`](docs/templ.md) |
 | Flows ausführen: Runner, Laufprotokoll, Go-Engine auf dem Server | [`docs/runner.md`](docs/runner.md), [`docs/go-engine.md`](docs/go-engine.md) |
+| React-App, Adapter, Go-Server mit Connect RPC | [`docs/plan-etappe7.md`](docs/plan-etappe7.md) |
 | Konzept und Plan | [`docs/fachkonzept.md`](docs/fachkonzept.md), [`docs/plan.md`](docs/plan.md) |
 | Agenten: Referenz und Skill | [`llms.txt`](llms.txt), [`llms-full.txt`](llms-full.txt), [`skills/flowit/`](skills/flowit/SKILL.md) |
 | Änderungen | [`CHANGELOG.md`](CHANGELOG.md) |

@@ -1,0 +1,23 @@
+{
+  "name": "@mind-vm/flowit-web",
+  "private": true,
+  "type": "module",
+  "description": "React-Adapter und App für Flowit (Etappe 7): Vite, TanStack Router, Tailwind, shadcn/ui, Connect RPC.",
+  "workspaces": [
+    "react",
+    "app"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @mind-vm/flowit-app",
+    "build": "npm run build -w @mind-vm/flowit-app",
+    "gen": "cd .. && web/node_modules/.bin/buf generate",
+    "lint:proto": "cd .. && web/node_modules/.bin/buf lint",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test --workspaces",
+    "check": "npm run gen && git diff --exit-code -- ../go/server/gen app/src/gen && npm run lint:proto && npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.76.0",
+    "@bufbuild/protoc-gen-es": "^2.17.0"
+  }
+}

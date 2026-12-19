@@ -89,6 +89,24 @@ Es gibt kein neues Event: Eine Eingabe kommt wie bisher als `node.update` über 
 Wer eine Liste geänderter Werte zeigt, leitet sie deshalb aus `values` gegen `initial` ab, statt Events zu zählen.
 Unbekannte Schlüssel am Feld (etwa eine Bindung des Hosts) bleiben unangetastet in `data.fields`.
 
+### Kompakte Nodes
+
+Reine Nodes ohne Ablauf (Operatoren wie `>`, `??`, `NICHT`, Konstanten, Ausdrücke) brauchen keinen Kopf. Mit
+`data.compact: true` zeichnet der Blueprint-Node keine Kopfzeile: Der Titel steht groß und mittig zwischen der
+Eingangs- und der Ausgangsspalte, der Node trägt die Klasse `is-compact`. `subtitle` und `icon` entfallen, `color`
+färbt den Rand. Pins, Inline-Felder, Verbindungsregeln und Kardinalität bleiben wie sonst; Umschalten von `compact`
+baut den Node neu auf. Das Auto-Layout schätzt Größe und Exec-Anker ohne Kopf, der Export (SVG/PNG) zeichnet den Node
+ohne Kopf mit dem Titel in der Mitte.
+
+```js
+{ id: 'gt', type: 'blueprint', position: { x: 0, y: 0 },
+  data: { title: '>', color: 'indigo', compact: true, pins: [
+    { id: 'a', kind: 'target', side: 'left', dataType: 'number', label: 'A' },
+    { id: 'b', kind: 'target', side: 'left', dataType: 'number', label: 'B' },
+    { id: 'v', kind: 'source', side: 'right', dataType: 'boolean' },
+  ] } }
+```
+
 ### Pin-Beschreibung
 
 Ein Pin kann neben `label` eine `description` tragen: Sie wird Tooltip (`title`) des Handles und der Pin-Zeile und
@@ -106,7 +124,8 @@ aufzubauen. Ein Doppelklick auf eine Edge fügt im Nur-Lese-Modus keinen Reroute
 
 Demos: [`examples/workflow-blueprint/`](../examples/workflow-blueprint/) lädt die Rechnungsfreigabe aus der
 Workflow-Engine von thinking-core, editierbar; [`readonly.html`](../examples/workflow-blueprint/readonly.html) zeigt
-sie als Nur-Lese-Ansicht mit änderbaren Werten.
+sie als Nur-Lese-Ansicht mit änderbaren Werten; [`compact.html`](../examples/workflow-blueprint/compact.html) zeigt
+die kompakten reinen Nodes (`data.compact`).
 
 ## Suchmenü (Palette)
 

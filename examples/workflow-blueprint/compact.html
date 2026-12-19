@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Workflow als Blueprint, kompakte Nodes</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .wb-canvas { height: max(560px, calc(100vh - 230px)); }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Workflow als Blueprint, kompakte Nodes</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Reine Nodes (Operatoren wie <code>&gt;</code>, <code>??</code>, <code>NICHT</code>, Konstanten, Ausdrücke,
+          Abschnitte) mit <code>data.compact: true</code>: kein Kopf, der Titel steht groß zwischen Eingängen und
+          Ausgängen, die Farbe liegt am Rand. Pins, Felder und Verbinden bleiben wie sonst. Welche Nodes kompakt sind,
+          legt die Engine fest: Die Fixture (Golden aus thinking-core) setzt <code>compact</code> selbst; die Demo
+          fügt nur einen eigenen Node <code>NICHT</code> hinzu. Der Schalter nimmt <code>compact</code> zum Vergleich
+          an allen diesen Nodes weg.
+        </p>
+        <div class="form-check form-switch mb-2">
+          <input class="form-check-input" type="checkbox" id="compact" checked />
+          <label class="form-check-label" for="compact">Kompakt</label>
+        </div>
+        <div class="flowit-demo-canvas wb-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      (async () => {
+        const { createFlow } = window.Flowit;
+        const P = window.Flowit.plugins;
+        const { blueprint, definePinType } = P.blueprint;
+
+        const pinTypes = [
+          definePinType({ id: 'exec', label: 'Ablauf' }),
+          definePinType({ id: 'any', label: 'Beliebig' }),
+          definePinType({ id: 'boolean', label: 'Ja/Nein', shape: 'diamond' }),
+          definePinType({ id: 'number', label: 'Zahl' }),
+          definePinType({ id: 'string', label: 'Text' }),
+          definePinType({ id: 'duration', label: 'Dauer', color: 'var(--tblr-yellow, #f59f00)' }),
+          definePinType({ id: 'object', label: 'Objekt', shape: 'square' }),
+          definePinType({ id: 'array', label: 'Liste', shape: 'square' }),
+        ];
+
+        const doc = await (await fetch('./rechnungsfreigabe.blueprint.json')).json();
+        // Nur Demo: ein reiner Node, den die Fixture nicht hat (die Fixture bleibt byte-gleich mit dem Golden).
+        const nicht = {
+          id: 'demo:nicht',
+          type: 'blueprint',
+          position: { x: 0, y: 0 },
+          data: {
+            title: 'NICHT',
+            color: 'indigo',
+            pins: [
+              { id: 'a', kind: 'target', dataType: 'boolean' },
+              { id: 'v', kind: 'source', dataType: 'boolean' },
+            ],
+          },
+        };
+        const nodes = [...doc.blueprint.nodes, { ...nicht, data: { ...nicht.data, compact: true } }];
+        const ids = nodes.filter((n) => n.data?.compact === true).map((n) => n.id);
+
+        const flow = createFlow(document.getElementById('canvas'), {
+          plugins: [
+            blueprint({ pinTypes }),
+            P.layout.layout({ direction: 'LR' }),
+            P.controls.controls({ position: 'bottom-left' }),
+            P.minimap.minimap(),
+          ],
+          replaceOnMax: true,
+          nodes,
+          edges: doc.blueprint.edges,
+        });
+        window.flow = flow;
+        window.compactIds = ids;
+
+        document.getElementById('compact').addEventListener('change', async (e) => {
+          for (const id of ids) flow.updateNodeData(id, { compact: e.target.checked });
+          await flow.layout();
+          flow.fitView({ padding: 0.1 });
+        });
+
+        await flow.layout();
+        flow.fitView({ padding: 0.1 });
+        document.body.dataset.ready = '1';
+      })();
+    </script>
+  </body>
+</html>

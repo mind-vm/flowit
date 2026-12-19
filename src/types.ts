@@ -1181,6 +1181,11 @@ export interface BlueprintNodeData {
   fields?: BlueprintField[];
   /** Werte der Inline-Felder, Schluessel = Pin-ID. */
   values?: Record<string, string | number | boolean | null>;
+  /**
+   * Kompakter reiner Node (FL-96): kein Kopf, `title` gross und mittig zwischen Eingangs- und Ausgangsspalte
+   * (Klasse `is-compact`); `subtitle` und `icon` entfallen, `color` faerbt den Rand. Pins und Felder wie sonst.
+   */
+  compact?: boolean;
 }
 
 /** Ergebnis der Blueprint-Kompatibilitaetspruefung (`compat.ts`, pure). */

@@ -288,6 +288,47 @@ describe('toSVG', () => {
     expect(el.querySelector('[data-node="r"] circle')).not.toBeNull();
   });
 
+  it('kompakter Blueprint-Node: ohne Kopf, Titel gross und mittig (FL-96)', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const pins = [
+      { id: 'a', kind: 'target', side: 'left', dataType: 'number', label: 'A' },
+      { id: 'b', kind: 'target', side: 'left', dataType: 'number' },
+      { id: 'out', kind: 'source', side: 'right', dataType: 'boolean' },
+    ];
+    const flow = createFlow(host, {
+      nodes: [
+        {
+          id: 'k',
+          type: 'blueprint',
+          position: { x: 0, y: 0 },
+          width: 120,
+          height: 76,
+          data: { title: '>', subtitle: 'weg', color: 'blue', compact: true, pins },
+        },
+        { id: 'v', type: 'blueprint', position: { x: 0, y: 200 }, data: { title: 'Voll', pins } },
+      ],
+      plugins: [blueprint({ pinTypes: [{ id: 'number' }, { id: 'boolean' }] }), exporter()],
+    }) as FlowWithExport;
+    const el = flow.toSVG();
+    const k = el.querySelector('[data-node="k"]');
+    // Kein Kopf: weder Kopf-Pfad noch Kopf-Trennlinie, nur Rahmen und Pins.
+    expect(k?.querySelectorAll('path')).toHaveLength(0);
+    expect(el.querySelector('[data-node="v"] path')).not.toBeNull();
+    const texts = [...(k?.querySelectorAll('text') ?? [])];
+    expect(texts.map((t) => t.textContent)).toEqual(['>', 'A']);
+    const t = texts[0];
+    expect(t?.getAttribute('text-anchor')).toBe('middle');
+    expect(Number(t?.getAttribute('x'))).toBe(60);
+    expect(Number(t?.getAttribute('font-size'))).toBeGreaterThan(
+      Number(texts[1]?.getAttribute('font-size')),
+    );
+    // Pins ohne Kopf: erste Pin-Mitte 8 + 14 unter der Oberkante (geschaetzt, nie gemessen).
+    const ys = [...(k?.querySelectorAll('circle') ?? [])].map((c) => c.getAttribute('cy'));
+    expect(ys).toEqual(['22', '54', '22']);
+    flow.destroy();
+  });
+
   it('Subflow-Node: Titel aus data.label; Port-Nodes: Pins ohne kind und Ein-Pin-Format beschriftet', () => {
     const host = document.createElement('div');
     document.body.append(host);

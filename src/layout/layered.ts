@@ -139,8 +139,14 @@ export function estimateSize(node: {
     const longest = Math.max(0, ...pins.map((p) => (p.label ?? '').length));
     const title = String(d.title ?? '').length;
     const fields = Array.isArray(d.fields) && d.fields.length ? 120 : 0;
-    w = Math.max(190, 60 + longest * 14 + fields, 56 + title * 8);
-    h = 44 + (d.subtitle ? 14 : 0) + rows * 30 + 12;
+    if (d.compact === true) {
+      // Kompakt (FL-96): kein Kopf, Titel (1,5rem) zwischen den Spalten, kein Mindestmass 190.
+      w = Math.max(80, 40 + longest * 14 + fields + title * 16);
+      h = 16 + rows * 30;
+    } else {
+      w = Math.max(190, 60 + longest * 14 + fields, 56 + title * 8);
+      h = 44 + (d.subtitle ? 14 : 0) + rows * 30 + 12;
+    }
   } else {
     w = Math.max(140, 40 + String(d.label ?? '').length * 8);
     h = 48;

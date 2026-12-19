@@ -56,8 +56,9 @@ export function layoutInput(
       const measured = o.anchorOf?.(n);
       if (measured !== undefined) ln.anchor = measured;
       else if (row >= 0) {
-        const d = (n.data ?? {}) as { subtitle?: unknown };
-        ln.anchor = 44 + (d.subtitle ? 14 : 0) + row * 30 + 15;
+        const d = (n.data ?? {}) as { subtitle?: unknown; compact?: unknown };
+        // Kopf (44, Untertitel 14) oder kompakt ohne Kopf (FL-96): nur der Innenabstand des Körpers (8).
+        ln.anchor = (d.compact === true ? 8 : 44 + (d.subtitle ? 14 : 0)) + row * 30 + 15;
       }
     }
     return ln;

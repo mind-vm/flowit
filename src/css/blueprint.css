@@ -69,6 +69,17 @@
   gap: 1.25rem;
   padding: 0.5rem 0;
 }
+/* FL-96: kompakt (reiner Node) – kein Kopf, Titel gross zwischen den Spalten, Farbe am Rand */
+.flowit-bp.is-compact { min-width: 0; border-color: var(--flowit-bp-c); }
+.flowit-bp.is-compact > .flowit-bp-body { align-items: center; gap: 0.25rem; }
+.flowit-bp.is-compact .flowit-bp-title {
+  flex: 1;
+  padding: 0 0.25rem;
+  font-size: 1.5rem;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
 .flowit-bp-col { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
 .flowit-bp-col.is-out { align-items: flex-end; }
 .flowit-bp-pin {

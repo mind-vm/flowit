@@ -1,0 +1,81 @@
+{
+  "name": "Antragsprüfung",
+  "mode": "standard",
+  "document": {
+    "version": 1,
+    "viewport": { "x": 0, "y": 0, "zoom": 1 },
+    "nodes": [
+      {
+        "id": "s",
+        "type": "start",
+        "position": { "x": 0, "y": 60 },
+        "data": { "label": "Antrag eingegangen", "note": "" }
+      },
+      {
+        "id": "check",
+        "type": "task",
+        "position": { "x": 190, "y": 60 },
+        "data": { "label": "Antrag prüfen", "note": "Vollständigkeit und Frist" }
+      },
+      {
+        "id": "ok",
+        "type": "decision",
+        "position": { "x": 380, "y": 60 },
+        "data": { "label": "Vollständig?", "note": "" }
+      },
+      {
+        "id": "approve",
+        "type": "task",
+        "position": { "x": 570, "y": 20 },
+        "data": { "label": "Freigeben", "note": "" }
+      },
+      {
+        "id": "ask",
+        "type": "task",
+        "position": { "x": 380, "y": 190 },
+        "data": { "label": "Rückfrage senden", "note": "" }
+      },
+      {
+        "id": "done",
+        "type": "end",
+        "position": { "x": 740, "y": 20 },
+        "data": { "label": "Erledigt", "note": "" }
+      }
+    ],
+    "edges": [
+      { "id": "e1", "source": "s", "sourceHandle": "out", "target": "check", "targetHandle": "in" },
+      {
+        "id": "e2",
+        "source": "check",
+        "sourceHandle": "out",
+        "target": "ok",
+        "targetHandle": "in"
+      },
+      {
+        "id": "e3",
+        "source": "ok",
+        "sourceHandle": "yes",
+        "target": "approve",
+        "targetHandle": "in",
+        "label": "Ja",
+        "markerEnd": "arrow-closed"
+      },
+      {
+        "id": "e4",
+        "source": "ok",
+        "sourceHandle": "no",
+        "target": "ask",
+        "targetHandle": "in",
+        "label": "Nein",
+        "markerEnd": "arrow-closed"
+      },
+      {
+        "id": "e5",
+        "source": "approve",
+        "sourceHandle": "out",
+        "target": "done",
+        "targetHandle": "in"
+      }
+    ]
+  }
+}

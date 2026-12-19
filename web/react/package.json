@@ -1,0 +1,31 @@
+{
+  "name": "@mind-vm/flowit-react",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "React-Adapter für Flowit: <Flowit>, Hooks, React-Node-Typen, Connect-Transport für das Plugin runner.",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@mind-vm/flowit": "*",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@mind-vm/flowit": "file:../..",
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "happy-dom": "^21.0.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

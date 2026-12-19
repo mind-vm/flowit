@@ -342,8 +342,14 @@ createFlow(el, { plugins: [blueprint({ pinTypes, palette })], replaceOnMax: true
   `replaceOnMax: true` replaces the old edge when dropping on an occupied input.
 - Node: `{ id, type: 'blueprint', position, data: { title, subtitle?, color?, icon?, pins, fields?, values? } }`. Pin:
   `{ id, kind: 'source'|'target', side: 'left'|'right', dataType, label }`; inputs on the left, outputs on the right. `color` is a Tabler color name.
-  `fields: [{ pin, kind: 'text'|'number'|'checkbox'|'select', options? }]` render an inline input while that input pin is unconnected;
+  `fields: [{ pin, kind: 'text'|'number'|'checkbox'|'select', options?, readonly?, hint?, initial? }]` render an inline input while that input pin is unconnected;
   `values: { <pinId>: value }` holds them. Edges use pin IDs as handle IDs.
+  `initial` is the starting value: shown when `values[pin]` is missing; a value that differs (compared by field kind: number as number,
+  checkbox as boolean, else text) sets class `is-changed` on `.flowit-bp-field` and `data-flowit-changed="<count>"` on the node (absent at 0).
+  `readonly: true` disables the control (always, whatever the editor's readonly state); `hint` is `title` on the field wrapper and
+  `aria-description` on the control. Token `--flowit-bp-changed`. No new event: typing is one `node.update` per keystroke, so derive a
+  list of changes from `values` against `initial`, never by counting events. Unknown keys on a field stay in `data.fields`.
+  Pin (any handle) `description`: tooltip (`title`) and `aria-description` instead of `label`; `label` stays the visible text.
 - Palette (search menu): `palette: [{ id, title, category?, keywords?, type?, data }]`. Dragging a pin into empty space or pressing Space opens it;
   it lists only templates with a compatible pin. Enter creates the node and connects it (one undo step). Without `palette` there is no menu.
   `openPalette(at, from?)` on the plugin object opens it from code. Titles come from the host (localize them).

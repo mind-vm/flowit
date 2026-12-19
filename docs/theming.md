@@ -44,6 +44,7 @@ Ohne `--tblr-*` gelten die Fallback-Werte in `flowit.css` (neutrale Grautöne, B
 | `--flowit-font`, `--flowit-font-size` | Schrift |
 | `--flowit-focus-ring` | Fokusdarstellung |
 | `--flowit-pin-<typ>` | Pin- und Edge-Farbe je Pin-Typ ([Blueprint](blueprint.md)) |
+| `--flowit-bp-changed` | Rand eines geänderten Blueprint-Felds und Marke mit der Anzahl am Node (`var(--tblr-yellow)`) |
 | `--flowit-wc-height` | Höhe von `<flowit-editor>` |
 
 Eigenes Aussehen: Tokens am Container oder einem Vorfahren überschreiben.

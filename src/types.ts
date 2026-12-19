@@ -107,6 +107,11 @@ export interface HandleDef {
   dataType?: string;
   /** Beschriftung (Blueprint-Pins, Tooltips). */
   label?: string;
+  /**
+   * Laengerer Text fuer Tooltip und Screenreader (FL-93): wird `title` (statt `label`) und `aria-description` des
+   * Handles. `label` bleibt die sichtbare Beschriftung.
+   */
+  description?: string;
   /** Maximale Anzahl Verbindungen. Blueprint hat Defaults je Pin-Art (siehe `BlueprintOptions`). */
   maxConnections?: number;
 }
@@ -1144,6 +1149,18 @@ export interface BlueprintField {
   kind: 'text' | 'number' | 'checkbox' | 'select';
   /** Auswahlwerte bei `kind: 'select'`. */
   options?: string[];
+  /**
+   * Immer gesperrt (FL-92): das Steuerelement ist `disabled`, unabhaengig vom Nur-Lese-Modus des Editors. Fuer Werte,
+   * die der Host zeigt, aber nicht aendern laesst; den Grund nennt `hint`.
+   */
+  readonly?: boolean;
+  /** Erklaerung (FL-92): `title` am Feld-Wrapper `.flowit-bp-field` und `aria-description` am Steuerelement. */
+  hint?: string;
+  /**
+   * Ausgangswert (FL-92). Fehlt `values[pin]`, zeigt das Feld diesen Wert. Weicht `values[pin]` davon ab (strikt nach
+   * dem Typ des Feldes), traegt der Wrapper `is-changed` und der Node `data-flowit-changed="<Anzahl>"`.
+   */
+  initial?: string | number | boolean | null;
 }
 
 /** `data` eines Nodes vom Typ `blueprint`. */

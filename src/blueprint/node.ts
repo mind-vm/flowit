@@ -27,6 +27,7 @@ export function blueprintHandles(node: FlowNode<BlueprintNodeData>): HandleDef[]
       dataType: p.dataType,
     };
     if (p.label !== undefined) def.label = p.label;
+    if (p.description !== undefined) def.description = p.description;
     // Exec-Ausgang und Daten-Eingang: genau eine Verbindung (Ersetzen ueber `replaceOnMax`).
     const max =
       p.maxConnections ?? ((p.kind === 'source') === (p.dataType === EXEC) ? 1 : undefined);
@@ -38,17 +39,50 @@ export function blueprintHandles(node: FlowNode<BlueprintNodeData>): HandleDef[]
 const signature = (d: BlueprintNodeData): string =>
   JSON.stringify([d.title, d.subtitle, d.color, d.icon, d.pins, d.fields]);
 
+type Control = HTMLInputElement | HTMLSelectElement;
+interface Slot {
+  c: Control;
+  f: BlueprintField;
+  wrap: HTMLElement;
+}
+
 const sigs = new WeakMap<HTMLElement, string>();
-const controls = new WeakMap<HTMLElement, Map<string, HTMLInputElement | HTMLSelectElement>>();
+const controls = new WeakMap<HTMLElement, Map<string, Slot>>();
+
+type Value = string | number | boolean | null;
+
+/**
+ * Wert so, wie das Feld ihn zeigt (FL-92): Zahl als Zahl (leer = `null`), Checkbox als Boolean, sonst Text (`null` =
+ * leer). `10000` gegen `"10000"` ist also keine Aenderung, `"2d"` gegen `"2 d"` schon. Anzeige und Marke gehen durch
+ * dieselbe Funktion, damit ein Feld nie anders aussieht, als seine Marke behauptet.
+ */
+export function fieldValue(kind: BlueprintField['kind'], v: Value): Value {
+  if (kind === 'number')
+    return v === null || v === '' ? null : typeof v === 'number' ? v : Number(v);
+  if (kind === 'checkbox') return v === true || v === 'true';
+  return v === null ? '' : String(v);
+}
+
+function isChanged(f: BlueprintField, v: Value | undefined): boolean {
+  // Ohne Ausgangswert gibt es keinen Vergleich; ohne Wert zeigt das Feld den Ausgangswert.
+  if (f.initial === undefined || v === undefined) return false;
+  const a = fieldValue(f.kind, v);
+  const b = fieldValue(f.kind, f.initial);
+  // Zwei NaN (unlesbare Zahl auf beiden Seiten) gelten als gleich, sonst waere ein Feld nie unveraendert.
+  return !(
+    a === b ||
+    (typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b))
+  );
+}
 
 function makeControl(
   f: BlueprintField,
   pin: BlueprintPin,
   node: Readonly<FlowNode<BlueprintNodeData>>,
   ctx: NodeRenderContext<BlueprintNodeData>,
-): HTMLInputElement | HTMLSelectElement {
+): Control {
   const label = pin.label ?? pin.id;
-  let c: HTMLInputElement | HTMLSelectElement;
+  let c: Control;
   if (f.kind === 'select') {
     c = h('select', { class: 'form-select form-select-sm', 'aria-label': label });
     for (const o of f.options ?? []) c.append(h('option', { value: o }, o));
@@ -61,7 +95,11 @@ function makeControl(
       'aria-label': label,
     });
   }
+  if (f.readonly) c.disabled = true;
+  if (f.hint !== undefined) c.setAttribute('aria-description', f.hint);
   const commit = () => {
+    // Zweite Sperre: ein programmatisch ausgeloestes `input` an einem gesperrten Feld schreibt nicht.
+    if (c.disabled) return;
     const cur = ctx.flow.getNode(node.id)?.data as BlueprintNodeData | undefined;
     let v: string | number | boolean | null = c.value;
     if (c instanceof HTMLInputElement && f.kind === 'checkbox') v = c.checked;
@@ -75,12 +113,22 @@ function makeControl(
 function syncValues(el: HTMLElement, data: BlueprintNodeData): void {
   const map = controls.get(el);
   if (!map) return;
-  for (const [pin, c] of map) {
-    if (document.activeElement === c) continue;
+  let changed = 0;
+  for (const [pin, { c, f, wrap }] of map) {
     const v = data.values?.[pin];
-    if (c instanceof HTMLInputElement && c.type === 'checkbox') c.checked = v === true;
-    else c.value = v === undefined || v === null ? '' : String(v);
+    // Fokussiertes Feld: Wert nicht ueberschreiben (Cursor, halbe Eingabe), die Marke aber nachziehen.
+    if (document.activeElement !== c) {
+      const shown = fieldValue(f.kind, (v === undefined ? f.initial : v) ?? null);
+      if (c instanceof HTMLInputElement && c.type === 'checkbox') c.checked = shown === true;
+      else c.value = shown === null ? '' : String(shown);
+    }
+    const ch = isChanged(f, v);
+    wrap.classList.toggle('is-changed', ch);
+    // Alle Felder zaehlen, auch die eines verbundenen Eingangs: ob sie sichtbar sind, entscheidet CSS.
+    if (ch) changed++;
   }
+  if (changed > 0) el.dataset.flowitChanged = String(changed);
+  else delete el.dataset.flowitChanged;
 }
 
 function build(
@@ -90,7 +138,7 @@ function build(
 ): void {
   const d = node.data;
   const pins = d.pins ?? [];
-  const map = new Map<string, HTMLInputElement | HTMLSelectElement>();
+  const map = new Map<string, Slot>();
   controls.set(el, map);
   el.dataset.color = d.color ?? 'secondary';
 
@@ -109,14 +157,20 @@ function build(
   const row = (p: BlueprintPin): HTMLElement => {
     const handle = ctx.handle(p.id);
     const r = h('div', { class: 'flowit-bp-pin', 'data-pin': p.id, 'data-kind': p.kind });
+    // Tooltip auch ueber der Beschriftung, nicht nur ueber dem 12-px-Handle (FL-93).
+    const tip = p.description ?? p.label;
+    if (tip) r.title = tip;
     const label = p.label ? h('span', { class: 'flowit-bp-label' }, p.label) : null;
     r.append(handle);
     if (label) r.append(label);
     const f = (d.fields ?? []).find((x) => x.pin === p.id);
     if (f && p.kind === 'target' && p.dataType !== EXEC) {
       const c = makeControl(f, p, node, ctx);
-      map.set(p.id, c);
-      r.append(h('span', { class: 'flowit-bp-field nodrag nowheel' }, c));
+      // `title` am Wrapper: an `disabled`-Elementen liefern Browser Zeigerereignisse nicht einheitlich (FL-92).
+      const wrap = h('span', { class: 'flowit-bp-field nodrag nowheel' }, c);
+      if (f.hint !== undefined) wrap.title = f.hint;
+      map.set(p.id, { c, f, wrap });
+      r.append(wrap);
     }
     return r;
   };

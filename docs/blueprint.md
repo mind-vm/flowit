@@ -63,6 +63,41 @@ Eingänge stehen links, Ausgänge rechts, Exec-Pins in der ersten Zeile. Ein Inl
 zugehörige Eingang verbunden ist. Änderungen am Inline-Wert landen als `node.update` in `data.values`.
 `icon` nimmt CSS-Klassen eines Icons, etwa `ti ti-bolt` (Tabler Icons, optional).
 
+### Felder mit Ausgangswert und Sperre
+
+Ein Feld kann drei weitere Angaben tragen (ab 0.7.0):
+
+```js
+fields: [
+  { pin: 'limit', kind: 'number', initial: 10000 },                  // Ausgangswert
+  { pin: 'frist', kind: 'text', initial: '2d', readonly: true,       // immer gesperrt …
+    hint: 'Nicht änderbar: Die Frist kommt aus der Eingabe.' },      // … mit Grund
+],
+```
+
+- **`initial`** ist der Ausgangswert. Fehlt `values[pin]`, zeigt das Feld diesen Wert. Weicht `values[pin]` davon ab,
+  trägt der Feld-Wrapper `.flowit-bp-field` die Klasse `is-changed` und der Node das Attribut
+  `data-flowit-changed="<Anzahl>"` (bei 0 fehlt es). Verglichen wird nach dem Typ des Feldes: `number` als Zahl
+  (`"10000"` gleich `10000`), `checkbox` als Boolean, sonst als Text (`"2 d"` ungleich `"2d"`). Die Marke folgt auch
+  dem Feld, in dem gerade getippt wird. Gezählt werden alle Felder des Nodes, auch die eines verbundenen Eingangs.
+- **`readonly: true`** sperrt das Steuerelement (`disabled`), unabhängig vom Nur-Lese-Modus des Editors. Ein
+  programmatisch ausgelöstes `input` an einem gesperrten Feld schreibt nichts.
+- **`hint`** steht als `title` am Wrapper (Browser liefern Zeigerereignisse an `disabled`-Elementen nicht einheitlich)
+  und als `aria-description` am Steuerelement; ohne `readonly` als Erklärung.
+
+Es gibt kein neues Event: Eine Eingabe kommt wie bisher als `node.update` über `changes`, und zwar je Tastendruck.
+Wer eine Liste geänderter Werte zeigt, leitet sie deshalb aus `values` gegen `initial` ab, statt Events zu zählen.
+Unbekannte Schlüssel am Feld (etwa eine Bindung des Hosts) bleiben unangetastet in `data.fields`.
+
+### Pin-Beschreibung
+
+Ein Pin kann neben `label` eine `description` tragen: Sie wird Tooltip (`title`) des Handles und der Pin-Zeile und
+`aria-description` des Handles. Ohne `description` bleibt `label` der Tooltip. Das gilt für jedes Handle
+(`HandleDef.description`), nicht nur im Blueprint.
+
+Demo: [`examples/workflow-blueprint/`](../examples/workflow-blueprint/) lädt die Rechnungsfreigabe aus der
+Workflow-Engine von thinking-core.
+
 ## Suchmenü (Palette)
 
 Mit `blueprint({ pinTypes, palette })` öffnet ein **Pin, der ins Leere gezogen wird**, ein Suchmenü am Loslass-Punkt;

@@ -30,21 +30,29 @@ export function containedIds(
 /**
  * Alle Nodes, die beim Ziehen mitgehen: ab `ids` jeden Rahmen (per `isFrame`) auf Inhalt untersuchen, auch Rahmen
  * in Rahmen. Liefert nur die Zugaben (nicht `ids` selbst). `query` liefert Kandidaten zu einem Rechteck.
+ * `members` (Rahmen-Id → Nodes mit `parentId` darauf, FL-95): Ist die Tabelle nicht leer, ist das Dokument im
+ * Rahmen-Modus des Hosts und es gehen nur die Mitglieder mit, keine Geometrie (dieselbe Regel wie das Layout).
  */
 export function expandFrames(
   ids: readonly string[],
   isFrame: (id: string) => boolean,
   rectOf: (id: string) => Rect | null | undefined,
   query: (r: Rect) => string[],
+  members?: ReadonlyMap<string, readonly string[]>,
 ): string[] {
   const seen = new Set(ids);
   const added: string[] = [];
   const queue = ids.filter(isFrame);
+  const byParent = members && members.size > 0 ? members : undefined;
   while (queue.length > 0) {
     const frameId = queue.pop() as string;
-    const rect = rectOf(frameId);
-    if (!rect) continue;
-    for (const id of containedIds(rect, query(rect), rectOf, frameId)) {
+    let next: readonly string[];
+    if (byParent) next = byParent.get(frameId) ?? [];
+    else {
+      const rect = rectOf(frameId);
+      next = rect ? containedIds(rect, query(rect), rectOf, frameId) : [];
+    }
+    for (const id of next) {
       if (seen.has(id)) continue;
       seen.add(id);
       added.push(id);

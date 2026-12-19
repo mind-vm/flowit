@@ -92,6 +92,7 @@ export function createNodeState(n: FlowNode): NodeState {
     handles: signal([]),
   };
   if (n.layout) st.layout = { ...n.layout };
+  if (n.parentId) st.parentId = n.parentId;
   return st;
 }
 
@@ -195,6 +196,7 @@ export function readNode(s: NodeState): FlowNode {
   const z = s.zIndex.peek();
   if (z !== 0) n.zIndex = z;
   if (s.layout) n.layout = { ...s.layout };
+  if (s.parentId) n.parentId = s.parentId;
   return n;
 }
 

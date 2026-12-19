@@ -19,6 +19,8 @@ export type ValidationCode =
   | 'bad-field'
   | 'layout-hint'
   | 'layout-ref'
+  /** `parentId` auf einen unbekannten Node, auf sich selbst oder in einem Kreis (FL-95). */
+  | 'parent-ref'
   | 'node-id'
   | 'node-type'
   | 'node-position'
@@ -226,6 +228,7 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
     if (fixed !== undefined && typeof fixed !== 'boolean') bad('fixed', 'true or false');
     if (order !== undefined && !isNum(order)) bad('order', 'a number');
   };
+  const parents: { path: string; id: string; to: string }[] = [];
   const handlesOf = new Map<string, HandleDef[] | null>();
   json.nodes.forEach((raw, i) => {
     const p = `/nodes/${i}`;
@@ -256,6 +259,10 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
       }
     }
     if (raw.layout !== undefined) layoutHints(`${p}/layout`, raw.layout, id);
+    if (raw.parentId !== undefined) {
+      if (!isStr(raw.parentId)) err(`${p}/parentId`, 'bad-field', '"parentId" must be a node id.');
+      else if (isStr(id)) parents.push({ path: `${p}/parentId`, id, to: raw.parentId });
+    }
     if (!isStr(id)) return;
     if (handlesOf.has(id)) {
       err(`${p}/id`, 'duplicate-node-id', `Node id "${id}" is used more than once.`);
@@ -267,6 +274,28 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
   for (const r of sameRefs) {
     if (!handlesOf.has(r.to))
       err(r.path, 'layout-ref', `layout.sameRank points to node "${r.to}", which does not exist.`);
+  }
+
+  // parentId (FL-95): ein Nicht-Rahmen als Ziel ist erlaubt (reserviert fuer Gruppen), das Layout ignoriert ihn.
+  const parentOf = new Map<string, string>();
+  for (const r of parents) if (!parentOf.has(r.id)) parentOf.set(r.id, r.to);
+  for (const r of parents) {
+    if (r.to === r.id) {
+      err(r.path, 'parent-ref', `Node "${r.id}" has itself as parentId.`);
+      continue;
+    }
+    if (!handlesOf.has(r.to)) {
+      err(r.path, 'parent-ref', `parentId points to node "${r.to}", which does not exist.`);
+      continue;
+    }
+    let cur: string | undefined = r.to;
+    for (let k = 0; cur !== undefined && k <= parents.length; k++) {
+      if (cur === r.id) {
+        err(r.path, 'parent-ref', `parentId of node "${r.id}" forms a cycle.`);
+        break;
+      }
+      cur = parentOf.get(cur);
+    }
   }
 
   // --- Edges ---------------------------------------------------------------

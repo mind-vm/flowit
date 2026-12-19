@@ -82,7 +82,7 @@
         <p class="text-secondary">Result: <code id="k-log">–</code></p>
         <div class="flowit-demo-canvas mb-4" id="r-k"></div>
 
-        <h2 class="h4">(n) Read-only view with editable values</h2>
+        <h2 class="h4">(n) Read-only view with editable values and sections</h2>
         <p class="text-secondary">Pending changes: <code id="n-log">none</code></p>
         <div class="flowit-demo-canvas mb-4" id="r-n"></div>
 
@@ -419,20 +419,29 @@
           readonly: true, // no drag, connect, delete, palette, reroute
           plugins: [
             blueprint({ pinTypes, valuesInReadonly: true }), // fields without `readonly` stay editable
-            plugins.layout.layout({ direction: 'LR', allowReadonly: true }), // flow.layout() from code still arranges
+            plugins.comment.comment(), // sections as frames: members point to them with `parentId`
+            // flow.layout() from code still arranges; frames stacked top to bottom (only exec edges order them), content left to right
+            plugins.layout.layout({ direction: 'LR', frameFlow: 'TB', allowReadonly: true }),
             plugins.controls.controls({ showLock: false }), // the host decides, not a lock button
           ],
-          nodes: [ // positions may all be {0,0}: the layout below arranges them
-            { id: 'limit', type: 'blueprint', position: { x: 0, y: 0 },
+          nodes: [ // positions may all be {0,0}: the layout below arranges them, `parentId` says which frame a node is in
+            { id: 'f-check', type: 'comment', position: { x: 0, y: 0 }, data: { title: 'Check', color: 'blue' } },
+            { id: 'f-approve', type: 'comment', position: { x: 0, y: 0 }, data: { title: 'Approval', color: 'orange' } },
+            { id: 'start', type: 'blueprint', position: { x: 0, y: 0 }, parentId: 'f-check',
+              data: { title: 'Start', pins: [out('next', 'exec')] } },
+            { id: 'limit', type: 'blueprint', position: { x: 0, y: 0 }, parentId: 'f-check',
               data: { title: 'LIMIT', color: 'green', pins: [inp('v', 'number', 'Value'), out('out', 'number')],
                 fields: [{ pin: 'v', kind: 'number', initial: 10000 }], values: { v: 10000 } } },
-            { id: 'approve', type: 'blueprint', position: { x: 0, y: 0 },
+            { id: 'approve', type: 'blueprint', position: { x: 0, y: 0 }, parentId: 'f-approve',
               data: { title: 'Approval', color: 'orange',
                 pins: [inp('in', 'exec'), inp('amount', 'number', 'Amount'), inp('ttl', 'string', 'Deadline'), out('ok', 'exec', 'Approved')],
                 fields: [{ pin: 'ttl', kind: 'text', initial: '2d', readonly: true, hint: 'Not editable: the deadline comes from the input.' }],
                 values: { ttl: '2d' } } },
           ],
-          edges: [{ id: 'd1', source: 'limit', sourceHandle: 'out', target: 'approve', targetHandle: 'amount' }],
+          edges: [
+            { id: 'x1', source: 'start', sourceHandle: 'next', target: 'approve', targetHandle: 'in' },
+            { id: 'd1', source: 'limit', sourceHandle: 'out', target: 'approve', targetHandle: 'amount' },
+          ],
         });
         await flow.layout(); // without allowReadonly: changed 0 and a warning `readonly`
         flow.fitView();

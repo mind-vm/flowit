@@ -1,7 +1,8 @@
 /**
  * Brücke vom Dokument zum Layout (P33): macht aus `FlowNode[]`/`FlowEdge[]` die Eingabe von `layoutGraph`.
  * Rein (kein DOM, kein Store). Liest Blueprint-Pins (`data.pins`): Exec-Kanten, Pin-Reihenfolge (Slots) und die
- * Zeile des Exec-Pins (Anker), und findet per Geometrie, welcher Node in welchem Kommentar-Rahmen liegt.
+ * Zeile des Exec-Pins (Anker), und findet, welcher Node in welchem Kommentar-Rahmen liegt: `parentId` auf einen Rahmen
+ * zuerst (FL-95), sonst per Geometrie.
  */
 
 import type { FlowEdge, FlowNode, Size } from '../types.ts';
@@ -18,7 +19,7 @@ export interface LayoutInputOptions {
   sizeOf?: (node: FlowNode) => Size | undefined;
   /** Gemessener Querversatz des Exec-Pins von der Oberkante; Default aus der Pin-Zeile geschätzt. */
   anchorOf?: (node: FlowNode) => number | undefined;
-  /** `false`: Positionen nicht weitergeben (Builder: kein Anker, keine Rahmen-Zugehörigkeit). Default `true`. */
+  /** `false`: Positionen nicht weitergeben (Builder: kein Anker, nur Rahmen-Zugehörigkeit per `parentId`). Default `true`. */
   positions?: boolean;
 }
 
@@ -35,6 +36,23 @@ function execRow(pins: readonly PinLike[]): number {
     if (i >= 0) return i;
   }
   return -1;
+}
+
+/**
+ * Ausdrückliche Rahmen-Zugehörigkeit (FL-95): Node-Id → Id des `comment`-Rahmens aus `parentId`. Nur Ziele, die in
+ * `nodes` ein Rahmen sind; leer heißt: kein Rahmen-Modus, Zugehörigkeit per Geometrie.
+ */
+export function frameMembership(
+  nodes: readonly { id: string; type?: string; parentId?: string }[],
+): Map<string, string> {
+  const frames = new Set<string>();
+  for (const n of nodes) if (n.type === 'comment') frames.add(n.id);
+  const out = new Map<string, string>();
+  for (const n of nodes) {
+    const p = n.parentId;
+    if (p !== undefined && p !== n.id && frames.has(p)) out.set(n.id, p);
+  }
+  return out;
 }
 
 /** Eingabe für `layoutGraph` aus Dokument-Nodes und -Edges (gleiche Reihenfolge wie im Dokument). */
@@ -65,13 +83,22 @@ export function layoutInput(
     return ln;
   });
 
-  if (withPos) {
-    // Zugehörigkeit zu Kommentar-Rahmen: der kleinste Rahmen, der den Node ganz enthält.
+  // FL-95: `parentId` auf einen Rahmen der Eingabe ist ausdrückliche Zugehörigkeit. Trägt irgendein Node so ein
+  // `parentId`, gilt nur noch das (Rahmen-Modus des Hosts): keine Zuordnung per Geometrie, die bei Startpositionen
+  // {0,0} beliebig wäre (M7), auch nicht für leere Rahmen. Dieselbe Regel nutzt der Rahmen-Drag (`comment`).
+  const explicit = frameMembership(nodes);
+  nodes.forEach((n, i) => {
+    const p = explicit.get(n.id);
+    if (p !== undefined) (out[i] as LayoutNode).group = p;
+  });
+
+  if (withPos && explicit.size === 0) {
+    // Sonst: der kleinste Rahmen, der den Node ganz enthält.
     const frames = out.filter((n) => n.frame && n.position);
     const e = 0.01;
     for (const n of out) {
       const p = n.position;
-      if (!p) continue;
+      if (!p || n.group !== undefined) continue;
       let best: LayoutNode | undefined;
       for (const f of frames) {
         const fp = f.position;

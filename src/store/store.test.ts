@@ -549,3 +549,69 @@ describe('edge.update mit Endpunkten (FL-61)', () => {
     expect(connectedEdgeIds(other, 'c')).toEqual(['e1']);
   });
 });
+
+describe('parentId (FL-95, M7)', () => {
+  it('uebersteht fromJSON/toJSON, node.add und node.update, Undo stellt zurueck', () => {
+    const store = createStore();
+    const json = {
+      version: 1 as const,
+      nodes: [
+        { id: 'f', type: 'comment', position: { x: 0, y: 0 }, data: {} },
+        node('a', 0, { parentId: 'f' }),
+        node('b', 0, { parentId: '' }),
+      ],
+      edges: [],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    };
+    fromJSON(store, json);
+    expect(getNode(store, 'a')?.parentId).toBe('f');
+    expect(getNode(store, 'b')).not.toHaveProperty('parentId');
+    expect(toJSON(store).nodes.map((n) => n.parentId)).toEqual([undefined, 'f', undefined]);
+
+    applyChanges(store, [{ type: 'node.add', node: node('c', 0, { parentId: 'f' }) }]);
+    expect(getNode(store, 'c')?.parentId).toBe('f');
+
+    const set = applyChanges(store, [
+      { type: 'node.update', id: 'a', patch: { parentId: undefined }, prev: {} },
+      { type: 'node.update', id: 'b', patch: { parentId: 'f' }, prev: {} },
+    ]) as ChangeSet;
+    expect(getNode(store, 'a')).not.toHaveProperty('parentId');
+    expect(getNode(store, 'b')?.parentId).toBe('f');
+    applyChanges(store, invertChanges(set.changes));
+    expect(getNode(store, 'a')?.parentId).toBe('f');
+    expect(getNode(store, 'b')).not.toHaveProperty('parentId');
+
+    const other = createStore();
+    fromJSON(other, toJSON(store));
+    expect(toJSON(other)).toEqual(toJSON(store));
+  });
+
+  it('Entfernen des Eltern-Nodes loescht parentId der bleibenden Mitglieder, Undo stellt beides her', () => {
+    const store = createStore();
+    applyChanges(store, [
+      { type: 'node.add', node: { id: 'f', type: 'comment', position: { x: 0, y: 0 }, data: {} } },
+      { type: 'node.add', node: node('a', 0, { parentId: 'f' }) },
+      { type: 'node.add', node: node('b', 0, { parentId: 'f' }) },
+      { type: 'node.add', node: node('c', 0, { parentId: 'x' }) },
+    ]);
+    const set = applyChanges(store, [
+      { type: 'node.remove', id: 'f', prev: getNode(store, 'f') as FlowNode },
+      { type: 'node.remove', id: 'b', prev: getNode(store, 'b') as FlowNode },
+    ]) as ChangeSet;
+    expect(getNode(store, 'a')).not.toHaveProperty('parentId');
+    expect(getNode(store, 'c')?.parentId).toBe('x');
+    expect(set.changes.map((c) => `${c.type}:${'id' in c ? c.id : ''}`)).toEqual([
+      'node.update:a',
+      'node.remove:f',
+      'node.remove:b',
+    ]);
+    applyChanges(store, invertChanges(set.changes));
+    expect(getNode(store, 'a')?.parentId).toBe('f');
+    expect(getNode(store, 'b')?.parentId).toBe('f');
+    expect(
+      getNodes(store)
+        .map((n) => n.id)
+        .sort(),
+    ).toEqual(['a', 'b', 'c', 'f']);
+  });
+});

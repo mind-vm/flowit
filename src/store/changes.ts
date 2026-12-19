@@ -98,6 +98,7 @@ const NODE_KEYS = [
   'deletable',
   'connectable',
   'layout',
+  'parentId',
 ] as const;
 const EDGE_KEYS = ['type', 'label', 'animated', 'markerEnd', 'data', 'reconnectable'] as const;
 const END_KEYS = ['source', 'sourceHandle', 'target', 'targetHandle'] as const;
@@ -122,13 +123,34 @@ function unindexEdge(store: Store, e: { id: string; source: string; target: stri
   }
 }
 
-/** Ergaenzt fehlende `edge.remove` vor jedem `node.remove` (Kaskade). */
+/**
+ * Ergaenzt fehlende `edge.remove` vor jedem `node.remove` (Kaskade) und loescht `parentId` der Nodes, deren Eltern
+ * entfernt werden und die selbst bleiben (FL-95, `node.update`; Undo stellt es mit dem Eltern-Node wieder her).
+ */
 function expandCascade(store: Store, changes: FlowChange[]): FlowChange[] {
   const removedEdges = new Set<string>();
-  for (const c of changes) if (c.type === 'edge.remove') removedEdges.add(c.id);
+  const removedNodes = new Set<string>();
+  for (const c of changes) {
+    if (c.type === 'edge.remove') removedEdges.add(c.id);
+    else if (c.type === 'node.remove') removedNodes.add(c.id);
+  }
+  // Ein Durchlauf ueber die Nodes, nur wenn etwas entfernt wird: Kinder je entferntem Eltern-Node.
+  const orphans = new Map<string, string[]>();
+  if (removedNodes.size > 0) {
+    for (const [id, s] of store.nodes) {
+      const p = s.parentId;
+      if (!p || !removedNodes.has(p) || removedNodes.has(id)) continue;
+      const list = orphans.get(p);
+      if (list) list.push(id);
+      else orphans.set(p, [id]);
+    }
+  }
   const out: FlowChange[] = [];
   for (const c of changes) {
     if (c.type === 'node.remove') {
+      for (const kid of orphans.get(c.id) ?? []) {
+        out.push({ type: 'node.update', id: kid, patch: { parentId: undefined }, prev: {} });
+      }
       for (const eid of store.edgesByNode.get(c.id) ?? []) {
         const es = store.edges.get(eid);
         if (es && !removedEdges.has(eid)) {
@@ -176,6 +198,10 @@ function applyNodeUpdate(store: Store, id: string, patch: NodePatch): FlowChange
     if (has('layout')) {
       if (patch.layout) s.layout = { ...patch.layout };
       else delete s.layout;
+    }
+    if (has('parentId')) {
+      if (patch.parentId) s.parentId = patch.parentId;
+      else delete s.parentId;
     }
     if (has('draggable') || has('deletable') || has('connectable')) {
       const f = s.flags.peek();

@@ -42,13 +42,14 @@ des Aufrufs (überschreiben die des Plugins):
 | Option | Bedeutung |
 |---|---|
 | `direction` | `'LR' \| 'RL' \| 'TB' \| 'BT'` |
+| `frameFlow` | eigene Richtung der Wurzelebene (Rahmen und lose Nodes), Default `direction`; siehe [Abschnitte als Rahmen](#abschnitte-als-rahmen-parentid-frameflow) |
 | `spacing` | `{ gapX, gapY, framePadding, frameHeader }` |
 | `animate` | Positionen über ca. 250 ms interpolieren (transiente Changes), am Ende ein Set mit dem Gesamtdelta. `prefers-reduced-motion` schaltet es ab. Default `false` |
 | `selectionOnly` | nur selektierte Nodes anordnen (ein selektierter Rahmen nimmt seinen Inhalt mit); alle anderen gelten als `fixed` |
 | `fitView` | danach `fitView` (`true` oder `FitViewOptions`) |
 
 Das Ergebnis ist `{ changed, warnings }`. Ohne Animation sind die Positionen gesetzt, sobald der Aufruf zurückkehrt.
-Plugin-Optionen: `direction`, `spacing`, `animate`, `fitView`, `duration` (250), `shortcut` (`'Mod+Shift+l'`, `false` = aus),
+Plugin-Optionen: `direction`, `frameFlow`, `spacing`, `animate`, `fitView`, `duration` (250), `shortcut` (`'Mod+Shift+l'`, `false` = aus),
 `allowReadonly` (Default `false`; an der Web Component als `{"layout":{"allowReadonly":true}}` in `data-plugin-options`).
 
 Bedienung:
@@ -123,13 +124,53 @@ Rückkanten und Zyklen im Graphen selbst sind kein Fehler: Rückkanten zählen n
 
 ## Kommentar-Rahmen und Reroute
 
-Ein Rahmen (Plugin `comment`) gilt als Behälter: Welche Nodes darin liegen, ergibt sich aus der Geometrie (ganz im Rahmen,
-innerster Rahmen gewinnt, auch Rahmen in Rahmen). Das Layout ordnet zuerst den Inhalt jedes Rahmens an, behandelt den Rahmen
+Ein Rahmen (Plugin `comment`) gilt als Behälter: Welche Nodes darin liegen, sagt `parentId` am Node (FL-95, siehe unten),
+sonst die Geometrie (ganz im Rahmen, innerster Rahmen gewinnt, auch Rahmen in Rahmen). Das Layout ordnet zuerst den Inhalt jedes Rahmens an, behandelt den Rahmen
 dann als einen großen Node und passt ihn nach dem Layout an seinen Inhalt an (Bounding-Box plus `framePadding`, oben
 zusätzlich `frameHeader`). Rahmen überlappen sich so nicht, und ihr Inhalt bleibt zusammen. Positionen und Größen der
 Rahmen stehen im selben ChangeSet; Undo stellt beides her. Reroute-Knoten sind kleine Nodes und werden wie solche angeordnet.
 
 ![Rahmen](screenshots/p33/layout-frames-light.png)
+
+### Abschnitte als Rahmen (`parentId`, `frameFlow`)
+
+Kommt ein Dokument ohne Positionen (alle Nodes an `{0,0}`, etwa aus einer Workflow-Engine), ist die Geometrie beliebig:
+deckungsgleiche Rahmen, der erste gewinnt. Dann trägt jeder Node `parentId` mit der Id seines `comment`-Rahmens:
+
+- Ein Node mit `parentId` auf einen Rahmen des Dokuments gehört zu diesem Rahmen, egal wo er liegt. Positionen bleiben
+  absolut; `parentId` macht nichts relativ und betrifft weder Pfade noch Culling oder Hit-Test.
+- Trägt irgendein Node ein `parentId` auf einen Rahmen des Dokuments, gilt **nur noch** `parentId` (Rahmen-Modus des
+  Hosts): keine Zuordnung per Geometrie, auch nicht für leere Rahmen (sonst fielen alle Nodes an `{0,0}` hinein). Ohne
+  solche `parentId` im Dokument wird wie bisher geometrisch zugeordnet. Der Rahmen-Drag (Plugin `comment`) folgt
+  derselben Regel.
+- `parentId` auf etwas anderes als einen Rahmen (reserviert für Gruppen) ignoriert das Layout; `validate` meldet
+  unbekannte Ziele, Selbstbezug und Kreise als `parent-ref`. Wird ein Node entfernt, löscht derselbe ChangeSet das
+  `parentId` der Nodes, die auf ihn zeigen und bleiben (Undo stellt beides her).
+
+`frameFlow` gibt der Wurzelebene eine eigene Richtung; der Inhalt jedes Rahmens (auch innerer Rahmen) läuft weiter in
+`direction`. Mit `frameFlow` zählen auf der Wurzelebene nur Exec-Kanten für die Ebenen, damit ein Datendraht zwischen
+Abschnitten deren Reihenfolge nicht verschiebt; Nodes ohne Exec-Kante stehen dort in der ersten Ebene. Gibt es auf der
+Wurzelebene keine Exec-Kante (etwa nur Standard-Nodes), zählen dort alle Kanten.
+
+```js
+const flow = createFlow(el, {
+  readonly: true,
+  plugins: [
+    blueprint({ pinTypes, reroute: false, valuesInReadonly: true }),
+    comment(),
+    layout({ direction: 'LR', frameFlow: 'TB', allowReadonly: true }),
+  ],
+  nodes: [
+    { id: 'f1', type: 'comment', position: { x: 0, y: 0 }, data: { title: 'Prüfung' } },
+    { id: 'a', type: 'blueprint', position: { x: 0, y: 0 }, parentId: 'f1', data: { /* … */ } },
+    /* … */
+  ],
+  edges,
+});
+await flow.layout(); // Rahmen untereinander, darin der Ablauf von links nach rechts
+```
+
+Demo: `examples/workflow-blueprint/frames.html` (Rechnungsfreigabe, ein Rahmen je Abschnitt).
 
 ## Builder
 
@@ -154,6 +195,7 @@ mit `position` und `layout.fixed` bleibt stehen, die anderen weichen aus.
   optionales Plugin vorgesehen und nicht Teil von 0.2.0.
 - `fixed`-Nodes nehmen nicht an den Ebenen teil; Kanten von und zu ihnen beeinflussen das Layout nicht. Mit
   `selectionOnly` zählen alle nicht selektierten Nodes als `fixed`, auch Kanten zu ihnen werden ignoriert.
+- Der Builder (`graph().toJSON()`) ordnet ohne Rahmen an (er kennt ihre Größe nicht); `parentId` wirkt dort nicht.
 - Selektierte Nodes in einem nicht selektierten Rahmen werden nicht bewegt (der Rahmen ist fix); Rahmen mit auswählen.
 - `first`/`last` gelten zuletzt: `last` ist die letzte Ebene der übrigen Nodes; Nachfolger eines `last`-Nodes rücken
   nicht nach.

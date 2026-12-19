@@ -236,17 +236,37 @@ test.describe('agent-recipes', () => {
     await expect(
       page.locator('#r-n .flowit-node[data-id="approve"] .flowit-bp-field'),
     ).toHaveAttribute('title', /Not editable/);
-    // Das Layout aus Code hat die beiden Nodes trotz readonly auseinandergezogen.
-    const xs = await page.evaluate(() =>
+    // Das Layout aus Code hat die Nodes (alle an 0/0) trotz readonly auseinandergezogen.
+    const at = await page.evaluate(() =>
       (
         window as unknown as {
-          recipes: { n: { flow: { getNodes(): { position: { x: number } }[] } } };
+          recipes: { n: { flow: { getNodes(): { position: { x: number; y: number } }[] } } };
         }
       ).recipes.n.flow
         .getNodes()
-        .map((n) => n.position.x),
+        .map((n) => `${n.position.x},${n.position.y}`),
     );
-    expect(xs[0]).not.toBe(xs[1]);
+    expect(new Set(at).size).toBe(at.length);
+    // Rahmen per parentId (FL-95): untereinander (frameFlow TB), jedes Mitglied ganz in seinem Rahmen.
+    const bb = async (id: string) => {
+      const b = await page.locator(`#r-n .flowit-node[data-id="${id}"]`).boundingBox();
+      if (!b) throw new Error(id);
+      return b;
+    };
+    const check = await bb('f-check');
+    const approval = await bb('f-approve');
+    expect(approval.y).toBeGreaterThanOrEqual(check.y + check.height);
+    for (const [id, f] of [
+      ['start', check],
+      ['limit', check],
+      ['approve', approval],
+    ] as const) {
+      const b = await bb(id);
+      expect(b.x, id).toBeGreaterThanOrEqual(f.x - 1);
+      expect(b.y, id).toBeGreaterThanOrEqual(f.y - 1);
+      expect(b.x + b.width, id).toBeLessThanOrEqual(f.x + f.width + 1);
+      expect(b.y + b.height, id).toBeLessThanOrEqual(f.y + f.height + 1);
+    }
     await limit.fill('15000');
     await expect(page.locator('#n-log')).toHaveText('LIMIT: 10000 -> 15000');
     await limit.fill('10000');

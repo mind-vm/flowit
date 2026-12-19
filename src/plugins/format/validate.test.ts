@@ -63,6 +63,10 @@ describe('validate', () => {
     ['layout-hint', doc([node('a', { layout: { place: 'left' } })])],
     ['layout-hint', doc([node('a', { layout: { nope: 1 } })])],
     ['layout-ref', doc([node('a', { layout: { sameRank: 'zzz' } })])],
+    ['parent-ref', doc([node('a', { parentId: 'zzz' })])],
+    ['parent-ref', doc([node('a', { parentId: 'a' })])],
+    ['parent-ref', doc([node('a', { parentId: 'b' }), node('b', { parentId: 'a' })])],
+    ['bad-field', doc([node('a', { parentId: 3 })])],
     ['node-id', doc([node('')])],
     ['node-type', doc([node('a', { type: '' })])],
     ['node-position', doc([node('a', { position: { x: 1 } })])],
@@ -101,6 +105,28 @@ describe('validate', () => {
       { pinTypes },
     ],
   ];
+
+  it('parentId (FL-95): Rahmen und Nicht-Rahmen erlaubt, Kreis je Mitglied gemeldet', () => {
+    const ok = validate(
+      doc([
+        node('f', { type: 'comment', data: {} }),
+        node('a', { parentId: 'f' }),
+        node('b', { parentId: 'a' }), // kein Rahmen: reserviert fuer Gruppen, kein Fehler
+      ]),
+    );
+    expect(ok).toEqual({ ok: true, errors: [] });
+    const r = validate(
+      doc([
+        node('a', { parentId: 'c' }),
+        node('b', { parentId: 'a' }),
+        node('c', { parentId: 'a' }),
+      ]),
+    );
+    expect(r.errors.map((e) => [e.code, e.path])).toEqual([
+      ['parent-ref', '/nodes/0/parentId'],
+      ['parent-ref', '/nodes/2/parentId'],
+    ]);
+  });
 
   it('akzeptiert gueltige Layout-Hinweise', () => {
     const r = validate(

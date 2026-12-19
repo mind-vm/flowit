@@ -25,7 +25,9 @@ Minimales Beispiel (zwei Standard-Nodes, eine Kante):
 
 - `nodes[]`: `id` (eindeutig), `type` (`default`, `blueprint`, `comment`, `bp-reroute` oder ein eigener Typ),
   `position` (linke obere Ecke), `data` (Nutzdaten, hängen vom Typ ab); optional `width`/`height`, `draggable`,
-  `deletable`, `connectable`, `zIndex` und `layout` (Hinweise für das Auto-Layout, siehe [layout.md](layout.md)).
+  `deletable`, `connectable`, `zIndex`, `layout` (Hinweise für das Auto-Layout, siehe [layout.md](layout.md)) und
+  `parentId` (Id eines `comment`-Rahmens: der Node gehört zu diesem Rahmen, das Auto-Layout ordnet ihn darin an, der
+  Rahmen nimmt ihn beim Ziehen mit; Positionen bleiben absolut. Andere Eltern sind für Gruppen reserviert).
 - `edges[]`: `id`, `source`/`target` (Node-IDs) und `sourceHandle`/`targetHandle` (Handle- bzw. Pin-IDs). Standard-Nodes
   haben die Handles `out` (Ausgang) und `in` (Eingang). Optional `type` (`bezier`, `straight`, `step`, `smoothstep`),
   `label`, `animated`, `markerEnd`, `data`.
@@ -109,6 +111,7 @@ ist stabil, `message` ein englischer Satz (nicht stabil).
 | `not-object`, `bad-version`, `nodes-not-array`, `edges-not-array`, `bad-viewport` | Wurzel: kein Objekt, `version` ≠ 1, Felder fehlen oder haben den falschen Typ |
 | `node-id`, `node-type`, `node-position`, `bad-field` | Node ohne ID/Typ/Position, Feld mit falschem Typ |
 | `layout-hint`, `layout-ref` | `layout` ist kein Objekt, hat einen unbekannten Schlüssel oder falschen Wert; `layout.sameRank` zeigt auf einen Node, den es nicht gibt |
+| `parent-ref` | `parentId` zeigt auf einen Node, den es nicht gibt, auf den Node selbst oder bildet einen Kreis (`a` → `b` → `a`). Ein `parentId` auf einen Node, der kein Rahmen ist, ist erlaubt (reserviert für Gruppen); das Layout ignoriert es. `parentId` ohne Text ist `bad-field` |
 | `duplicate-node-id`, `duplicate-edge-id` | ID doppelt |
 | `edge-id`, `edge-handle` | Edge ohne ID, ohne `source`/`target` bzw. ohne Handle-IDs |
 | `edge-source-missing`, `edge-target-missing` | Edge zeigt auf einen Node, den es nicht gibt |

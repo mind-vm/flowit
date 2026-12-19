@@ -57,6 +57,22 @@ describe('expandFrames', () => {
     expect(added).not.toContain('deep');
     expect(added).not.toContain('outer');
   });
+  it('Rahmen-Modus (parentId im Dokument, FL-95): nur Mitglieder, keine Geometrie, auch weit draussen', () => {
+    // `side` liegt geometrisch in `outer`, gehoert aber zu keinem Rahmen; `deep` zeigt auf `inner`.
+    const members = new Map([
+      ['outer', ['inner', 'far']],
+      ['inner', ['deep']],
+    ]);
+    const added = expandFrames(['outer'], isFrame, rectOf, query, members);
+    expect(new Set(added)).toEqual(new Set(['inner', 'far', 'deep']));
+    // Ein Rahmen ohne Mitglieder nimmt im Rahmen-Modus nichts mit, auch nicht `deep` eines anderen Rahmens.
+    const other = new Map([['inner', ['deep']]]);
+    expect(expandFrames(['outer'], isFrame, rectOf, query, other)).toEqual([]);
+  });
+  it('leere Mitglieder-Tabelle: geometrisch wie bisher', () => {
+    const added = expandFrames(['outer'], isFrame, rectOf, query, new Map());
+    expect(new Set(added)).toEqual(new Set(['inner', 'deep', 'side']));
+  });
   it('ohne Rahmen nichts', () => {
     expect(expandFrames(['deep'], isFrame, rectOf, query)).toEqual([]);
   });

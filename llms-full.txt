@@ -177,7 +177,8 @@ Format (version 1):
   "viewport": { "x": 0, "y": 0, "zoom": 1 } }
 ```
 Nodes: `id` (unique), `type`, `position` (top-left), `data`; optional `width`, `height`, `draggable`, `deletable`,
-`connectable`, `zIndex`, `layout` (auto-layout hints). `selected` is not part of the document. `viewport` is optional.
+`connectable`, `zIndex`, `layout` (auto-layout hints), `parentId` (id of a `comment` frame: membership, see Layout below;
+positions stay absolute; other parents are reserved for groups). `selected` is not part of the document. `viewport` is optional.
 Unknown fields inside `data` are kept. `version` is always the number 1.
 
 JSON Schema (2020-12): https://raw.githubusercontent.com/mind-vm/flowit/main/schema/flowit.schema.json (file `schema/flowit.schema.json`).
@@ -188,7 +189,7 @@ Returns `{ ok, errors: [{ path, code, message }] }`; `path` is a JSON pointer, `
 (`{ name: { handles } }`, `default` and `comment` always known) checks handles and unknown types; `opts.pinTypes` (the
 `PinType[]` of a blueprint editor) enables pin type, compatibility and cycle checks. Codes: `not-object`, `bad-version`,
 `nodes-not-array`, `edges-not-array`, `bad-viewport`, `node-id`, `node-type`, `node-position`, `bad-field`, `layout-hint`,
-`layout-ref`, `duplicate-node-id`, `duplicate-edge-id`, `edge-id`, `edge-handle`, `edge-source-missing`, `edge-target-missing`,
+`layout-ref`, `parent-ref` (`parentId` to a missing node, to itself, or in a cycle; a non-frame parent is allowed), `duplicate-node-id`, `duplicate-edge-id`, `edge-id`, `edge-handle`, `edge-source-missing`, `edge-target-missing`,
 `unknown-node-type`, `unknown-handle`, `handle-kind`, `pin-invalid`, `pin-duplicate`, `pin-unknown-type`, `pin-incompatible`, `pin-cycle`.
 `fromJSON` silently drops invalid nodes/edges (console warning): validate first and show or feed back the errors.
 
@@ -213,7 +214,14 @@ Layout (module `layout`, `src/layout/layered.ts`; pure functions `Flowit.layoutL
 - Node hints `node.layout`: `rank` (`'first'|'last'|n`), `place` (`'before'|'after'|'below'`), `sameRank` (id), `fixed` (true), `order` (n).
   Conflicts resolve deterministically and come back as warnings.
 - Blueprint: exec edges take priority (straight exec path), pin order reduces crossings. Comment frames are re-fitted around their content.
-- In the editor use plugin `layout` (section 8): `await flow.layout({ direction, spacing, animate, selectionOnly, fitView })`, one undo step,
+- Frame membership: a node with `parentId` pointing to a `comment` frame belongs to that frame wherever it lies (use this when all
+  positions are `{0,0}`). If any node in the document has such a `parentId`, only `parentId` counts (no geometric membership, also
+  not for empty frames; frame drag follows the same rule). Without any: the smallest frame that fully contains the node.
+  Removing a node clears `parentId` on the nodes that point to it, in the same change set (undoable). `frameFlow: LayoutDirection` (default = `direction`) sets the direction of the root level only (frames and loose
+  nodes); frame content keeps `direction`. With `frameFlow` only exec edges count for the root levels, so a data wire between sections
+  does not reorder them (if the root level has no exec edge at all, all edges count); root nodes without exec edges sit in the first level. Sections stacked, flow left to right:
+  `layout({ direction: 'LR', frameFlow: 'TB' })`.
+- In the editor use plugin `layout` (section 8): `await flow.layout({ direction, frameFlow, spacing, animate, selectionOnly, fitView })`, one undo step,
   shortcut `Mod+Shift+L`. In readonly mode it returns `changed: 0` and the warning `readonly`,
   unless `layout({ allowReadonly: true })`.
 
@@ -300,10 +308,12 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
   `snapshot()` / `restore(s)` (copy and restore the undo/redo stacks, type `HistorySnapshot`; `subflows` uses it for undo per level).
 - `blueprint({ pinTypes, allowCycles: { data, exec }, palette, quickAddKey: ' ', reroute: true, valuesInReadonly: false })`: blueprint mode (section 8.1).
 - `comment({ colors, defaultColor: 'yellow', key: 'c' })`, API `createAround(ids, { title, color })`: comment frames that group nodes visually and move them along.
-  A frame is a normal node of type `comment` (`zIndex` -1, `width`/`height`, `data: { title, color }`). JS only.
+  A frame is a normal node of type `comment` (`zIndex` -1, `width`/`height`, `data: { title, color }`). JS only. Dragging a frame moves the
+  nodes fully inside it; if the document uses `parentId` on frames (host-controlled frames), it moves only the nodes with `parentId` on
+  that frame. The UI never sets `parentId` (`createAround`, `c`, dragging a node into a frame do not); deleting a frame clears it on its members.
 - `lod({ simple: 0.6, far: 0.3, hysteresis: 0.1, color(node) })`: level of detail by zoom. `simple`: title only. `far`: pure overview (SVG, pan/zoom/select/box-select; no drag or connect).
   Use with large flows and keep culling on.
-- `layout({ direction, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l', allowReadonly: false })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.
+- `layout({ direction, frameFlow, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l', allowReadonly: false })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.
   In readonly mode `flow.layout()` returns `changed: 0` with warning `{ code: 'readonly' }`, unless `allowReadonly: true` (then code may arrange;
   shortcut, controls button and context menu stay locked).
 - `status({ edgesFollowNodes: false, announce: true, announceMs: 600 })`: run state on nodes/edges (section 8.2).
@@ -363,7 +373,8 @@ createFlow(el, { plugins: [blueprint({ pinTypes, palette })], replaceOnMax: true
   gets the dragged end of the existing edge (`node.add` + `edge.update`, one ChangeSet, the edge keeps its ID).
 - Read-only: `readonly` locks the inline fields too (since 0.7.0). `blueprint({ valuesInReadonly: true })` keeps exactly the fields
   without `field.readonly` editable; drag, connect, delete, palette and reroute stay locked. `setReadonly` toggles fields without rebuilding.
-  Read-only view with editable values: `readonly: true` + `valuesInReadonly` + `controls({ showLock: false })` + `layout({ allowReadonly: true })`.
+  Read-only view with editable values: `readonly: true` + `valuesInReadonly` + `controls({ showLock: false })` + `layout({ allowReadonly: true })`;
+  sections as frames: one `comment` node per section, members with `parentId`, `layout({ direction: 'LR', frameFlow: 'TB', allowReadonly: true })`.
 - Reroute: double-click an edge inserts a `bp-reroute` node (not in readonly mode) (pins `in`/`out` of the source pin type); `insertReroute(flow, edgeId, at)`; `reroute: false` disables.
 - Pure helpers: `checkPins(registry, source, target)`, `needsConversion`, `wouldCycle`.
 - Web component: attribute `blueprint` and pin types as `<script type="application/json" data-pin-types>[{ "id": "exec" }, { "id": "string" }]</script>`;

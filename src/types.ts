@@ -87,7 +87,10 @@ export interface FlowNode<T = unknown> {
   deletable?: boolean;
   /** `false` verbietet das Verbinden ueber Handles dieses Nodes. Default: `true`. */
   connectable?: boolean;
-  /** Reserviert fuer Stufe 3 (Gruppen/Subflows). Wird im MVP ignoriert. */
+  /**
+   * Zugehoerigkeit zu einem Kommentar-Rahmen (`comment`-Node, FL-95): das Auto-Layout ordnet den Node in diesem
+   * Rahmen an, der Rahmen nimmt ihn beim Ziehen mit. Positionen bleiben absolut. Andere Eltern: reserviert (Gruppen).
+   */
   parentId?: string;
   /** Stapelreihenfolge; hoeher liegt oben. */
   zIndex?: number;
@@ -199,6 +202,7 @@ export type NodePatch = Partial<
     | 'deletable'
     | 'connectable'
     | 'layout'
+    | 'parentId'
   >
 >;
 
@@ -724,6 +728,8 @@ export interface NodeState {
   flags: Signal<NodeFlags>;
   /** Layout-Hinweise (P33); kein Signal, nichts rendert daraus. */
   layout?: NodeLayoutHints;
+  /** Rahmen-Zugehoerigkeit (FL-95); kein Signal, nichts rendert daraus. */
+  parentId?: string;
   /** Gemessene Handles (relativ zum Node). */
   handles: Signal<HandleBounds[]>;
 }

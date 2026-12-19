@@ -4,6 +4,7 @@
  *   flow.use(layout({ direction: 'LR' }));
  *   await flow.layout({ direction: 'TB', animate: true, fitView: true });
  *   flow.layout({ selectionOnly: true });
+ *   flow.use(layout({ direction: 'LR', frameFlow: 'TB' })); // Rahmen untereinander, darin links nach rechts
  *
  * Die Rechenarbeit steckt in `src/layout/layered.ts` (pur). Das Plugin liest Dokument und Messwerte, rechnet und
  * schreibt die Positionen (bei Kommentar-Rahmen auch die Groesse) in einem `node.update`-ChangeSet zurueck.
@@ -34,6 +35,11 @@ const TEXTS = {
 export interface LayoutPluginOptions {
   /** Standard-Richtung (Default `'LR'`). */
   direction?: LayoutDirection;
+  /**
+   * Richtung der Wurzelebene, also der Kommentar-Rahmen und losen Nodes (FL-95), z. B. `'TB'`: Abschnitte untereinander,
+   * darin der Ablauf in `direction`. Default: `direction`.
+   */
+  frameFlow?: LayoutDirection;
   /** Standard-Abstaende. */
   spacing?: FlowLayoutOptions['spacing'];
   /** Standard fuer `animate` (Default `false`). */
@@ -113,6 +119,7 @@ export function layout(options: LayoutPluginOptions = {}): LayoutPlugin {
     const res = layoutGraph(input.nodes, input.edges, {
       ...spacing,
       direction: o.direction ?? options.direction ?? 'LR',
+      frameFlow: o.frameFlow ?? options.frameFlow,
     });
 
     // Start- und Zielzustand je Node, nur was sich aendert.

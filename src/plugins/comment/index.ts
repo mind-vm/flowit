@@ -1,11 +1,12 @@
 /**
- * Plugin comment (P29, FL-42, FL-95): Kommentar-Rahmen, geometrisch; `parentId` auf den Rahmen zaehlt zusaetzlich.
+ * Plugin comment (P29, FL-42, FL-95): Kommentar-Rahmen, geometrisch; mit `parentId` im Dokument nur per `parentId`.
  *
  * - Node-Typ `comment`, `zIndex` -1 (hinter Nodes und Edges), Groesse ueber `width`/`height`.
  * - Greifbar sind nur Kopfzeile und Rand, das Innere ist `pointer-events: none` (Pan, Box-Select, Klick auf Nodes).
  * - Drag-Expander: ein Rahmen nimmt alle Nodes mit, deren Rechteck ganz im Rahmen liegt (Index-Abfrage, auch
- *   gecullte Nodes, auch innere Rahmen), dazu die Nodes mit `parentId` auf den Rahmen (FL-95); ein ChangeSet fuer
- *   alles, damit ein Undo-Schritt genuegt. `createAround` und `c` setzen kein `parentId`.
+ *   gecullte Nodes, auch innere Rahmen); ein ChangeSet fuer alles, damit ein Undo-Schritt genuegt. Traegt das Dokument
+ *   `parentId` auf Rahmen (FL-95, Rahmen-Modus des Hosts), gehen nur diese Mitglieder mit, keine Geometrie.
+ *   `createAround` und `c` setzen kein `parentId`.
  * - Titel per Doppelklick (Enter uebernimmt, Escape verwirft), Farbe ueber Farbpunkte bei Selektion, Groesse per
  *   Eckgriff; je Aktion genau ein nicht-transientes `node.update` bzw. `node.add`.
  * - Taste `c` legt einen Rahmen um die Auswahl, API `createAround(ids, data?)`.
@@ -352,20 +353,19 @@ export function comment(options: CommentOptions = {}): CommentPlugin {
       c.flow.registerNodeType('comment', nodeType);
 
       const expander = (ids: readonly string[], cc: FlowContext) => {
-        // Mitglieder per `parentId` (FL-95): nur lesen, einmal je Drag-Start und nur, wenn ein Rahmen dabei ist.
-        let byParent: Map<string, string[]> | undefined;
-        const members = (frameId: string): readonly string[] => {
-          if (!byParent) {
-            byParent = new Map();
-            for (const [id, s] of cc.store.nodes) {
-              if (!s.parentId) continue;
-              const list = byParent.get(s.parentId);
-              if (list) list.push(id);
-              else byParent.set(s.parentId, [id]);
-            }
+        // Mitglieder per `parentId` auf einen vorhandenen Rahmen (FL-95): nur lesen, einmal je Drag-Start und nur,
+        // wenn ein Rahmen dabei ist. Gibt es welche, gilt nur noch `parentId` (Rahmen-Modus, wie im Layout).
+        let members: Map<string, string[]> | undefined;
+        if (ids.some(isFrame)) {
+          members = new Map();
+          for (const [id, s] of cc.store.nodes) {
+            const p = s.parentId;
+            if (!p || p === id || cc.store.nodes.get(p)?.type !== 'comment') continue;
+            const list = members.get(p);
+            if (list) list.push(id);
+            else members.set(p, [id]);
           }
-          return byParent.get(frameId) ?? [];
-        };
+        }
         return expandFrames(
           ids,
           isFrame,

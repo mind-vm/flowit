@@ -139,14 +139,18 @@ deckungsgleiche Rahmen, der erste gewinnt. Dann trägt jeder Node `parentId` mit
 
 - Ein Node mit `parentId` auf einen Rahmen des Dokuments gehört zu diesem Rahmen, egal wo er liegt. Positionen bleiben
   absolut; `parentId` macht nichts relativ und betrifft weder Pfade noch Culling oder Hit-Test.
-- Ein Rahmen mit mindestens einem solchen Mitglied nimmt **keine** geometrischen Mitglieder dazu (sonst fielen alle Nodes
-  an `{0,0}` hinein). Nodes ohne `parentId` in Rahmen ohne `parentId`-Mitglieder werden wie bisher geometrisch zugeordnet.
+- Trägt irgendein Node ein `parentId` auf einen Rahmen des Dokuments, gilt **nur noch** `parentId` (Rahmen-Modus des
+  Hosts): keine Zuordnung per Geometrie, auch nicht für leere Rahmen (sonst fielen alle Nodes an `{0,0}` hinein). Ohne
+  solche `parentId` im Dokument wird wie bisher geometrisch zugeordnet. Der Rahmen-Drag (Plugin `comment`) folgt
+  derselben Regel.
 - `parentId` auf etwas anderes als einen Rahmen (reserviert für Gruppen) ignoriert das Layout; `validate` meldet
-  unbekannte Ziele, Selbstbezug und Kreise als `parent-ref`.
+  unbekannte Ziele, Selbstbezug und Kreise als `parent-ref`. Wird ein Node entfernt, löscht derselbe ChangeSet das
+  `parentId` der Nodes, die auf ihn zeigen und bleiben (Undo stellt beides her).
 
 `frameFlow` gibt der Wurzelebene eine eigene Richtung; der Inhalt jedes Rahmens (auch innerer Rahmen) läuft weiter in
 `direction`. Mit `frameFlow` zählen auf der Wurzelebene nur Exec-Kanten für die Ebenen, damit ein Datendraht zwischen
-Abschnitten deren Reihenfolge nicht verschiebt; Nodes ohne Exec-Kante stehen dort in der ersten Ebene.
+Abschnitten deren Reihenfolge nicht verschiebt; Nodes ohne Exec-Kante stehen dort in der ersten Ebene. Gibt es auf der
+Wurzelebene keine Exec-Kante (etwa nur Standard-Nodes), zählen dort alle Kanten.
 
 ```js
 const flow = createFlow(el, {

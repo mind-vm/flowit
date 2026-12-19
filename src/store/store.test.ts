@@ -585,4 +585,33 @@ describe('parentId (FL-95, M7)', () => {
     fromJSON(other, toJSON(store));
     expect(toJSON(other)).toEqual(toJSON(store));
   });
+
+  it('Entfernen des Eltern-Nodes loescht parentId der bleibenden Mitglieder, Undo stellt beides her', () => {
+    const store = createStore();
+    applyChanges(store, [
+      { type: 'node.add', node: { id: 'f', type: 'comment', position: { x: 0, y: 0 }, data: {} } },
+      { type: 'node.add', node: node('a', 0, { parentId: 'f' }) },
+      { type: 'node.add', node: node('b', 0, { parentId: 'f' }) },
+      { type: 'node.add', node: node('c', 0, { parentId: 'x' }) },
+    ]);
+    const set = applyChanges(store, [
+      { type: 'node.remove', id: 'f', prev: getNode(store, 'f') as FlowNode },
+      { type: 'node.remove', id: 'b', prev: getNode(store, 'b') as FlowNode },
+    ]) as ChangeSet;
+    expect(getNode(store, 'a')).not.toHaveProperty('parentId');
+    expect(getNode(store, 'c')?.parentId).toBe('x');
+    expect(set.changes.map((c) => `${c.type}:${'id' in c ? c.id : ''}`)).toEqual([
+      'node.update:a',
+      'node.remove:f',
+      'node.remove:b',
+    ]);
+    applyChanges(store, invertChanges(set.changes));
+    expect(getNode(store, 'a')?.parentId).toBe('f');
+    expect(getNode(store, 'b')?.parentId).toBe('f');
+    expect(
+      getNodes(store)
+        .map((n) => n.id)
+        .sort(),
+    ).toEqual(['a', 'b', 'c', 'f']);
+  });
 });

@@ -125,6 +125,26 @@ describe('Rahmen per parentId (FL-95), Rechnungsfreigabe', () => {
     expect([...ys].sort((a, b) => a - b)).toEqual(ys);
   });
 
+  it('ein leerer Rahmen nimmt im Rahmen-Modus keine losen Nodes an {0,0} auf', () => {
+    const doc = withFrames();
+    doc.nodes.unshift({ id: 'frame:leer', type: 'comment', position: { x: 0, y: 0 }, data: {} });
+    const inp = layoutInput(doc.nodes, doc.edges);
+    const g = (id: string) => inp.nodes.find((n) => n.id === id)?.group;
+    for (const id of [
+      '#input',
+      '#const:LIMIT',
+      '#var:text',
+      '/agent:klassifizieren',
+      'frame:prüfung',
+    ])
+      expect(g(id), id).toBeUndefined();
+    expect(g('prüfung/stage:prüfung')).toBe('frame:prüfung');
+    const { rect } = run(doc);
+    const empty = rect('frame:leer');
+    for (const id of ['#input', '#const:LIMIT', '/agent:klassifizieren'])
+      expect(hit(empty, rect(id)), id).toBe(false);
+  });
+
   it('parentId auf einen Nicht-Rahmen wird ignoriert (Geometrie gilt)', () => {
     const nodes: FlowNode[] = [
       { id: 'a', type: 'default', position: { x: 50, y: 80 }, data: {}, width: 100, height: 40 },

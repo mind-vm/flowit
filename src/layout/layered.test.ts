@@ -404,6 +404,19 @@ describe('Kommentar-Rahmen und Reroute', () => {
     expect(q('g').x).toBeLessThan(q('f').x);
   });
 
+  it('frameFlow ohne Exec-Kanten auf der Wurzelebene: alle Kanten zaehlen, Rahmen trotzdem untereinander', () => {
+    const nodes = [
+      node('a', { group: 'f' }),
+      node('b', { group: 'g' }),
+      frame('f', 0, 0, 10, 10),
+      frame('g', 0, 0, 10, 10),
+    ];
+    const r = layoutGraph(nodes, [edge('a', 'b')], { direction: 'LR', frameFlow: 'TB' });
+    const p = (id: string) => r.positions.get(id) as { x: number; y: number };
+    const s = (id: string) => r.sizes.get(id) as { width: number; height: number };
+    expect(p('g').y).toBeGreaterThanOrEqual(p('f').y + s('f').height);
+  });
+
   it('Reroute (klein) wird wie ein Node behandelt', () => {
     const nodes = [node('a'), node('r', { width: 22, height: 22 }), node('b')];
     const r = layoutLayered(nodes, chain('arb'));

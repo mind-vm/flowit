@@ -46,10 +46,15 @@ Nodes neu; Edges, die ein verschobener Node jetzt blockiert, folgen nach dem Los
 
 Der Rahmen ist ein normaler Node vom Typ `comment` hinter allen anderen (`zIndex` −1) und liegt im Dokument
 (`data: { title, color }`, `width`/`height`). Ziehen an der Kopfzeile bewegt alle enthaltenen Nodes samt Kanten in einem
-Undo-Schritt mit (auch gecullte): die, die ganz im Rahmen liegen, und dazu alle mit `parentId` auf den Rahmen, auch wenn
-sie außerhalb liegen (FL-95). `createAround` und die Taste `c` setzen kein `parentId` (Rahmen von Hand bleiben
-geometrisch); das Löschen eines Rahmens lässt `parentId` der Mitglieder stehen (`validate` meldet es als `parent-ref`,
-das Layout ordnet sie dann geometrisch zu). Titel per Doppelklick bearbeiten (Enter übernimmt, Esc verwirft), Farbe über die Punkte
+Undo-Schritt mit (auch gecullte): die, die ganz im Rahmen liegen.
+
+**Rahmen mit `parentId` sind Host-gesteuert (FL-95).** Trägt irgendein Node im Dokument ein `parentId` auf einen
+Rahmen, nimmt der Drag eines Rahmens nur noch die Nodes mit `parentId` auf genau diesen Rahmen mit, auch wenn sie
+außerhalb liegen, und keine geometrischen (dieselbe Regel wie das Auto-Layout). Die Oberfläche setzt nie ein
+`parentId`: `createAround` und die Taste `c` nicht, und im Rahmen-Modus legt das Hineinziehen eines Nodes ihn nicht in
+den Rahmen; die Zugehörigkeit pflegt der Host per `updateNode(id, { parentId })`. Ohne `parentId` im Dokument bleibt
+alles geometrisch. Das Löschen eines Rahmens löscht im selben ChangeSet das `parentId` seiner Mitglieder (Undo stellt
+beides her). Titel per Doppelklick bearbeiten (Enter übernimmt, Esc verwirft), Farbe über die Punkte
 in der Kopfzeile, Größe über die Eckgriffe. Nur per JavaScript (ESM oder `Flowit.plugins.comment.comment()`), nicht als
 Token der Web Component.
 

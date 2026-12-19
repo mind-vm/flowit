@@ -57,7 +57,8 @@ export interface LayoutOptions {
   frameHeader?: number;
   /**
    * Richtung nur fuer die Wurzelebene (Rahmen und lose Nodes, FL-95); der Inhalt jedes Rahmens laeuft in `direction`.
-   * Gesetzt zaehlen auf der Wurzelebene nur Exec-Kanten fuer die Ebenen. Default: `direction`.
+   * Gesetzt zaehlen auf der Wurzelebene nur Exec-Kanten fuer die Ebenen (gibt es dort keine, alle Kanten).
+   * Default: `direction`.
    */
   frameFlow?: LayoutDirection;
 }
@@ -682,7 +683,8 @@ export function layoutGraph(
     };
   };
   const cfg = mkCfg(opts.direction ?? 'LR');
-  // FL-95: eigene Richtung der Wurzelebene; dort zaehlen dann nur Exec-Kanten (Datendraehte verschieben keine Abschnitte).
+  // FL-95: eigene Richtung der Wurzelebene; dort zaehlen dann nur Exec-Kanten, falls vorhanden (Datendraehte verschieben
+  // keine Abschnitte).
   const flow = opts.frameFlow;
   const rootCfg = flow ? mkCfg(flow) : cfg;
   const { horiz } = rootCfg;
@@ -775,7 +777,6 @@ export function layoutGraph(
   const levelEdges = (level: string | undefined, skip: (id: string) => boolean): LayoutEdge[] => {
     const out: LayoutEdge[] = [];
     for (const e of edges) {
-      if (flow && level === undefined && !e.exec) continue;
       const s = lift(e.source, level);
       const t = lift(e.target, level);
       if (s === undefined || t === undefined || s === t || skip(s) || skip(t)) continue;
@@ -785,6 +786,8 @@ export function layoutGraph(
       if (t === e.target && e.targetSlot !== undefined) le.targetSlot = e.targetSlot;
       out.push(le);
     }
+    // frameFlow: auf der Wurzelebene nur Exec-Kanten, sofern dort welche uebrig bleiben (sonst zaehlen alle).
+    if (flow && level === undefined && out.some((e) => e.exec)) return out.filter((e) => e.exec);
     return out;
   };
 

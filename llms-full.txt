@@ -215,10 +215,11 @@ Layout (module `layout`, `src/layout/layered.ts`; pure functions `Flowit.layoutL
   Conflicts resolve deterministically and come back as warnings.
 - Blueprint: exec edges take priority (straight exec path), pin order reduces crossings. Comment frames are re-fitted around their content.
 - Frame membership: a node with `parentId` pointing to a `comment` frame belongs to that frame wherever it lies (use this when all
-  positions are `{0,0}`); a frame with such members takes no geometric members. Without `parentId`: the smallest frame that fully
-  contains the node. `frameFlow: LayoutDirection` (default = `direction`) sets the direction of the root level only (frames and loose
+  positions are `{0,0}`). If any node in the document has such a `parentId`, only `parentId` counts (no geometric membership, also
+  not for empty frames; frame drag follows the same rule). Without any: the smallest frame that fully contains the node.
+  Removing a node clears `parentId` on the nodes that point to it, in the same change set (undoable). `frameFlow: LayoutDirection` (default = `direction`) sets the direction of the root level only (frames and loose
   nodes); frame content keeps `direction`. With `frameFlow` only exec edges count for the root levels, so a data wire between sections
-  does not reorder them; root nodes without exec edges sit in the first level. Sections stacked, flow left to right:
+  does not reorder them (if the root level has no exec edge at all, all edges count); root nodes without exec edges sit in the first level. Sections stacked, flow left to right:
   `layout({ direction: 'LR', frameFlow: 'TB' })`.
 - In the editor use plugin `layout` (section 8): `await flow.layout({ direction, frameFlow, spacing, animate, selectionOnly, fitView })`, one undo step,
   shortcut `Mod+Shift+L`. In readonly mode it returns `changed: 0` and the warning `readonly`,
@@ -308,7 +309,8 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
 - `blueprint({ pinTypes, allowCycles: { data, exec }, palette, quickAddKey: ' ', reroute: true, valuesInReadonly: false })`: blueprint mode (section 8.1).
 - `comment({ colors, defaultColor: 'yellow', key: 'c' })`, API `createAround(ids, { title, color })`: comment frames that group nodes visually and move them along.
   A frame is a normal node of type `comment` (`zIndex` -1, `width`/`height`, `data: { title, color }`). JS only. Dragging a frame moves the
-  nodes fully inside it plus every node with `parentId` on it. `createAround` and `c` set no `parentId`; deleting a frame leaves `parentId` on its members.
+  nodes fully inside it; if the document uses `parentId` on frames (host-controlled frames), it moves only the nodes with `parentId` on
+  that frame. The UI never sets `parentId` (`createAround`, `c`, dragging a node into a frame do not); deleting a frame clears it on its members.
 - `lod({ simple: 0.6, far: 0.3, hysteresis: 0.1, color(node) })`: level of detail by zoom. `simple`: title only. `far`: pure overview (SVG, pan/zoom/select/box-select; no drag or connect).
   Use with large flows and keep culling on.
 - `layout({ direction, frameFlow, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l', allowReadonly: false })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.

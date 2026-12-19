@@ -38,6 +38,23 @@ function execRow(pins: readonly PinLike[]): number {
   return -1;
 }
 
+/**
+ * Ausdrückliche Rahmen-Zugehörigkeit (FL-95): Node-Id → Id des `comment`-Rahmens aus `parentId`. Nur Ziele, die in
+ * `nodes` ein Rahmen sind; leer heißt: kein Rahmen-Modus, Zugehörigkeit per Geometrie.
+ */
+export function frameMembership(
+  nodes: readonly { id: string; type?: string; parentId?: string }[],
+): Map<string, string> {
+  const frames = new Set<string>();
+  for (const n of nodes) if (n.type === 'comment') frames.add(n.id);
+  const out = new Map<string, string>();
+  for (const n of nodes) {
+    const p = n.parentId;
+    if (p !== undefined && p !== n.id && frames.has(p)) out.set(n.id, p);
+  }
+  return out;
+}
+
 /** Eingabe für `layoutGraph` aus Dokument-Nodes und -Edges (gleiche Reihenfolge wie im Dokument). */
 export function layoutInput(
   nodes: readonly FlowNode[],
@@ -64,21 +81,18 @@ export function layoutInput(
     return ln;
   });
 
-  // FL-95: `parentId` auf einen Rahmen der Eingabe ist ausdrückliche Zugehörigkeit. Ein Rahmen mit solchen
-  // Mitgliedern nimmt keine geometrischen dazu (bei Startpositionen {0,0} wäre die Geometrie beliebig, M7).
-  const frameIds = new Set(nodes.flatMap((n) => (n.type === 'comment' ? [n.id] : [])));
-  const explicit = new Set<string>();
+  // FL-95: `parentId` auf einen Rahmen der Eingabe ist ausdrückliche Zugehörigkeit. Trägt irgendein Node so ein
+  // `parentId`, gilt nur noch das (Rahmen-Modus des Hosts): keine Zuordnung per Geometrie, die bei Startpositionen
+  // {0,0} beliebig wäre (M7), auch nicht für leere Rahmen. Dieselbe Regel nutzt der Rahmen-Drag (`comment`).
+  const explicit = frameMembership(nodes);
   nodes.forEach((n, i) => {
-    const p = n.parentId;
-    if (p !== undefined && p !== n.id && frameIds.has(p)) {
-      (out[i] as LayoutNode).group = p;
-      explicit.add(p);
-    }
+    const p = explicit.get(n.id);
+    if (p !== undefined) (out[i] as LayoutNode).group = p;
   });
 
-  if (withPos) {
-    // Sonst: der kleinste Rahmen (ohne ausdrückliche Mitglieder), der den Node ganz enthält.
-    const frames = out.filter((n) => n.frame && n.position && !explicit.has(n.id));
+  if (withPos && explicit.size === 0) {
+    // Sonst: der kleinste Rahmen, der den Node ganz enthält.
+    const frames = out.filter((n) => n.frame && n.position);
     const e = 0.01;
     for (const n of out) {
       const p = n.position;

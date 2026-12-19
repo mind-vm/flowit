@@ -219,14 +219,22 @@ Abweichungen in P58:
   Regel: ein `comment`-Node je Id-Präfix vor dem ersten `/`, alle an `{0,0}`; ein Datenknoten `#<Verbraucher>#<pin>`
   gehört zum Abschnitt seines Verbrauchers; `#input`, `#const:*`, `#var:*` und `/agent:klassifizieren` bleiben außerhalb.
   thinking-core kann dieselbe Regel beim Erzeugen anwenden.
-- **Ein Rahmen mit `parentId`-Mitgliedern nimmt keine geometrischen dazu** (Ergänzung zu FL-95): Bei Startpositionen
-  `{0,0}` liegt jeder kleine Node geometrisch in jedem Rahmen, `#input` wäre sonst im ersten Rahmen gelandet. Rahmen
-  ohne solche Mitglieder ordnen weiter geometrisch zu; bestehende Tests unverändert grün.
+- **Rahmen-Modus statt Mischung** (Ergänzung zu FL-95, nach Review): Trägt irgendein Node ein `parentId` auf einen
+  vorhandenen Rahmen, gilt im Layout und beim Rahmen-Drag (`comment`) nur noch `parentId`, keine Geometrie, auch nicht
+  für leere Rahmen. Bei Startpositionen `{0,0}` liegt jeder kleine Node geometrisch in jedem Rahmen; `#input` wäre sonst
+  in einem Rahmen gelandet (auch in einem leeren Abschnitt). Ohne `parentId` im Dokument bleibt alles geometrisch,
+  bestehende Tests unverändert grün. Der Plantext „Vereinigung mit der Geometrie“ für den Drag entfällt damit.
+- **`frameFlow` ohne Exec-Kanten:** Bleibt auf der Wurzelebene keine Exec-Kante, zählen dort alle Kanten (sonst lägen
+  die Rahmen eines Graphen aus Standard-Nodes nebeneinander).
+- **Löschen eines Rahmens löscht `parentId` der Mitglieder** (statt es stehen zu lassen): `expandCascade` in
+  `store/changes.ts` ergänzt je bleibendem Kind ein `node.update` mit `parentId: undefined` vor dem `node.remove`, im
+  selben ChangeSet; Undo stellt beides her. Gilt für jeden entfernten Eltern-Node, nicht nur Rahmen.
 - **Datendraht im Test von Abschnitt 4 nach 1** (statt 1 nach 4), mit `zahlung` zuerst im Dokument: Ein Draht in
   Ablaufrichtung verschiebt auch ohne den Exec-Filter nichts, der Test würde also nichts prüfen. Der rückwärtige Draht
   dreht ohne Filter die Rahmen (Gegenprobe im Test von `layered.test.ts` festgehalten).
-- **`layout`-Budget nicht angehoben:** `layout` 6,57 → 6,72 kB, bleibt unter 7 kB. **IIFE gesamt 84,48 → 84,94 kB**
-  (Budget 85 kB): Der nächste PR (P59) reißt es voraussichtlich und hebt es nach Kap. 5 an.
+- **`layout`-Budget nicht angehoben:** `layout` 6,57 → 6,74 kB, bleibt unter 7 kB. **IIFE gesamt 84,48 → 85,09 kB**:
+  P58 reißt 85 kB, deshalb hebt P58 (statt P60) das Budget nach Kap. 5 auf **87 kB** (`scripts/size.mjs`, Kommentar mit
+  Messwert).
 - **`validate`:** ein `parentId`, das kein String ist, meldet `bad-field` (wie die anderen Felder).
 - **Builder:** `graph().toJSON()` setzt Rahmen ohne Größe auf `frame: false` (`format/builder.ts`, unverändert), dort
   wirkt `parentId` deshalb nicht; `layoutInput({ positions: false })` ordnet `parentId` aber zu (Unit-Test).

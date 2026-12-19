@@ -219,8 +219,8 @@ Abweichungen in P59:
   Text-Ausdrücke). `compact.html` setzt deshalb beim Laden nichts, sondern zeigt die Fixture, wie sie ist, und fügt nur
   einen eigenen Node `NICHT` hinzu (Fixture byte-gleich); ein Schalter nimmt `compact` zum Vergleich weg. Folge: Auch
   `index.html` und `readonly.html` (P56, P57) zeigen diese Nodes jetzt kompakt; ihre Tests bleiben grün.
-- **Budget `export` nicht angehoben:** Die Datei liegt nach P59 bei 5,91 kB gzip (vorher 5,84), also unter 6 kB;
-  ebenso IIFE gesamt 84,60 kB (vorher 84,48) unter 85 kB. `scripts/size.mjs` bleibt unverändert.
+- **Budget `export` 6 → 7 kB wie geplant:** erst mit dem Review (Titel mittig zwischen den Spalten, Breite der
+  Spalten wie im DOM) überschritten, 6,11 kB gzip (vorher 5,84). IIFE gesamt 84,81 kB (vorher 84,48), bleibt bei 85 kB.
 - **Schema:** `compact` steht nicht in `schema/flowit.schema.json` (`BlueprintNodeData` erlaubt weitere Schlüssel, das
   Laden ist also nicht betroffen); die Datei gehört nicht zu P59, Beschreibung bei Gelegenheit (P60) nachtragen.
 - **Test der Anker-Schätzung in `layered.test.ts`** statt in einem neuen `document.test.ts`, das P58 anlegt.

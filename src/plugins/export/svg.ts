@@ -177,8 +177,9 @@ export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement
           if (node.type === 'bp-reroute')
             pts = estimate(defs, w, h).map((q) => ({ ...q, x: w / 2 }));
           else if (Array.isArray(d?.pins)) {
-            // Kompakt (FL-96): ohne Kopf, nur der Innenabstand des Koerpers.
-            const top = d.compact === true ? 8 : bpHeader(14, !!d.subtitle) + 8;
+            // Kompakt (FL-96): ohne Kopf, nur Rand (1) und Innenabstand des Koerpers (8).
+            const top =
+              node.type === 'blueprint' && d.compact === true ? 9 : bpHeader(14, !!d.subtitle) + 8;
             const ins = defs.filter((q) => q.kind === 'target').length;
             const rows = Math.max(ins, defs.length - ins);
             if (!st.size.peek()) h = Math.max(h, top + rows * BP_ROW + 4);
@@ -368,20 +369,43 @@ export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement
         );
       } else if (/\bflowit-bp\b/.test(cls)) {
         const ba = { 'data-color': d.color ?? 'secondary', ...sa };
-        const compact = d.compact === true;
+        const compact = node.type === 'blueprint' && d.compact === true;
         b = box(compact ? `${cls} is-compact` : cls, ba);
         const n = N;
         const hc = p.color(n, 'var(--flowit-bp-c)');
-        if (compact)
-          // Kompakt (FL-96): Rand in der Node-Farbe (CSS `is-compact`), Titel gross und mittig, kein Kopf.
+        if (compact) {
+          // Kompakt (FL-96): Rand in der Node-Farbe (CSS `is-compact`), kein Kopf, Titel gross und mittig zwischen den
+          // Spalten wie im DOM: Spalte = Innenabstand 2 x 12 + Beschriftung (+ 8 + Feld an unverbundenen Eingaengen).
+          const col = (kind: 'target' | 'source') => {
+            let m = 0;
+            for (const pin of defsOf(node).filter((q) => q.kind === kind)) {
+              const f = kind === 'target' && d.fields?.find((x) => x.pin === pin.id);
+              const fw =
+                f && pin.dataType !== 'exec' && !connected.has(`${id}\0${pin.id}`)
+                  ? f.kind === 'checkbox'
+                    ? 24
+                    : 104
+                  : 0;
+              const lw = pin.label ? p.measure(pin.label, font(b, '400')) : 0;
+              m = Math.max(m, 24 + lw + (lw && fw ? 8 : 0) + fw);
+            }
+            return m;
+          };
+          const l = b.bw + col('target') + 4;
+          const r = w - b.bw - col('source') - 4;
+          const fs = b.fs * 1.5;
           g.append(
             frame(b, w, h),
-            text(w / 2, h / 2 + b.fs * 0.5, String(d.title ?? ''), b.fs * 1.5, b.fg, {
-              'font-weight': 600,
-              'text-anchor': 'middle',
-            }),
+            text(
+              (l + r) / 2,
+              h / 2 + fs * 0.35,
+              clip(String(d.title ?? ''), r - l - 8, font(b, '600', fs)),
+              fs,
+              b.fg,
+              { 'font-weight': 600, 'text-anchor': 'middle' },
+            ),
           );
-        else {
+        } else {
           const pinY = Math.min(...pts.map((q) => q.y));
           const hb = Number.isFinite(pinY) ? pinY - 22 : bpHeader(b.fs, !!d.subtitle);
           const iw = w - 2 * b.bw;

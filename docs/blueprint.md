@@ -91,7 +91,8 @@ Unbekannte Schlüssel am Feld (etwa eine Bindung des Hosts) bleiben unangetastet
 
 ### Kompakte Nodes
 
-Reine Nodes ohne Ablauf (Operatoren wie `>`, `??`, `NICHT`, Konstanten, Ausdrücke) brauchen keinen Kopf. Mit
+Kompakt zeichnet man typischerweise reine Nodes (Operatoren wie `>`, `??`, `NICHT`, Konstanten, Ausdrücke), die keinen Kopf brauchen;
+Exec-Pins funktionieren ebenso (die Workflow-Engine macht auch ihre Abschnitts-Nodes kompakt). Mit
 `data.compact: true` zeichnet der Blueprint-Node keine Kopfzeile: Der Titel steht groß und mittig zwischen der
 Eingangs- und der Ausgangsspalte, der Node trägt die Klasse `is-compact`. `subtitle` und `icon` entfallen, `color`
 färbt den Rand. Pins, Inline-Felder, Verbindungsregeln und Kardinalität bleiben wie sonst; Umschalten von `compact`

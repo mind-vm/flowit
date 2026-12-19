@@ -148,6 +148,22 @@ for (const theme of ['light', 'dark'] as const) {
     }, color);
     expect(border).toBe(indigo);
     expect(title).not.toBe(bg);
+    // Auswahl: Rand in der Akzentfarbe wie bei jedem Node, nicht von der Node-Farbe ueberdeckt.
+    await node(page, COND).locator('.flowit-bp-title').click();
+    await expect(node(page, COND)).toHaveClass(/is-selected/);
+    const accent = await page.locator('#canvas > .flowit').evaluate((el) => {
+      const d = document.createElement('div');
+      d.style.color = 'var(--flowit-accent)';
+      el.append(d);
+      const v = getComputedStyle(d).color;
+      d.remove();
+      return v;
+    });
+    expect(accent).not.toBe(indigo);
+    // border-color hat eine Transition (node.css): auf den Endwert warten.
+    await expect
+      .poll(() => node(page, COND).evaluate((el) => getComputedStyle(el).borderTopColor))
+      .toBe(accent);
     await node(page, COND).scrollIntoViewIfNeeded();
     await docShot(page, `docs/screenshots/p59/workflow-blueprint-compact-${theme}.png`);
     expect(consoleErrors).toEqual([]);

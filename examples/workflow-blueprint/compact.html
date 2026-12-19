@@ -75,6 +75,7 @@
             P.layout.layout({ direction: 'LR' }),
             P.controls.controls({ position: 'bottom-left' }),
             P.minimap.minimap(),
+            P.export.exporter(), // flow.toSVG(): kompakte Nodes auch im Export ohne Kopf
           ],
           replaceOnMax: true,
           nodes,

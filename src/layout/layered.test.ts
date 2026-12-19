@@ -360,6 +360,10 @@ describe('Kommentar-Rahmen und Reroute', () => {
     expect(voll?.height).toBe(44 + 14 + 2 * 30 + 12);
     expect(k?.height).toBe(16 + 2 * 30);
     expect(k?.width).toBeLessThan(voll?.width ?? 0);
+    // Nur der Typ `blueprint` kennt compact (Subflow-Nodes und Ports zeichnen ihren Kopf immer).
+    const s = layoutInput([{ ...bp('s', { compact: true }), type: 'subflow' }], []).nodes[0];
+    expect(s?.anchor).toBe(44 + 15);
+    expect(s?.height).toBe(44 + 2 * 30 + 12);
   });
 
   it('layoutInput: Zugehoerigkeit per Geometrie', () => {

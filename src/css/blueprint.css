@@ -71,9 +71,14 @@
 }
 /* FL-96: kompakt (reiner Node) – kein Kopf, Titel gross zwischen den Spalten, Farbe am Rand */
 .flowit-bp.is-compact { min-width: 0; border-color: var(--flowit-bp-c); }
-.flowit-bp.is-compact > .flowit-bp-body { align-items: center; gap: 0.25rem; }
+/* Auswahl und Fokus wie bei jedem Node (node.css), nicht von der Randfarbe ueberdeckt */
+.flowit-bp.is-compact.is-selected,
+.flowit-bp.is-compact:focus-visible { border-color: var(--flowit-accent); }
+/* Spalten oben wie sonst (Schaetzung von Anker und Export), nur der Titel mittig */
+.flowit-bp.is-compact > .flowit-bp-body { gap: 0.25rem; }
 .flowit-bp.is-compact .flowit-bp-title {
   flex: 1;
+  align-self: center;
   padding: 0 0.25rem;
   font-size: 1.5rem;
   line-height: 1;

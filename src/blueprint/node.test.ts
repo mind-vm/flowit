@@ -145,6 +145,23 @@ describe('Blueprint-Felder: readonly, hint, initial (FL-92)', () => {
     flow.destroy();
   });
 
+  it('Anzeige und Marke folgen derselben Regel: Checkbox "true" ist true, Text null ist leer', () => {
+    const { flow, nodeEl, field, control } = mount(
+      node(
+        [
+          { pin: 'ok', kind: 'checkbox', initial: true },
+          { pin: 'frist', kind: 'text', initial: null },
+        ],
+        { ok: 'true', frist: '' },
+      ),
+    );
+    expect(control('ok').checked).toBe(true);
+    expect(field('ok').classList.contains('is-changed')).toBe(false);
+    expect(control('frist').value).toBe('');
+    expect(nodeEl.hasAttribute('data-flowit-changed')).toBe(false);
+    flow.destroy();
+  });
+
   it('Werte von aussen (updateNodeData) ziehen Wert und Marke nach', () => {
     const { flow, nodeEl, control } = mount(
       node([{ pin: 'limit', kind: 'number', initial: 10000 }]),

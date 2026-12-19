@@ -200,12 +200,14 @@ Status:
 
 Abweichungen in P56:
 
-- **CSS-Budget bleibt 7 kB:** Mit Marke, Rand und Token liegt `flowit.css` bei 6,94 kB gzip; die in Kap. 5
-  geplante Anhebung auf 8 kB war nicht nötig.
+- **CSS-Budget 8 kB wie geplant:** `flowit.css` liegt bei 6,94 kB gzip, also noch unter 7 kB; die Anhebung kommt
+  trotzdem jetzt, damit P57 und P59 nicht an 60 Byte Spielraum hängen.
 - **Fork in der Fixture:** Das Golden der Rechnungsfreigabe hat an der Fork nur einen Zweig mit Anker-Aufruf
-  (`anschreiben`), also `maxConnections` 1. Der E2E-Test prüft deshalb, dass alle Fork-Kanten der Fixture im DOM
-  stehen (M1); die Ablehnung eines weiteren Zweigs bei `maxConnections` = Zahl der Zweige (M3) ist Core-Verhalten
-  und bleibt durch die Messung belegt, nicht durch diese Fixture.
+  (`anschreiben`), also `maxConnections` 1. Damit gilt dort M2, nicht M3: Ein weiterer Zweig im editierbaren Editor
+  wird nicht abgelehnt, er **ersetzt** den bestehenden (`replaceOnMax`). Der E2E-Test hält das fest und prüft daneben,
+  dass alle Fork-Kanten der Fixture im DOM stehen (M1). Für thinking-core heißt das: „`maxConnections` = Zahl der
+  Zweige“ schützt eine Fork mit einem Zweig nicht. In der Nur-Lese-Ansicht (P57) gibt es kein Verbinden, die
+  Workflow-Oberfläche ist also nicht betroffen; ein editierbarer Host braucht an der Fork `maxConnections` ≥ 2.
 - **Gesperrtes Feld in der Demo:** Das Golden hat kein gesperrtes Feld. Die Demo fügt einen eigenen Node „Gesperrt“
   mit `readonly` und `hint` hinzu, damit die Fixture byte-gleich bleibt.
 

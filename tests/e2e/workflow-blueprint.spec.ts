@@ -104,6 +104,65 @@ test('alle Kanten der Fork aus der Fixture sind im DOM', async ({ page }) => {
   for (const id of ids) await expect(page.locator(`g.flowit-edge[data-id="${id}"]`)).toHaveCount(1);
 });
 
+test('M2 an der Fork der Fixture: ein weiterer Zweig ersetzt den einen (maxConnections 1)', async ({
+  page,
+}) => {
+  await open(page);
+  const targets = () =>
+    page.evaluate(() =>
+      (
+        window as never as {
+          flow: { getEdges(): { source: string; sourceHandle: string; target: string }[] };
+        }
+      ).flow
+        .getEdges()
+        .filter((e) => e.source === 'rechnung/fork:1' && e.sourceHandle === 'out')
+        .map((e) => e.target),
+    );
+  expect(await targets()).toEqual(['rechnung/agent:anschreiben']);
+  const box = async (sel: string) =>
+    (await page.locator(sel).boundingBox()) as {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    };
+  const from = await box(
+    '.flowit-node[data-id="rechnung/fork:1"] .flowit-handle[data-handle="out"]',
+  );
+  const to = await box(
+    '.flowit-node[data-id="/agent:klassifizieren"] .flowit-handle[data-handle="in"]',
+  );
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  // Ersetzt, nicht abgelehnt: deshalb sperrt die Workflow-Oberflaeche die Struktur (P57), statt sich auf
+  // maxConnections zu verlassen.
+  expect(await targets()).toEqual(['/agent:klassifizieren']);
+});
+
+test('Token --flowit-bp-changed lässt sich an .flowit überschreiben, nicht nur am Node', async ({
+  page,
+}) => {
+  await open(page);
+  // Wie jedes Token sitzt der Default an `.flowit` (dem Editor-Element im Container); dort ueberschreibt ein Host es.
+  await page.locator('#canvas > .flowit').evaluate((el) => {
+    (el as HTMLElement).style.setProperty('--flowit-bp-changed', 'rgb(1, 2, 3)');
+  });
+  await control(page, '#const:LIMIT', 'v').fill('15000');
+  // Fokus weg: das fokussierte Feld zeigt den Fokusrand der Seite, nicht die Marke.
+  await control(page, '#const:LIMIT', 'v').blur();
+  // Tabler animiert border-color (--tblr-control-transition): auf den Endwert warten.
+  const styles = () =>
+    page.evaluate(() => {
+      const n = document.querySelector('.flowit-node[data-id="#const:LIMIT"]') as HTMLElement;
+      const i = n.querySelector('.flowit-bp-field input') as HTMLElement;
+      return [getComputedStyle(i).borderTopColor, getComputedStyle(n, '::after').backgroundColor];
+    });
+  await expect.poll(styles).toEqual(['rgb(1, 2, 3)', 'rgb(1, 2, 3)']);
+});
+
 for (const theme of ['light', 'dark'] as const) {
   test(`Markierung sichtbar und Screenshot ${theme}`, async ({ page, consoleErrors }) => {
     await open(page, theme);

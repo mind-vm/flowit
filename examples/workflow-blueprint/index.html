@@ -92,6 +92,13 @@
         window.fixture = doc;
 
         // Aenderungen aus `values` gegen `initial` ableiten, nicht Events zaehlen (ein node.update je Tastendruck).
+        // Dieselben Regeln wie die Marke am Feld: Zahl als Zahl (leer = null), Checkbox als Boolean, sonst Text.
+        const fieldValue = (kind, v) =>
+          kind === 'number'
+            ? v === null || v === '' ? null : Number(v)
+            : kind === 'checkbox'
+              ? v === true || v === 'true'
+              : v === null ? '' : String(v);
         const list = document.getElementById('changes');
         const render = () => {
           const items = [];
@@ -99,7 +106,7 @@
             for (const f of n.data?.fields ?? []) {
               const v = n.data.values?.[f.pin];
               if (f.initial === undefined || v === undefined) continue;
-              const same = f.kind === 'number' ? Number(v) === Number(f.initial) : String(v) === String(f.initial);
+              const same = fieldValue(f.kind, v) === fieldValue(f.kind, f.initial);
               if (!same) items.push(h('li', {}, `${n.data.title}: ${f.initial} → ${v ?? '(leer)'}`));
             }
           }

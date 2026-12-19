@@ -25,7 +25,7 @@ const discoverPlugins = () => {
 const budgets = [
   { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 32 * kB }, // P45a, Web Component fuer subflows/runner (vorher 31 kB, FL-75)
   { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 85 * kB }, // 0.6.2: 85 kB (FL-77 Wachstum ok; 0.6.1 lag mit Node 24 bei 83,98 kB); P45a 84 kB (vorher 80 kB, davor 75 kB, FL-76): mit Web Component fuer subflows/runner ca. 80,4 kB
-  { label: 'CSS', file: 'flowit.css', max: 7 * kB },
+  { label: 'CSS', file: 'flowit.css', max: 8 * kB }, // P56 (2026-12-19): 8 kB, Felder mit Ausgangswert (FL-92) bei 6,94 kB; P59 bringt kompakte Nodes (plan-etappe6 Kap. 5)
 ];
 
 /** Grenze je Plugin-Datei (FL-56): 6 kB, Blueprint 9 kB; format (dupliziert Blueprint-Kompatibilitaet) 10 kB, layout 7 kB. */

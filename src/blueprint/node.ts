@@ -52,23 +52,23 @@ const controls = new WeakMap<HTMLElement, Map<string, Slot>>();
 type Value = string | number | boolean | null;
 
 /**
- * Wert in der Darstellung des Feldes (FL-92): Zahl als Zahl, Checkbox als Boolean, sonst Text. Vergleicht der Host
- * `values` gegen `initial`, soll `10000` gegen `"10000"` nicht als Aenderung zaehlen, `"2d"` gegen `"2 d"` aber schon.
+ * Wert so, wie das Feld ihn zeigt (FL-92): Zahl als Zahl (leer = `null`), Checkbox als Boolean, sonst Text (`null` =
+ * leer). `10000` gegen `"10000"` ist also keine Aenderung, `"2d"` gegen `"2 d"` schon. Anzeige und Marke gehen durch
+ * dieselbe Funktion, damit ein Feld nie anders aussieht, als seine Marke behauptet.
  */
-function norm(kind: BlueprintField['kind'], v: Value | undefined): Value | undefined {
-  if (v === undefined || v === null) return v;
-  if (kind === 'number') return typeof v === 'number' ? v : v === '' ? null : Number(v);
+export function fieldValue(kind: BlueprintField['kind'], v: Value): Value {
+  if (kind === 'number')
+    return v === null || v === '' ? null : typeof v === 'number' ? v : Number(v);
   if (kind === 'checkbox') return v === true || v === 'true';
-  return String(v);
+  return v === null ? '' : String(v);
 }
 
 function isChanged(f: BlueprintField, v: Value | undefined): boolean {
   // Ohne Ausgangswert gibt es keinen Vergleich; ohne Wert zeigt das Feld den Ausgangswert.
   if (f.initial === undefined || v === undefined) return false;
-  const a = norm(f.kind, v);
-  const b = norm(f.kind, f.initial);
-  // NaN aus einer halben Eingabe ist ungleich jedem Ausgangswert, also geaendert: so bleibt die Marke waehrend des
-  // Tippens stabil, statt bei jedem Zwischenstand zu flackern.
+  const a = fieldValue(f.kind, v);
+  const b = fieldValue(f.kind, f.initial);
+  // Zwei NaN (unlesbare Zahl auf beiden Seiten) gelten als gleich, sonst waere ein Feld nie unveraendert.
   return !(
     a === b ||
     (typeof a === 'number' && typeof b === 'number' && Number.isNaN(a) && Number.isNaN(b))
@@ -118,9 +118,9 @@ function syncValues(el: HTMLElement, data: BlueprintNodeData): void {
     const v = data.values?.[pin];
     // Fokussiertes Feld: Wert nicht ueberschreiben (Cursor, halbe Eingabe), die Marke aber nachziehen.
     if (document.activeElement !== c) {
-      const shown = v === undefined ? f.initial : v;
+      const shown = fieldValue(f.kind, (v === undefined ? f.initial : v) ?? null);
       if (c instanceof HTMLInputElement && c.type === 'checkbox') c.checked = shown === true;
-      else c.value = shown === undefined || shown === null ? '' : String(shown);
+      else c.value = shown === null ? '' : String(shown);
     }
     const ch = isChanged(f, v);
     wrap.classList.toggle('is-changed', ch);

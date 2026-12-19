@@ -1,0 +1,356 @@
+{
+  "name": "Rechnen auf dem Server",
+  "mode": "blueprint",
+  "document": {
+    "version": 1,
+    "viewport": {
+      "x": 0,
+      "y": 0,
+      "zoom": 1
+    },
+    "nodes": [
+      {
+        "id": "start",
+        "type": "blueprint",
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "data": {
+          "op": "start",
+          "title": "Bei Start",
+          "subtitle": "Event",
+          "color": "blue",
+          "pins": [
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec",
+              "label": ""
+            }
+          ]
+        }
+      },
+      {
+        "id": "a",
+        "type": "blueprint",
+        "position": {
+          "x": 0,
+          "y": 140
+        },
+        "data": {
+          "op": "const",
+          "title": "Zahl A",
+          "color": "indigo",
+          "pins": [
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number",
+              "label": "Wert"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number",
+              "label": "Zahl"
+            }
+          ],
+          "fields": [
+            {
+              "pin": "value",
+              "kind": "number"
+            }
+          ],
+          "values": {
+            "value": 6
+          }
+        }
+      },
+      {
+        "id": "b",
+        "type": "blueprint",
+        "position": {
+          "x": 0,
+          "y": 270
+        },
+        "data": {
+          "op": "const",
+          "title": "Zahl B",
+          "color": "indigo",
+          "pins": [
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number",
+              "label": "Wert"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number",
+              "label": "Zahl"
+            }
+          ],
+          "fields": [
+            {
+              "pin": "value",
+              "kind": "number"
+            }
+          ],
+          "values": {
+            "value": 7
+          }
+        }
+      },
+      {
+        "id": "mul",
+        "type": "blueprint",
+        "position": {
+          "x": 260,
+          "y": 180
+        },
+        "data": {
+          "op": "mul",
+          "title": "Multiplizieren",
+          "subtitle": "rein",
+          "color": "cyan",
+          "pins": [
+            {
+              "id": "x",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number",
+              "label": "A"
+            },
+            {
+              "id": "y",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number",
+              "label": "B"
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number",
+              "label": "A·B"
+            }
+          ]
+        }
+      },
+      {
+        "id": "slow",
+        "type": "blueprint",
+        "position": {
+          "x": 520,
+          "y": 0
+        },
+        "data": {
+          "op": "slow",
+          "title": "Verdoppeln",
+          "subtitle": "dauert",
+          "color": "purple",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec",
+              "label": ""
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number",
+              "label": "Wert"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec",
+              "label": ""
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number",
+              "label": "Doppelt"
+            }
+          ]
+        }
+      },
+      {
+        "id": "check",
+        "type": "blueprint",
+        "position": {
+          "x": 800,
+          "y": 0
+        },
+        "data": {
+          "op": "check",
+          "title": "Prüfen",
+          "subtitle": "Wert ≤ Grenze",
+          "color": "orange",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec",
+              "label": ""
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number",
+              "label": "Wert"
+            },
+            {
+              "id": "limit",
+              "kind": "target",
+              "side": "left",
+              "dataType": "number",
+              "label": "Grenze"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec",
+              "label": ""
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "number",
+              "label": "Wert"
+            }
+          ],
+          "fields": [
+            {
+              "pin": "limit",
+              "kind": "number"
+            }
+          ],
+          "values": {
+            "limit": 100
+          }
+        }
+      },
+      {
+        "id": "show",
+        "type": "blueprint",
+        "position": {
+          "x": 1080,
+          "y": 0
+        },
+        "data": {
+          "op": "show",
+          "title": "Ergebnis",
+          "subtitle": "Ausgabe",
+          "color": "green",
+          "pins": [
+            {
+              "id": "exec",
+              "kind": "target",
+              "side": "left",
+              "dataType": "exec",
+              "label": ""
+            },
+            {
+              "id": "value",
+              "kind": "target",
+              "side": "left",
+              "dataType": "any",
+              "label": "Wert"
+            },
+            {
+              "id": "then",
+              "kind": "source",
+              "side": "right",
+              "dataType": "exec",
+              "label": ""
+            },
+            {
+              "id": "out",
+              "kind": "source",
+              "side": "right",
+              "dataType": "any",
+              "label": "Ergebnis"
+            }
+          ]
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "x1",
+        "source": "start",
+        "sourceHandle": "then",
+        "target": "slow",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "x2",
+        "source": "slow",
+        "sourceHandle": "then",
+        "target": "check",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "x3",
+        "source": "check",
+        "sourceHandle": "then",
+        "target": "show",
+        "targetHandle": "exec"
+      },
+      {
+        "id": "d1",
+        "source": "a",
+        "sourceHandle": "out",
+        "target": "mul",
+        "targetHandle": "x"
+      },
+      {
+        "id": "d2",
+        "source": "b",
+        "sourceHandle": "out",
+        "target": "mul",
+        "targetHandle": "y"
+      },
+      {
+        "id": "d3",
+        "source": "mul",
+        "sourceHandle": "out",
+        "target": "slow",
+        "targetHandle": "value"
+      },
+      {
+        "id": "d4",
+        "source": "slow",
+        "sourceHandle": "out",
+        "target": "check",
+        "targetHandle": "value"
+      },
+      {
+        "id": "d5",
+        "source": "check",
+        "sourceHandle": "out",
+        "target": "show",
+        "targetHandle": "value"
+      }
+    ]
+  }
+}

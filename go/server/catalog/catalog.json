@@ -1,0 +1,254 @@
+{
+  "pinTypes": [
+    { "id": "exec", "label": "Ausführung" },
+    { "id": "number", "label": "Zahl", "accepts": ["boolean"] },
+    { "id": "boolean", "label": "Boolean", "shape": "diamond", "accepts": ["number"] },
+    { "id": "string", "label": "Text", "accepts": ["number", "boolean"] },
+    { "id": "array", "label": "Liste", "shape": "square" },
+    { "id": "any", "label": "Beliebig" }
+  ],
+  "templates": [
+    {
+      "id": "start",
+      "category": "Ereignis",
+      "title": "Bei Start",
+      "keywords": ["start", "event", "trigger"],
+      "data": {
+        "op": "start",
+        "title": "Bei Start",
+        "subtitle": "Event",
+        "color": "blue",
+        "pins": [
+          { "id": "then", "kind": "source", "side": "right", "dataType": "exec", "label": "" }
+        ]
+      }
+    },
+    {
+      "id": "const",
+      "category": "Daten",
+      "title": "Zahl",
+      "keywords": ["number", "konstante", "wert"],
+      "data": {
+        "op": "const",
+        "title": "Zahl",
+        "color": "indigo",
+        "pins": [
+          {
+            "id": "value",
+            "kind": "target",
+            "side": "left",
+            "dataType": "number",
+            "label": "Wert"
+          },
+          { "id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "Zahl" }
+        ],
+        "fields": [{ "pin": "value", "kind": "number" }],
+        "values": { "value": 1 }
+      }
+    },
+    {
+      "id": "text",
+      "category": "Daten",
+      "title": "Text",
+      "keywords": ["string", "konstante"],
+      "data": {
+        "op": "text",
+        "title": "Text",
+        "color": "indigo",
+        "pins": [
+          {
+            "id": "value",
+            "kind": "target",
+            "side": "left",
+            "dataType": "string",
+            "label": "Text"
+          },
+          { "id": "out", "kind": "source", "side": "right", "dataType": "string", "label": "Text" }
+        ],
+        "fields": [{ "pin": "value", "kind": "text" }],
+        "values": { "value": "Hallo" }
+      }
+    },
+    {
+      "id": "list",
+      "category": "Daten",
+      "title": "Liste",
+      "keywords": ["array", "zahlen"],
+      "data": {
+        "op": "list",
+        "title": "Liste",
+        "subtitle": "[1, 2, 3]",
+        "color": "indigo",
+        "pins": [
+          { "id": "out", "kind": "source", "side": "right", "dataType": "array", "label": "Liste" }
+        ],
+        "values": { "value": [1, 2, 3] }
+      }
+    },
+    {
+      "id": "add",
+      "category": "Mathematik",
+      "title": "Addieren",
+      "keywords": ["plus", "summe"],
+      "data": {
+        "op": "add",
+        "title": "Addieren",
+        "subtitle": "rein",
+        "color": "cyan",
+        "pins": [
+          { "id": "x", "kind": "target", "side": "left", "dataType": "number", "label": "A" },
+          { "id": "y", "kind": "target", "side": "left", "dataType": "number", "label": "B" },
+          { "id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "A+B" }
+        ]
+      }
+    },
+    {
+      "id": "mul",
+      "category": "Mathematik",
+      "title": "Multiplizieren",
+      "keywords": ["mal", "times", "produkt"],
+      "data": {
+        "op": "mul",
+        "title": "Multiplizieren",
+        "subtitle": "rein",
+        "color": "cyan",
+        "pins": [
+          { "id": "x", "kind": "target", "side": "left", "dataType": "number", "label": "A" },
+          { "id": "y", "kind": "target", "side": "left", "dataType": "number", "label": "B" },
+          { "id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "A·B" }
+        ]
+      }
+    },
+    {
+      "id": "slow",
+      "category": "Ablauf",
+      "title": "Verdoppeln",
+      "keywords": ["doppelt", "slow", "warten"],
+      "data": {
+        "op": "slow",
+        "title": "Verdoppeln",
+        "subtitle": "dauert",
+        "color": "purple",
+        "pins": [
+          { "id": "exec", "kind": "target", "side": "left", "dataType": "exec", "label": "" },
+          {
+            "id": "value",
+            "kind": "target",
+            "side": "left",
+            "dataType": "number",
+            "label": "Wert"
+          },
+          { "id": "then", "kind": "source", "side": "right", "dataType": "exec", "label": "" },
+          {
+            "id": "out",
+            "kind": "source",
+            "side": "right",
+            "dataType": "number",
+            "label": "Doppelt"
+          }
+        ]
+      }
+    },
+    {
+      "id": "check",
+      "category": "Ablauf",
+      "title": "Prüfen",
+      "keywords": ["grenze", "check", "validieren"],
+      "data": {
+        "op": "check",
+        "title": "Prüfen",
+        "subtitle": "Wert ≤ Grenze",
+        "color": "orange",
+        "pins": [
+          { "id": "exec", "kind": "target", "side": "left", "dataType": "exec", "label": "" },
+          {
+            "id": "value",
+            "kind": "target",
+            "side": "left",
+            "dataType": "number",
+            "label": "Wert"
+          },
+          {
+            "id": "limit",
+            "kind": "target",
+            "side": "left",
+            "dataType": "number",
+            "label": "Grenze"
+          },
+          { "id": "then", "kind": "source", "side": "right", "dataType": "exec", "label": "" },
+          { "id": "out", "kind": "source", "side": "right", "dataType": "number", "label": "Wert" }
+        ],
+        "fields": [{ "pin": "limit", "kind": "number" }],
+        "values": { "limit": 100 }
+      }
+    },
+    {
+      "id": "loop.for-each",
+      "category": "Schleife",
+      "title": "Für jedes",
+      "keywords": ["for each", "foreach", "loop", "liste"],
+      "data": {
+        "op": "loop.for-each",
+        "title": "Für jedes",
+        "subtitle": "loop.for-each",
+        "color": "orange",
+        "pins": [
+          { "id": "exec", "kind": "target", "side": "left", "dataType": "exec", "label": "" },
+          {
+            "id": "items",
+            "kind": "target",
+            "side": "left",
+            "dataType": "array",
+            "label": "Liste"
+          },
+          {
+            "id": "body",
+            "kind": "source",
+            "side": "right",
+            "dataType": "exec",
+            "label": "Durchlauf"
+          },
+          {
+            "id": "done",
+            "kind": "source",
+            "side": "right",
+            "dataType": "exec",
+            "label": "Fertig"
+          },
+          {
+            "id": "item",
+            "kind": "source",
+            "side": "right",
+            "dataType": "any",
+            "label": "Element"
+          },
+          {
+            "id": "index",
+            "kind": "source",
+            "side": "right",
+            "dataType": "number",
+            "label": "Index"
+          }
+        ]
+      }
+    },
+    {
+      "id": "show",
+      "category": "Ausgabe",
+      "title": "Ergebnis",
+      "keywords": ["ausgabe", "print", "anzeigen"],
+      "data": {
+        "op": "show",
+        "title": "Ergebnis",
+        "subtitle": "Ausgabe",
+        "color": "green",
+        "pins": [
+          { "id": "exec", "kind": "target", "side": "left", "dataType": "exec", "label": "" },
+          { "id": "value", "kind": "target", "side": "left", "dataType": "any", "label": "Wert" },
+          { "id": "then", "kind": "source", "side": "right", "dataType": "exec", "label": "" },
+          { "id": "out", "kind": "source", "side": "right", "dataType": "any", "label": "Ergebnis" }
+        ]
+      }
+    }
+  ]
+}

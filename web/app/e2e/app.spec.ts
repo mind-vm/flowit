@@ -22,7 +22,10 @@ test.describe('App', () => {
     await page.getByRole('button', { name: 'Ausführen' }).click();
     await expect(page.getByTestId('run-result')).toHaveText('show.out = 84', { timeout: 15_000 });
     await expect(page.getByTestId('run-log')).toContainText('run.end');
-    await expect(page.locator('.flowit-node[data-id="show"]')).toHaveAttribute('data-flowit-status', 'done');
+    await expect(page.locator('.flowit-node[data-id="show"]')).toHaveAttribute(
+      'data-flowit-status',
+      'done',
+    );
   });
 
   test('Einzelschritt und Stopp', async ({ page }) => {
@@ -85,7 +88,9 @@ test.describe('App', () => {
     const dark = await html.evaluate((el) => el.classList.contains('dark'));
     await expect(html).toHaveAttribute('data-bs-theme', dark ? 'dark' : 'light');
     // Flowit-Flaeche folgt dem App-Theme (Bruecke ueber --tblr-*).
-    const bg = await page.locator('.flowit').evaluate((el) => getComputedStyle(el).getPropertyValue('--flowit-node-bg'));
+    const bg = await page
+      .locator('.flowit')
+      .evaluate((el) => getComputedStyle(el).getPropertyValue('--flowit-node-bg'));
     expect(bg).not.toContain('#');
   });
 });

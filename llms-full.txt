@@ -343,7 +343,7 @@ createFlow(el, { plugins: [blueprint({ pinTypes, palette })], replaceOnMax: true
 - Rules: exec connects only to exec; `any` fits every data type; otherwise same type or listed in `accepts`. Data cycles forbidden, exec cycles
   allowed for drawing (`allowCycles`); engines reject every cycle, loops run through the nodes `loop.for-each`/`loop.while` (section 8.5). Cardinality: exec output 1, exec input many, data input 1, data output many (override per pin `maxConnections`).
   `replaceOnMax: true` replaces the old edge when dropping on an occupied input.
-- Node: `{ id, type: 'blueprint', position, data: { title, subtitle?, color?, icon?, pins, fields?, values? } }`. Pin:
+- Node: `{ id, type: 'blueprint', position, data: { title, subtitle?, color?, icon?, pins, fields?, values?, compact? } }`. Pin:
   `{ id, kind: 'source'|'target', side: 'left'|'right', dataType, label }`; inputs on the left, outputs on the right. `color` is a Tabler color name.
   `fields: [{ pin, kind: 'text'|'number'|'checkbox'|'select', options?, readonly?, hint?, initial? }]` render an inline input while that input pin is unconnected;
   `values: { <pinId>: value }` holds them. Edges use pin IDs as handle IDs.
@@ -353,6 +353,9 @@ createFlow(el, { plugins: [blueprint({ pinTypes, palette })], replaceOnMax: true
   `aria-description` on the control. Token `--flowit-bp-changed`. No new event: typing is one `node.update` per keystroke, so derive a
   list of changes from `values` against `initial`, never by counting events. Unknown keys on a field stay in `data.fields`.
   Pin (any handle) `description`: tooltip (`title`) and `aria-description` instead of `label`; `label` stays the visible text.
+  `compact: true` (pure nodes such as `>`, `??`, `NOT`, constants): no header, the title is drawn large and centered between the
+  input and output column, class `is-compact` on the node; `subtitle` and `icon` are not shown, `color` colors the border. Pins,
+  fields, connection rules and cardinality stay the same; auto-layout estimates and the export (no header, title centered) follow.
 - Palette (search menu): `palette: [{ id, title, category?, keywords?, type?, data }]`. Dragging a pin into empty space or pressing Space opens it;
   it lists only templates with a compatible pin. Enter creates the node and connects it (one undo step). Without `palette` there is no menu.
   `openPalette(at, from?)` on the plugin object opens it from code. Titles come from the host (localize them).

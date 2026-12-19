@@ -177,7 +177,9 @@ export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement
           if (node.type === 'bp-reroute')
             pts = estimate(defs, w, h).map((q) => ({ ...q, x: w / 2 }));
           else if (Array.isArray(d?.pins)) {
-            const top = bpHeader(14, !!d.subtitle) + 8;
+            // Kompakt (FL-96): ohne Kopf, nur Rand (1) und Innenabstand des Koerpers (8).
+            const top =
+              node.type === 'blueprint' && d.compact === true ? 9 : bpHeader(14, !!d.subtitle) + 8;
             const ins = defs.filter((q) => q.kind === 'target').length;
             const rows = Math.max(ins, defs.length - ins);
             if (!st.size.peek()) h = Math.max(h, top + rows * BP_ROW + 4);
@@ -367,42 +369,77 @@ export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement
         );
       } else if (/\bflowit-bp\b/.test(cls)) {
         const ba = { 'data-color': d.color ?? 'secondary', ...sa };
-        b = box(cls, ba);
+        const compact = node.type === 'blueprint' && d.compact === true;
+        b = box(compact ? `${cls} is-compact` : cls, ba);
         const n = N;
         const hc = p.color(n, 'var(--flowit-bp-c)');
-        const pinY = Math.min(...pts.map((q) => q.y));
-        const hb = Number.isFinite(pinY) ? pinY - 22 : bpHeader(b.fs, !!d.subtitle);
-        const iw = w - 2 * b.bw;
-        const ir = b.r - b.bw;
-        const ty = b.bw + 11 + b.fs * 0.95;
-        const head = topRounded(b.bw, b.bw, iw, hb - b.bw, ir);
-        g.append(
-          frame(b, w, h),
-          // Kopf wie im CSS: Hintergrund `--flowit-bp-lt` ueber dem Node, darauf der 3-px-Rand oben (evenodd-Ring).
-          svg('path', { d: head, ...pa('fill', p.color(n, 'var(--flowit-bp-lt)')) }),
-          svg('path', {
-            d: head + topRounded(b.bw, b.bw + 3, iw, hb - b.bw - 3, ir - 3),
-            'fill-rule': 'evenodd',
-            ...pa('fill', hc),
-          }),
-          rect(b.bw, hb - 1, iw, 1, 0, pa('fill', b.bc)),
-          // Subflow-Nodes und ihre Ports (Plugin subflows) tragen `label` statt `title`; Port-Nodes nennen ihren Kopf
-          // selbst (`exportTitle`, ein Pin: „Eingang“/„Ausgang“ wie im DOM).
-          text(
-            b.bw + 12,
-            ty,
-            clip(
-              String((type as any)?.exportTitle?.(node) ?? d.title ?? d.label ?? ''),
-              iw - 24,
-              font(b, '600'),
+        if (compact) {
+          // Kompakt (FL-96): Rand in der Node-Farbe (CSS `is-compact`), kein Kopf, Titel gross und mittig zwischen den
+          // Spalten wie im DOM: Spalte = Innenabstand 2 x 12 + Beschriftung (+ 8 + Feld an unverbundenen Eingaengen).
+          const col = (kind: 'target' | 'source') => {
+            let m = 0;
+            for (const pin of defsOf(node).filter((q) => q.kind === kind)) {
+              const f = kind === 'target' && d.fields?.find((x) => x.pin === pin.id);
+              const fw =
+                f && pin.dataType !== 'exec' && !connected.has(`${id}\0${pin.id}`)
+                  ? f.kind === 'checkbox'
+                    ? 24
+                    : 104
+                  : 0;
+              const lw = pin.label ? p.measure(pin.label, font(b, '400')) : 0;
+              m = Math.max(m, 24 + lw + (lw && fw ? 8 : 0) + fw);
+            }
+            return m;
+          };
+          const l = b.bw + col('target') + 4;
+          const r = w - b.bw - col('source') - 4;
+          const fs = b.fs * 1.5;
+          g.append(
+            frame(b, w, h),
+            text(
+              (l + r) / 2,
+              h / 2 + fs * 0.35,
+              clip(String(d.title ?? ''), r - l - 8, font(b, '600', fs)),
+              fs,
+              b.fg,
+              { 'font-weight': 600, 'text-anchor': 'middle' },
             ),
-            b.fs,
-            hc,
-            {
-              'font-weight': 600,
-            },
-          ),
-        );
+          );
+        } else {
+          const pinY = Math.min(...pts.map((q) => q.y));
+          const hb = Number.isFinite(pinY) ? pinY - 22 : bpHeader(b.fs, !!d.subtitle);
+          const iw = w - 2 * b.bw;
+          const ir = b.r - b.bw;
+          const ty = b.bw + 11 + b.fs * 0.95;
+          const head = topRounded(b.bw, b.bw, iw, hb - b.bw, ir);
+          g.append(
+            frame(b, w, h),
+            // Kopf wie im CSS: Hintergrund `--flowit-bp-lt` ueber dem Node, darauf der 3-px-Rand oben (evenodd-Ring).
+            svg('path', { d: head, ...pa('fill', p.color(n, 'var(--flowit-bp-lt)')) }),
+            svg('path', {
+              d: head + topRounded(b.bw, b.bw + 3, iw, hb - b.bw - 3, ir - 3),
+              'fill-rule': 'evenodd',
+              ...pa('fill', hc),
+            }),
+            rect(b.bw, hb - 1, iw, 1, 0, pa('fill', b.bc)),
+            // Subflow-Nodes und ihre Ports (Plugin subflows) tragen `label` statt `title`; Port-Nodes nennen ihren Kopf
+            // selbst (`exportTitle`, ein Pin: „Eingang“/„Ausgang“ wie im DOM).
+            text(
+              b.bw + 12,
+              ty,
+              clip(
+                String((type as any)?.exportTitle?.(node) ?? d.title ?? d.label ?? ''),
+                iw - 24,
+                font(b, '600'),
+              ),
+              b.fs,
+              hc,
+              {
+                'font-weight': 600,
+              },
+            ),
+          );
+        }
         // Beschriftung aus den Handle-Definitionen des Node-Typs (wie im DOM): Blueprint-Pins, Subflow-Pins und
         // Port-Nodes ohne `kind` in `data.pins` oder ganz ohne `data.pins`.
         for (const pin of defsOf(node)) {

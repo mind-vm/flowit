@@ -267,3 +267,72 @@ describe('Nur-Lese-Modus und Felder (FL-94)', () => {
     b.flow.destroy();
   });
 });
+
+describe('kompakte Nodes (FL-96)', () => {
+  const pins = node([]).data.pins;
+  const mk = (data: Partial<BlueprintNodeData>) => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const flow = createFlow(el, {
+      plugins: [blueprint({ pinTypes })],
+      nodes: [
+        {
+          id: 'n',
+          type: 'blueprint',
+          position: { x: 0, y: 0 },
+          data: {
+            title: '>',
+            subtitle: 'Vergleich',
+            icon: 'ti ti-x',
+            color: 'blue',
+            pins,
+            ...data,
+          },
+        },
+      ],
+    });
+    return { flow, nodeEl: el.querySelector('.flowit-node[data-id="n"]') as HTMLElement };
+  };
+  const pinsOf = (el: HTMLElement) =>
+    [...el.querySelectorAll('.flowit-bp-pin')].map((p) => [
+      p.getAttribute('data-pin'),
+      p.closest('.flowit-bp-col')?.classList.contains('is-in'),
+      !!p.querySelector('.flowit-handle'),
+    ]);
+
+  it('kein Kopf, Titel im Koerper zwischen den Spalten, Pins wie ohne compact', () => {
+    const voll = mk({});
+    const k = mk({ compact: true });
+    expect(voll.nodeEl.classList.contains('is-compact')).toBe(false);
+    expect(k.nodeEl.classList.contains('is-compact')).toBe(true);
+    expect(k.nodeEl.querySelector('.flowit-bp-header')).toBeNull();
+    expect(k.nodeEl.querySelector('.flowit-bp-subtitle')).toBeNull();
+    expect(k.nodeEl.querySelector('.flowit-bp-icon')).toBeNull();
+    const body = k.nodeEl.querySelector('.flowit-bp-body') as HTMLElement;
+    expect([...body.children].map((c) => c.className)).toEqual([
+      'flowit-bp-col is-in',
+      'flowit-bp-title',
+      'flowit-bp-col is-out',
+    ]);
+    expect(body.querySelector('.flowit-bp-title')?.textContent).toBe('>');
+    expect(k.nodeEl.dataset.color).toBe('blue');
+    expect(pinsOf(k.nodeEl)).toEqual(pinsOf(voll.nodeEl));
+    voll.flow.destroy();
+    k.flow.destroy();
+  });
+
+  it('Umschalten baut den Node neu auf (compact in der signature)', () => {
+    const { flow, nodeEl } = mk({});
+    flow.updateNode('n', {
+      data: { ...(flow.getNode('n')?.data as BlueprintNodeData), compact: true },
+    });
+    expect(nodeEl.classList.contains('is-compact')).toBe(true);
+    expect(nodeEl.querySelector('.flowit-bp-header')).toBeNull();
+    flow.updateNode('n', {
+      data: { ...(flow.getNode('n')?.data as BlueprintNodeData), compact: false },
+    });
+    expect(nodeEl.classList.contains('is-compact')).toBe(false);
+    expect(nodeEl.querySelector('.flowit-bp-header .flowit-bp-title')?.textContent).toBe('>');
+    flow.destroy();
+  });
+});

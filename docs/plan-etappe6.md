@@ -212,6 +212,19 @@ Abweichungen in P56:
 - **Gesperrtes Feld in der Demo:** Das Golden hat kein gesperrtes Feld. Die Demo fügt einen eigenen Node „Gesperrt“
   mit `readonly` und `hint` hinzu, damit die Fixture byte-gleich bleibt.
 
+Abweichungen in P59:
+
+- **Fixture setzt `compact` schon:** Das Golden aus thinking-core trägt `compact: true` an 11 Nodes (die vier
+  Abschnitte, `>` an `#…#cond`, `Standard (??)` an `#…#timeout`, `#const:LIMIT`, `#var:text` und die drei
+  Text-Ausdrücke). `compact.html` setzt deshalb beim Laden nichts, sondern zeigt die Fixture, wie sie ist, und fügt nur
+  einen eigenen Node `NICHT` hinzu (Fixture byte-gleich); ein Schalter nimmt `compact` zum Vergleich weg. Folge: Auch
+  `index.html` und `readonly.html` (P56, P57) zeigen diese Nodes jetzt kompakt; ihre Tests bleiben grün.
+- **Budget `export` 6 → 7 kB wie geplant:** erst mit dem Review (Titel mittig zwischen den Spalten, Breite der
+  Spalten wie im DOM) überschritten, 6,11 kB gzip (vorher 5,84). IIFE gesamt 84,81 kB (vorher 84,48), bleibt bei 85 kB.
+- **Schema:** `compact` steht nicht in `schema/flowit.schema.json` (`BlueprintNodeData` erlaubt weitere Schlüssel, das
+  Laden ist also nicht betroffen); die Datei gehört nicht zu P59, Beschreibung bei Gelegenheit (P60) nachtragen.
+- **Test der Anker-Schätzung in `layered.test.ts`** statt in einem neuen `document.test.ts`, das P58 anlegt.
+
 ---
 
 ## 8. Ausblick (nicht geplant)

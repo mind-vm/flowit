@@ -339,6 +339,33 @@ describe('Kommentar-Rahmen und Reroute', () => {
     expect(hit).toBe(false);
   });
 
+  it('layoutInput: kompakter Blueprint-Node ohne Kopf (Anker und Groesse, FL-96)', () => {
+    const pins = [
+      { id: 'exec', kind: 'target', dataType: 'exec' },
+      { id: 'a', kind: 'target', dataType: 'number' },
+      { id: 'then', kind: 'source', dataType: 'exec' },
+      { id: 'out', kind: 'source', dataType: 'boolean' },
+    ];
+    const bp = (id: string, data: Record<string, unknown>) => ({
+      id,
+      type: 'blueprint',
+      position: { x: 0, y: 0 },
+      data: { title: '>', pins, ...data },
+    });
+    const r = layoutInput([bp('voll', { subtitle: 'x' }), bp('k', { compact: true })], []);
+    const [voll, k] = r.nodes;
+    // Exec-Pin in Zeile 0: mit Kopf 44 + Untertitel 14 + 15, kompakt nur der Koerper-Abstand 8 + 15.
+    expect(voll?.anchor).toBe(73);
+    expect(k?.anchor).toBe(23);
+    expect(voll?.height).toBe(44 + 14 + 2 * 30 + 12);
+    expect(k?.height).toBe(16 + 2 * 30);
+    expect(k?.width).toBeLessThan(voll?.width ?? 0);
+    // Nur der Typ `blueprint` kennt compact (Subflow-Nodes und Ports zeichnen ihren Kopf immer).
+    const s = layoutInput([{ ...bp('s', { compact: true }), type: 'subflow' }], []).nodes[0];
+    expect(s?.anchor).toBe(44 + 15);
+    expect(s?.height).toBe(44 + 2 * 30 + 12);
+  });
+
   it('layoutInput: Zugehoerigkeit per Geometrie', () => {
     const mk = (id: string, x: number, y: number, extra = {}) => ({
       id,

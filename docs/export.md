@@ -47,7 +47,8 @@ Ohne das Plugin gibt es sie nicht. Im IIFE heißt die Fabrik `Flowit.plugins.exp
   werden mit „…“ gekürzt. Handles in Handle-Farbe, verbundene gefüllt.
 - **Blueprint-Nodes** (auch `subflow`, `subflow-input`, `subflow-output` des Plugins `subflows`): Kopf in der Node-Farbe
   mit Titel (`data.title`, sonst `data.label`), Pin-Beschriftungen aus den Handle-Definitionen des Node-Typs, Pins in
-  Pinfarbe und Pinform (Kreis, Quadrat, Raute, Exec-Chevron). Icons, Untertitel und Inline-Felder fehlen.
+  Pinfarbe und Pinform (Kreis, Quadrat, Raute, Exec-Chevron). Icons, Untertitel und Inline-Felder fehlen. Kompakte
+  Nodes (`data.compact`) ohne Kopf, mit Rand in der Node-Farbe und dem Titel groß in der Mitte.
 - **Kommentar-Rahmen** (`comment`) hinter allem, mit Kopfzeile und Titel; **Reroute** als Punkt in Pinfarbe.
 - Jedes Element trägt `data-node="<id>"` bzw. `data-edge="<id>"`; Farben, Linien und Schrift stehen als Attribute im
   SVG, es braucht kein Stylesheet. Texte sind Textknoten, Benutzerdaten werden nie als Markup eingefügt.

@@ -29,7 +29,8 @@ const budgets = [
 ];
 
 /** Grenze je Plugin-Datei (FL-56): 6 kB, Blueprint 9 kB; format (dupliziert Blueprint-Kompatibilitaet) 10 kB, layout 7 kB. */
-const pluginMax = (name) => (({ blueprint: 9, format: 10, layout: 7 })[name] ?? 6) * kB;
+// export 7 kB: P59 (2026-12-20), kompakte Nodes im Export (FL-96, plan-etappe6 Kap. 5) bei 6,11 kB (vorher 5,84 kB).
+const pluginMax = (name) => (({ blueprint: 9, export: 7, format: 10, layout: 7 })[name] ?? 6) * kB;
 
 let failed = false;
 const line = (ok, label, size, max) => {

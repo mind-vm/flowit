@@ -136,6 +136,25 @@ describe('applyChanges: Nodes und Edges', () => {
     expect(set?.changes.filter((c) => c.type === 'edge.remove')).toHaveLength(2);
   });
 
+  it('Kaskade folgt edge.update frueher in derselben Liste (Undo von Einfuegen auf einer Edge)', () => {
+    const store = setup();
+    const set = applyChanges(store, [
+      { type: 'edge.update', id: 'e1', patch: { target: 'c' }, prev: {} },
+      { type: 'node.remove', id: 'b', prev: node('b') },
+    ]);
+    expect(store.edges.get('e1')?.ends.peek()).toMatchObject({ source: 'a', target: 'c' });
+    expect(set?.changes.filter((c) => c.type === 'edge.remove').map((c) => c.id)).not.toContain(
+      'e1',
+    );
+    // umgekehrt: eine Edge, die auf den Node umgehaengt wird, faellt mit ihm
+    const store2 = setup();
+    applyChanges(store2, [
+      { type: 'edge.update', id: 'e1', patch: { target: 'c' }, prev: {} },
+      { type: 'node.remove', id: 'c', prev: node('c') },
+    ]);
+    expect(store2.edges.has('e1')).toBe(false);
+  });
+
   it('Self-Loop wird sauber entfernt', () => {
     const store = setup();
     applyChanges(store, [{ type: 'edge.add', edge: edge('loop', 'a', 'a') }]);

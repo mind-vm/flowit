@@ -145,14 +145,30 @@ function expandCascade(store: Store, changes: FlowChange[]): FlowChange[] {
       else orphans.set(p, [id]);
     }
   }
+  // Enden, die ein frueheres `edge.update` derselben Liste umhaengt (Undo von „Einfuegen auf einer Edge“: die Edge
+  // geht erst zurueck, dann faellt der Node). Ohne das wuerde die Kaskade nach dem Stand vor der Liste loeschen.
+  const moved = new Map<string, { source: string; target: string }>();
   const out: FlowChange[] = [];
   for (const c of changes) {
-    if (c.type === 'node.remove') {
+    if (c.type === 'edge.update' && (c.patch.source || c.patch.target)) {
+      const es = store.edges.get(c.id);
+      const cur = moved.get(c.id) ?? (es ? es.ends.peek() : undefined);
+      if (cur)
+        moved.set(c.id, {
+          source: c.patch.source || cur.source,
+          target: c.patch.target || cur.target,
+        });
+    } else if (c.type === 'node.remove') {
       for (const kid of orphans.get(c.id) ?? []) {
         out.push({ type: 'node.update', id: kid, patch: { parentId: undefined }, prev: {} });
       }
-      for (const eid of store.edgesByNode.get(c.id) ?? []) {
+      const ids = new Set(store.edgesByNode.get(c.id) ?? []);
+      for (const [eid, ends] of moved)
+        if (ends.source === c.id || ends.target === c.id) ids.add(eid);
+      for (const eid of ids) {
         const es = store.edges.get(eid);
+        const ends = moved.get(eid);
+        if (ends && ends.source !== c.id && ends.target !== c.id) continue;
         if (es && !removedEdges.has(eid)) {
           removedEdges.add(eid);
           out.push({ type: 'edge.remove', id: eid, prev: readEdge(es) });

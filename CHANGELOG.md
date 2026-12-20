@@ -13,6 +13,16 @@ Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workfl
   Elemente mit `flowit-edge-label-interactive` bekommen Zeigerereignisse, ohne Pan, Auswahl oder Tastenkürzel
   auszulösen. Der Export zeichnet `exportSVG` am Labelpunkt. Demo `examples/edge-labels`. Ohne `label` am Typ bleibt alles
   wie bisher.
+- **Plugin `edge-actions` (P69):** Knöpfe am Labelpunkt der Kante unter dem Zeiger bzw. der ausgewählten Kante; „+“ löst
+  `edgeinsert` aus, `flow.insertOnEdge(edgeId, node)` schaltet einen Node in die Kante (Kante behält ID und `data`,
+  zweite Kante zum alten Ziel, ein Undo-Schritt, Handles nach `dataType`). Mit `blueprint({ palette })` öffnet die Palette
+  ihr Suchmenü am Labelpunkt. „×“ (`remove: true`) entfernt die Kante. Web Component: Token `edge-actions`, Event
+  `flowit:edgeinsert`. Demo `examples/edge-actions`.
+
+### Behoben
+- **Kaskade beim Entfernen eines Nodes** folgt jetzt `edge.update` früher im selben ChangeSet: Eine Kante, die vorher
+  von diesem Node weg umgehängt wird, bleibt erhalten (vorher wurde sie mitgelöscht, z. B. beim Undo von „Node auf der
+  Kante einfügen“ oder vom Umhängen über die Blueprint-Palette).
 
 ## 0.7.0 – 2026-12-20
 

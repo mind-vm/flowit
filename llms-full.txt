@@ -248,6 +248,7 @@ Pointer and selection (positions are in flow coordinates):
 - `paneclick` `{ position, event }`; `panedblclick` `{ position, event }`
 - `contextmenu` `{ target: 'node'|'edge'|'pane', id?, position, event }`
 - `nodemouseenter`, `nodemouseleave`, `edgemouseenter`, `edgemouseleave`: `{ id, event }` (transient, not for touch)
+- `edgeinsert`: `{ edge, position, event }`, button "insert step" of plugin `edge-actions`; `position` = label point (flow coordinates)
 - `selectionchange` `{ nodes: string[], edges: string[] }`
 
 Document:
@@ -298,7 +299,7 @@ trigger filters in brackets (they need eval); attach a plain `addEventListener` 
 
 Install: `createFlow(el, { plugins: [p1, p2] })` or `flow.use(p)` (returns uninstall). IIFE: `Flowit.plugins.<camelName>.<factory>()`;
 ESM: named exports. Web component: tokens in `plugins="..."` (kebab-case, options in `<script type="application/json" data-plugin-options>{"minimap":{"position":"top-right"}}</script>`).
-Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu node-resizer status layout routing export subflows runner engine`, plus attribute `blueprint`
+Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu edge-actions node-resizer status layout routing export subflows runner engine`, plus attribute `blueprint`
 (blueprint options such as `palette` as JSON under `blueprint` in `data-plugin-options`). `runner` implies `status`, and `engine` for transport `local`.
 Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `context-menu`. Functions (subflow resolver, engine node types) go through element properties (section 9).
 
@@ -309,6 +310,17 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
 - `helper-lines`: `helperLines({ tolerance })`: alignment guides and snapping while dragging.
 - `node-toolbar`: `nodeToolbar({ render(el, node, ctx), position: 'top', align: 'center', offset: 8, visible: 'single'|'selected'|'always', filter, label })`
   (helper `toolbarButton({ label, icon, onClick, danger })`): action bar at a node. `render` is required.
+- `edge-actions`: `edgeActions({ insert: true, remove: false, filter(edge), hideDelay: 300 })`: buttons at the label point of the edge under
+  the pointer or of the only selected edge (below the label if it has one; not in read-only mode; hidden with the labels at LOD
+  `simple`/`far`). "+" emits `edgeinsert { edge, position, event }` (`position` = label point); the host creates the node with
+  `flow.insertOnEdge(edgeId, node, { targetHandle, sourceHandle })` (added to the flow by the plugin; also on the plugin object):
+  the edge then ends at the new node (keeps ID, `data`, status), a second edge leads from it to the old target (same `type`,
+  `markerEnd`, `animated`); one ChangeSet, one undo step. Handles default to the first input with the `dataType` of the source
+  handle (else the first input) and the first output with the `dataType` of the target handle; without `position` the node is
+  centered on the label point. Returns the ID of the second edge, `null` if nothing changed. With `blueprint({ palette })` the
+  palette answers `edgeinsert` itself (search menu at the label point, filtered by the source pin, the new node gets both edges):
+  do not also call `insertOnEdge` for blueprint edges. "×" (`remove: true`) removes the edge. Web component: token `edge-actions`,
+  event `flowit:edgeinsert`, `el.flow.insertOnEdge(...)`.
 - `node-resizer`: `nodeResizer({ minWidth: 60, minHeight: 30, maxWidth, maxHeight, visible: 'selected'|'always', resizable(node), limits(node), fitContent: true })`: resize handles. With `fitContent` (default) a node never gets smaller than its content (min-content width, content height at that width); `false` allows overflow.
 - `clipboard({ offset: 24, pasteAtPointer: true, generateId })`: Mod+C/X/V/D; API `copy()`, `cut()`, `paste(pos)`, `duplicate()`, `hasContent()`.
   Pasted data is foreign input: new IDs, only edges between copied nodes.

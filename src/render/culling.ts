@@ -8,9 +8,11 @@
  * - Ohne wirksames Culling (`false`, oder `'auto'` unter der Schwelle) bleibt der Aufbau synchron wie bisher
  *   (ab 500 Nodes in Stuecken).
  * - Nie gecullt: selektierte, fokussierte, gezogene, per `pin()` gepinnte Nodes und der Start einer Verbindung.
+ * - Verborgene Nodes und Edges (FL-106) werden nie gezeigt, auch nicht als Pin; gezeigte werden versteckt.
  */
 
 import { computed, effect, signal, untracked } from '@preact/signals-core';
+import { edgeHidden, nodeHidden } from '../store/store.ts';
 import type { CullingApi, CullingOptions, FlowContext, Rect, SpatialIndex, XY } from '../types.ts';
 
 export const DEFAULT_THRESHOLD = 1000;
@@ -252,12 +254,15 @@ export function mountCulling(ctx: FlowContext): Culling {
     };
   };
 
+  const hiddenN = (id: string) => untracked(() => nodeHidden(store, id));
+  const hiddenE = (id: string) => untracked(() => edgeHidden(store, id));
   const pinnedNodes = (): Set<string> => {
     const out = new Set<string>(store.selectedNodeIds.peek());
     for (const id of pins.keys()) out.add(id);
     if (focusId) out.add(focusId);
     const c = store.connection.peek();
     if (c) out.add(c.from.nodeId);
+    for (const id of out) if (hiddenN(id)) out.delete(id);
     return out;
   };
 
@@ -304,17 +309,36 @@ export function mountCulling(ctx: FlowContext): Culling {
       // Altverhalten: alles gemountet. Bis SYNC_LIMIT Nodes in einem Zug, sonst gestueckelt.
       const budget = ids.length <= SYNC_LIMIT ? Number.POSITIVE_INFINITY : per;
       const missing: string[] = [];
+      const gone: string[] = [];
+      let open = 0;
       for (const id of ids) {
+        if (hiddenN(id)) {
+          if (shownNodes.has(id)) gone.push(id);
+          continue;
+        }
         if (shownNodes.has(id)) continue;
-        if (missing.length >= budget) break;
+        if (missing.length >= budget) {
+          open++;
+          continue;
+        }
         missing.push(id);
       }
+      for (const id of gone) shownNodes.delete(id);
       for (const id of missing) shownNodes.add(id);
+      nodes.hide(gone);
       nodes.show(missing);
-      const eMissing = store.edgeIds.peek().filter((id) => !shownEdges.has(id));
+      const eGone: string[] = [];
+      const eMissing: string[] = [];
+      for (const id of store.edgeIds.peek()) {
+        if (hiddenE(id)) {
+          if (shownEdges.has(id)) eGone.push(id);
+        } else if (!shownEdges.has(id)) eMissing.push(id);
+      }
+      for (const id of eGone) shownEdges.delete(id);
       for (const id of eMissing) shownEdges.add(id);
+      edges.remove(eGone);
       edges.add(eMissing);
-      finish(shownNodes.size < ids.length);
+      finish(open > 0);
       return;
     }
 
@@ -342,13 +366,15 @@ export function mountCulling(ctx: FlowContext): Culling {
       index: edgesIdx,
       view,
       overscan: cfg.overscan,
-      pins: focusEdgeId
-        ? new Set([...store.selectedEdgeIds.peek(), focusEdgeId])
-        : new Set(store.selectedEdgeIds.peek()),
+      pins: new Set(
+        [...store.selectedEdgeIds.peek(), ...(focusEdgeId ? [focusEdgeId] : [])].filter(
+          (id) => !hiddenE(id),
+        ),
+      ),
       prev: shownEdges,
     });
     const eHide = dragging ? [] : ev.hide;
-    const eShow = ev.show.filter((id) => store.edges.has(id));
+    const eShow = ev.show.filter((id) => store.edges.has(id) && !hiddenE(id));
     if (eShow.length > per) pending = true;
     const eAdd = eShow.slice(0, per);
     for (const id of eHide) shownEdges.delete(id);
@@ -365,7 +391,7 @@ export function mountCulling(ctx: FlowContext): Culling {
     const want = nv.show.filter((id) => store.nodes.has(id));
     const seen = new Set(want);
     for (const id of required) {
-      if (!shownNodes.has(id) && !seen.has(id) && store.nodes.has(id)) {
+      if (!shownNodes.has(id) && !seen.has(id) && store.nodes.has(id) && !hiddenN(id)) {
         want.push(id);
         seen.add(id);
       }

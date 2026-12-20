@@ -27,10 +27,12 @@ Minimales Beispiel (zwei Standard-Nodes, eine Kante):
   `position` (linke obere Ecke), `data` (Nutzdaten, hängen vom Typ ab); optional `width`/`height`, `draggable`,
   `deletable`, `connectable`, `zIndex`, `layout` (Hinweise für das Auto-Layout, siehe [layout.md](layout.md)) und
   `parentId` (Id eines `comment`-Rahmens: der Node gehört zu diesem Rahmen, das Auto-Layout ordnet ihn darin an, der
-  Rahmen nimmt ihn beim Ziehen mit; Positionen bleiben absolut. Andere Eltern sind für Gruppen reserviert).
+  Rahmen nimmt ihn beim Ziehen mit; Positionen bleiben absolut. Andere Eltern sind für Gruppen reserviert) und `hidden`
+  (reine Ansicht, FL-106: Node und seine Edges werden nicht gezeichnet, nicht auswählbar, zählen nicht für Fit View,
+  MiniMap, Box-Select, Tab-Reihenfolge und Verbinden; Engines führen ihn aus, das Auto-Layout platziert ihn trotzdem).
 - `edges[]`: `id`, `source`/`target` (Node-IDs) und `sourceHandle`/`targetHandle` (Handle- bzw. Pin-IDs). Standard-Nodes
   haben die Handles `out` (Ausgang) und `in` (Eingang). Optional `type` (`bezier`, `straight`, `step`, `smoothstep`),
-  `label`, `animated`, `markerEnd`, `data`.
+  `label`, `animated`, `markerEnd`, `data`, `reconnectable`, `hidden` (wie bei Nodes).
 - `viewport` ist optional (`x`, `y`, `zoom`). Der Auswahlzustand (`selected`) gehört nicht ins Dokument.
 
 Blueprint-Beispiel (Pins, Inline-Wert, Kategorie-Farbe):

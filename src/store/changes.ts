@@ -99,8 +99,17 @@ const NODE_KEYS = [
   'connectable',
   'layout',
   'parentId',
+  'hidden',
 ] as const;
-const EDGE_KEYS = ['type', 'label', 'animated', 'markerEnd', 'data', 'reconnectable'] as const;
+const EDGE_KEYS = [
+  'type',
+  'label',
+  'animated',
+  'markerEnd',
+  'data',
+  'reconnectable',
+  'hidden',
+] as const;
 const END_KEYS = ['source', 'sourceHandle', 'target', 'targetHandle'] as const;
 
 function indexEdge(store: Store, e: { id: string; source: string; target: string }): void {
@@ -194,6 +203,7 @@ function applyNodeUpdate(store: Store, id: string, patch: NodePatch): FlowChange
     deletable: s.flags.peek().deletable,
     connectable: s.flags.peek().connectable,
     zIndex: s.zIndex.peek(),
+    hidden: s.hidden.peek(),
   };
   for (const k of NODE_KEYS) {
     if (has(k)) (prev as Record<string, unknown>)[k] = curFull[k];
@@ -211,6 +221,7 @@ function applyNodeUpdate(store: Store, id: string, patch: NodePatch): FlowChange
         typeof w === 'number' && typeof h === 'number' ? { width: w, height: h } : null;
     }
     if (has('zIndex')) s.zIndex.value = patch.zIndex ?? 0;
+    if (has('hidden')) s.hidden.value = patch.hidden === true;
     if (has('layout')) {
       if (patch.layout) s.layout = { ...patch.layout };
       else delete s.layout;
@@ -271,7 +282,7 @@ function applyEdgeUpdate(
     if (!Object.hasOwn(patch, k)) continue;
     (prev as Record<string, unknown>)[k] = cur[k];
     const v = patch[k];
-    if (v === undefined) delete next[k];
+    if (v === undefined || (k === 'hidden' && !v)) delete next[k];
     else next[k] = v;
   }
   s.props.value = next as typeof cur;

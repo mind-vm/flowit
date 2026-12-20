@@ -5,7 +5,7 @@
  * Plugins hängen sich an `FlowContext` (context.ts). Folge-PRs ändern `flow.ts` nicht.
  */
 
-import { effect } from '@preact/signals-core';
+import { effect, untracked } from '@preact/signals-core';
 import { createContext } from './context.ts';
 import { createEmitter } from './events.ts';
 import { screenToFlow as toFlow, flowToScreen as toScreen } from './geometry/coords.ts';
@@ -28,10 +28,12 @@ import { fromJSON, toJSON } from './store/serialize.ts';
 import { resolveEstimate, syncIndex } from './store/spatial.ts';
 import {
   createStore,
+  edgeHidden,
   getEdge,
   getEdges,
   getNode,
   getNodes,
+  nodeHidden,
   setSelection as setStoreSelection,
 } from './store/store.ts';
 import type {
@@ -112,7 +114,12 @@ export function createFlow(container: HTMLElement, options: FlowOptions = {}): F
       ),
     applyChanges: apply,
     // `selectionchange` kommt aus dem Effect unten, egal wer die Selektion setzt.
-    setSelection: (s) => void setStoreSelection(store, s),
+    // Verborgenes (FL-106) ist nicht auswaehlbar.
+    setSelection: (s) =>
+      void setStoreSelection(store, {
+        nodes: s.nodes?.filter((id) => !untracked(() => nodeHidden(store, id))),
+        edges: s.edges?.filter((id) => !untracked(() => edgeHidden(store, id))),
+      }),
 
     setViewport: (v, o) => ctx.viewportApi.setViewport(v, o),
     zoomIn: () => ctx.viewportApi.zoomIn(),
@@ -210,6 +217,17 @@ export function createFlow(container: HTMLElement, options: FlowOptions = {}): F
       const ro = store.readonly.value;
       layers.root.classList.toggle('is-readonly', ro);
       layers.root.setAttribute('aria-readonly', String(ro));
+    }),
+  );
+  // Wird Ausgewaehltes verborgen (FL-106), faellt es aus der Auswahl.
+  cleanups.push(
+    effect(() => {
+      const n = store.selectedNodeIds.value;
+      const e = store.selectedEdgeIds.value;
+      const keepN = n.filter((id) => !nodeHidden(store, id));
+      const keepE = e.filter((id) => !edgeHidden(store, id));
+      if (keepN.length !== n.length || keepE.length !== e.length)
+        untracked(() => setStoreSelection(store, { nodes: keepN, edges: keepE }));
     }),
   );
   let lastSel = '';

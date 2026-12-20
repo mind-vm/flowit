@@ -92,7 +92,7 @@ export function reconnectCandidates(ctx: FlowContext, from: HandleRef, near: XY)
   const kind: HandleRef['kind'] = from.kind === 'source' ? 'target' : 'source';
   const out: [number, HandleRef][] = [];
   for (const [nodeId, n] of ctx.store.nodes) {
-    if (nodeId === from.nodeId) continue;
+    if (nodeId === from.nodeId || ctx.visibility.isHidden(nodeId, 'node')) continue;
     const p = n.position.peek();
     for (const hb of handlePoints(ctx, nodeId))
       if (hb.kind === kind)

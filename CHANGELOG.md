@@ -19,6 +19,13 @@ Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workfl
   ihr Suchmenü am Labelpunkt. „×“ (`remove: true`) entfernt die Kante. Web Component: Token `edge-actions`, Event
   `flowit:edgeinsert`. Demo `examples/edge-actions`.
 
+- **`hidden` an Nodes und Edges, `ctx.visibility` (P70, FL-106):** reine Ansicht. Verborgene Nodes und ihre Edges werden
+  nicht gezeichnet, sind nicht auswählbar (eine Auswahl fällt beim Verbergen weg) und zählen nicht für Fit View, MiniMap,
+  Box-Select, Tab-Reihenfolge, Helper Lines, Verbinden, Umhängen und Export. JS- und Go-Engine führen sie aus (Fall
+  `tests/engine-cases/hidden.json`), `layout()` platziert sie weiter. Schema, `toJSON`, Undo und Format-Prüfung kennen das
+  Feld. Plugins verbergen vorübergehend ohne Change mit `ctx.visibility.hide(grund, ids)` / `show(grund)`. Demo
+  `examples/hidden`.
+
 ### Behoben
 - **Kaskade beim Entfernen eines Nodes** folgt jetzt `edge.update` früher im selben ChangeSet: Eine Kante, die vorher
   von diesem Node weg umgehängt wird, bleibt erhalten (vorher wurde sie mitgelöscht, z. B. beim Undo von „Node auf der

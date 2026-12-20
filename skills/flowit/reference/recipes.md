@@ -656,3 +656,30 @@ For a plain "+" button without your own label, use plugin `edgeActions()` and `f
 flow.insertOnEdge(edge.id, node))` instead: it does the same as `insertOn` above in one undo step and picks handles by
 `dataType`. Store what the label shows in `edge.data` (conditions, counts) and change it with `updateEdge`; `update` follows. Run
 status arrives as class `is-status-<status>` on the label element (plugin `status`). Demo: `examples/edge-labels`.
+
+## (p) Hide error paths in a viewer (hidden, ctx.visibility)
+
+```js
+const { createFlow } = Flowit;
+const flow = createFlow(document.getElementById('r-p'), {
+  fitView: true,
+  nodes: [
+    { id: 'check', position: { x: 0, y: 0 }, data: { label: 'Check' } },
+    { id: 'pay', position: { x: 250, y: 0 }, data: { label: 'Pay' } },
+    { id: 'retry', position: { x: 250, y: 120 }, data: { label: 'Retry' }, hidden: true }, // stays in the document
+  ],
+  edges: [
+    { id: 'ok', source: 'check', sourceHandle: 'out', target: 'pay', targetHandle: 'in' },
+    { id: 'err', source: 'check', sourceHandle: 'out', target: 'retry', targetHandle: 'in' }, // hidden with its end
+  ],
+  plugins: [
+    // Temporary filter without a change (no undo, not in toJSON): one reason per filter.
+    { name: 'filter', install(_flow, ctx) { window.recipes.pFilter = ctx.visibility; } },
+  ],
+});
+const showErrors = (on) => flow.updateNode('retry', { hidden: !on }); // a change: undoable, saved
+```
+
+`hidden` is view only: the engines run hidden nodes, `layout()` still places them, and `toJSON` keeps the field. For a
+filter that must not touch the document, call `ctx.visibility.hide('errors', ids)` and `ctx.visibility.show('errors')`
+in a plugin. Demo: `examples/hidden`.

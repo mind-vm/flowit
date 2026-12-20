@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Groessenbudget (FL-24, FL-37), gzip. Laeuft nach `npm run build`.
- * Zusaetzlich (P37): Core-IIFE (32 kB seit P45a; vorher 31 kB, FL-75, und 30 kB, FL-74) und jede Plugin-Datei in dist/plugins/ (6 kB, Blueprint 9 kB).
+ * Zusaetzlich (P37): Core-IIFE (33 kB seit P70, 32 kB seit P45a; vorher 31 kB, FL-75, und 30 kB, FL-74) und jede Plugin-Datei in dist/plugins/ (6 kB, Blueprint 9 kB).
  */
 import { existsSync, readdirSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -23,7 +23,7 @@ const discoverPlugins = () => {
 };
 
 const budgets = [
-  { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 32 * kB }, // P45a, Web Component fuer subflows/runner (vorher 31 kB, FL-75)
+  { label: 'Core-ESM (ohne Plugins)', file: 'size/core.min.js', max: 33 * kB }, // P70: 33 kB (plan-etappe8 Kap. 5), 31,36 kB; P45a, Web Component fuer subflows/runner (vorher 31 kB, FL-75)
   { label: 'IIFE gesamt', file: 'flowit.iife.js', max: 90 * kB }, // P69 (2026-12-20): 90 kB (plan-etappe8 Kap. 5, Frage 3), Plugin edge-actions bei 87,34 kB; P58 (2026-12-20): 87 kB (plan-etappe6 Kap. 5), Rahmen per parentId (FL-95) bei 85,09 kB, mit P59 85,42 kB; 0.6.2: 85 kB (FL-77 Wachstum ok; 0.6.1 lag mit Node 24 bei 83,98 kB); P45a 84 kB (vorher 80 kB, davor 75 kB, FL-76): mit Web Component fuer subflows/runner ca. 80,4 kB
   { label: 'CSS', file: 'flowit.css', max: 8 * kB }, // P56 (2026-12-19): 8 kB, Felder mit Ausgangswert (FL-92) bei 6,94 kB; P59 bringt kompakte Nodes (plan-etappe6 Kap. 5)
 ];
@@ -58,10 +58,10 @@ for (const n of names) {
   }
 }
 line(
-  gzipSync(coreText, { level: 9 }).length <= 32 * kB, // P45a (vorher 31 kB, FL-75)
+  gzipSync(coreText, { level: 9 }).length <= 33 * kB, // P70 (2026-12-20): 33 kB (plan-etappe8 Kap. 5, Frage 3), hidden/visibility bei 32,52 kB; P45a 32 kB (vorher 31 kB, FL-75)
   'Core-IIFE (flowit.core.iife.js, ohne SRI-Tabelle)',
   gzipSync(coreText, { level: 9 }).length,
-  32 * kB,
+  33 * kB,
 );
 console.log(
   `     SRI-Tabelle im Core: ${names.length} Hashes, ${sriBytes} Zeichen (ca. ${(sriBytes / kB).toFixed(1)} kB roh)`,

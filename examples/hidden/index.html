@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Ausblenden</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit – Ausblenden</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          <code>hidden</code> an Nodes und Edges (FL-106): reine Ansicht. Verborgene Nodes und ihre Kanten werden
+          nicht gezeichnet und zählen nicht für Fit View, MiniMap, Box-Select und Auswahl; die Engine führt sie aus.
+          Der Fehlerpfad ist im Dokument verborgen, die technischen Schritte verbirgt ein Plugin vorübergehend
+          (<code>ctx.visibility</code>, kein Change).
+        </p>
+        <div class="btn-list mb-2">
+          <button class="btn" id="errors" type="button" aria-pressed="false">Fehlerpfad zeigen</button>
+          <button class="btn" id="tech" type="button" aria-pressed="true">Technische Schritte zeigen</button>
+          <button class="btn" id="fit" type="button">Fit View</button>
+        </div>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const n = (id, x, y, label, extra) => ({ id, position: { x, y }, data: { label }, ...extra });
+      const e = (id, source, target, extra) => ({
+        id, source, sourceHandle: 'out', target, targetHandle: 'in', markerEnd: 'arrow-closed', type: 'smoothstep', ...extra,
+      });
+      const ERR = ['retry', 'alert'];
+      const TECH = ['log1', 'log2'];
+      // Kleines Plugin: verbirgt die technischen Schritte über ctx.visibility (nicht im Dokument).
+      let vis = null;
+      const tech = { name: 'tech-steps', install(_f, ctx) { vis = ctx.visibility; vis.hide('tech', TECH); return () => vis.show('tech'); } };
+      const flow = createFlow(document.getElementById('canvas'), {
+        fitView: true,
+        nodes: [
+          n('in', 0, 100, 'Rechnung eingegangen'),
+          n('log1', 230, 0, 'Protokoll schreiben'),
+          n('check', 230, 100, 'Prüfen'),
+          n('ok', 470, 100, 'Freigeben'),
+          n('log2', 710, 0, 'Protokoll schreiben'),
+          n('pay', 710, 100, 'Bezahlen'),
+          n('retry', 470, 260, 'Erneut anfragen', { hidden: true }),
+          n('alert', 710, 260, 'Buchhaltung informieren', { hidden: true }),
+        ],
+        edges: [
+          e('in-check', 'in', 'check'),
+          e('in-log1', 'in', 'log1'),
+          e('check-ok', 'check', 'ok', { label: 'ok' }),
+          e('ok-pay', 'ok', 'pay'),
+          e('ok-log2', 'ok', 'log2'),
+          e('check-retry', 'check', 'retry', { label: 'Fehler' }),
+          e('retry-alert', 'retry', 'alert'),
+        ],
+        plugins: [tech, plugins.minimap.minimap(), plugins.boxSelect.boxSelect(), plugins.controls.controls()],
+      });
+      window.flow = flow;
+
+      const toggle = (btn, on) => btn.setAttribute('aria-pressed', String(on));
+      let errors = false;
+      document.getElementById('errors').addEventListener('click', (ev) => {
+        errors = !errors;
+        for (const id of ERR) flow.updateNode(id, { hidden: !errors });
+        toggle(ev.currentTarget, errors);
+      });
+      let techShown = false;
+      document.getElementById('tech').addEventListener('click', (ev) => {
+        techShown = !techShown;
+        if (techShown) vis.show('tech');
+        else vis.hide('tech', TECH);
+        toggle(ev.currentTarget, !techShown);
+      });
+      document.getElementById('fit').addEventListener('click', () => flow.fitView());
+    </script>
+  </body>
+</html>

@@ -253,7 +253,7 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
       if (raw[k] !== undefined && !isNum(raw[k]))
         err(`${p}/${k}`, 'bad-field', `"${k}" must be a number.`);
     }
-    for (const k of ['draggable', 'deletable', 'connectable'] as const) {
+    for (const k of ['draggable', 'deletable', 'connectable', 'hidden'] as const) {
       if (raw[k] !== undefined && typeof raw[k] !== 'boolean') {
         err(`${p}/${k}`, 'bad-field', `"${k}" must be true or false.`);
       }
@@ -342,6 +342,9 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
     }
     if (raw.animated !== undefined && typeof raw.animated !== 'boolean') {
       err(`${p}/animated`, 'bad-field', '"animated" must be true or false.');
+    }
+    if (raw.hidden !== undefined && typeof raw.hidden !== 'boolean') {
+      err(`${p}/hidden`, 'bad-field', '"hidden" must be true or false.');
     }
     if (raw.markerEnd !== undefined && !MARKERS.includes(raw.markerEnd as string)) {
       err(`${p}/markerEnd`, 'bad-field', `"markerEnd" must be one of ${MARKERS.join(', ')}.`);

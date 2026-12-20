@@ -18,7 +18,7 @@ Read this file first. Deeper docs are linked from llms.txt. The task skill is sk
 ## 2. Loading (three ways, all from the same build)
 
 Files in `dist/`: `flowit.css` (styles of core and all plugins), `flowit.iife.js` (everything, ~81 kB gzip),
-`flowit.js` (ESM, plugins as named exports), `flowit.core.iife.js` (core only, <= 32 kB gzip), `plugins/<name>.iife.js`
+`flowit.js` (ESM, plugins as named exports), `flowit.core.iife.js` (core only, <= 33 kB gzip), `plugins/<name>.iife.js`
 (one per plugin), `integrity.json` (SHA-384 per file), `types/` (.d.ts).
 
 1. One file (simplest):
@@ -189,7 +189,10 @@ Format (version 1):
 ```
 Nodes: `id` (unique), `type`, `position` (top-left), `data`; optional `width`, `height`, `draggable`, `deletable`,
 `connectable`, `zIndex`, `layout` (auto-layout hints), `parentId` (id of a `comment` frame: membership, see Layout below;
-positions stay absolute; other parents are reserved for groups). `selected` is not part of the document. `viewport` is optional.
+positions stay absolute; other parents are reserved for groups), `hidden` (view only, FL-106: the node and its edges are not drawn and
+not selectable, and do not count for fitView, minimap, box select, tab order, helper lines or connect targets; engines run it; `layout()`
+still places it). Edges: `hidden` too. Toggle with `updateNode(id, { hidden })` / `updateEdge(id, { hidden })` (a change, undoable).
+`selected` is not part of the document. `viewport` is optional.
 Unknown fields inside `data` are kept. `version` is always the number 1.
 
 JSON Schema (2020-12): https://raw.githubusercontent.com/mind-vm/flowit/main/schema/flowit.schema.json (file `schema/flowit.schema.json`).
@@ -601,6 +604,9 @@ A plugin is `{ name, install(flow, ctx) }`; `install` may return a cleanup funct
 focus in the editor and not in inputs), `viewportApi`, `layers` (`root`, `bg`, `viewport`, `edges`, `nodes`, `edgeLabels`, `overlay`, `ui`, `live`),
 `emit`, `announce(text)`, `measureNode(id)`, `locale`, `t(key)`, `dragExpanders`, `culling`, `nodeType(name)` (registered node type or
 `undefined`, also types registered later; no fallback, no warning), `edgeType(name)` (same for edge types, built-in, `edgeTypes` or `registerEdgeType`).
+`ctx.visibility` (FL-106): `hide(reason, ids)` hides nodes or edges temporarily without a change (no undo, not in `toJSON`; `hide` replaces
+the set of that reason), `show(reason)`, `isHidden(id, kind?)` (document `hidden`, any reason, or an edge with a hidden end). Use it for
+view filters and collapsing; use the `hidden` field when the document should remember it.
 `ctx.culling`: `nodeRect(id)`, indexes `nodes`/`edges` with `query(rect)`, `mounted`, `active`, `pin(id)` (keep mounted), `onMount(cb)`/`onUnmount(cb)`
 (decorate elements that mount later), `suppress` (lod only).
 Rules: ask geometry from `ctx.culling`, never from the DOM (culled nodes have no element). Change the document only with changes

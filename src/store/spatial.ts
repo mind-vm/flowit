@@ -3,11 +3,13 @@
  *
  * Node-Rechteck = gemessene Groesse, sonst `width/height` aus den Node-Daten (steckt im `size`-Signal),
  * sonst `estimatedNodeSize`. Edge-Rechteck = Vereinigung beider Node-Rechtecke plus Rand (Kurvenbauch).
+ * Verborgene Nodes und Edges (FL-106) stehen nicht im Index: Culling, Box-Select, Helper Lines, Routing-Hindernisse,
+ * Verbinden und Export per Bereich sehen sie nicht.
  */
 
 import { effect, untracked } from '@preact/signals-core';
 import type { CullingApi, FlowNode, Rect, Size, Store } from '../types.ts';
-import { readNode } from './store.ts';
+import { edgeHidden, nodeHidden, readNode } from './store.ts';
 
 /** Rand der Edge-Rechtecke in Flow-Pixeln. */
 export const EDGE_MARGIN = 40;
@@ -49,9 +51,15 @@ export function syncIndex(store: Store, culling: CullingApi, estimate: SizeEstim
   const nodeStops = new Map<string, () => void>();
   /** Bekannte Edges mit ihren Endpunkt-Nodes (Endpunkt-Updates, FL-61, setzen `edgeIds` neu). */
   const edgeKnown = new Map<string, [string, string]>();
+  /** Je Edge ein Effect auf ihr eigenes `hidden` und Gruende fuer ihre ID (FL-106). */
+  const edgeStops = new Map<string, () => void>();
 
   const updateEdge = (eid: string): void => {
     const e = store.edges.get(eid);
+    if (e && untracked(() => edgeHidden(store, eid))) {
+      culling.edges.remove(eid);
+      return;
+    }
     const a = e ? rectOf(e.source) : null;
     const b = e ? rectOf(e.target) : null;
     if (!a || !b) return;
@@ -64,12 +72,14 @@ export function syncIndex(store: Store, culling: CullingApi, estimate: SizeEstim
     nodeStops.set(
       id,
       effect(() => {
-        // Abhaengigkeiten: Position und Groesse.
+        // Abhaengigkeiten: Position, Groesse, Sichtbarkeit (FL-106).
         st.position.value;
         st.size.value;
+        const hidden = nodeHidden(store, id);
         untracked(() => {
-          const r = rectOf(id);
+          const r = hidden ? null : rectOf(id);
           if (r) culling.nodes.set(id, r);
+          else culling.nodes.remove(id);
           for (const eid of store.edgesByNode.get(id) ?? []) updateEdge(eid);
         });
       }),
@@ -97,6 +107,8 @@ export function syncIndex(store: Store, culling: CullingApi, estimate: SizeEstim
       for (const id of [...edgeKnown.keys()]) {
         if (keep.has(id)) continue;
         edgeKnown.delete(id);
+        edgeStops.get(id)?.();
+        edgeStops.delete(id);
         culling.edges.remove(id);
       }
       for (const id of ids) {
@@ -105,6 +117,17 @@ export function syncIndex(store: Store, culling: CullingApi, estimate: SizeEstim
         const old = edgeKnown.get(id);
         if (old && old[0] === e.source && old[1] === e.target) continue;
         edgeKnown.set(id, [e.source, e.target]);
+        edgeStops.get(id)?.();
+        let first = true;
+        edgeStops.set(
+          id,
+          effect(() => {
+            e.props.value.hidden;
+            store.veiled.value.has(id);
+            if (first) first = false;
+            else untracked(() => updateEdge(id));
+          }),
+        );
         updateEdge(id);
       }
     });
@@ -114,7 +137,9 @@ export function syncIndex(store: Store, culling: CullingApi, estimate: SizeEstim
     stopNodes();
     stopEdges();
     for (const stop of nodeStops.values()) stop();
+    for (const stop of edgeStops.values()) stop();
     nodeStops.clear();
+    edgeStops.clear();
     edgeKnown.clear();
   };
 }

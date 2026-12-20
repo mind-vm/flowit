@@ -248,6 +248,7 @@ soweit sie über die Regeln 2 bis 5 sichtbar werden.
 | Datei | Prüft |
 |---|---|
 | `linear.json` | Dataflow linear, Lauf-Eingabe vor Inline-Wert |
+| `hidden.json` | `hidden` an Node und Edge (FL-106) ändert den Lauf nicht (reine Ansicht) |
 | `fan-out.json` | Verzweigung: ein Ausgang, zwei Ziele |
 | `merge.json` | Zusammenführung: Node wartet auf alle Eingänge |
 | `merge-same-handle.json` | mehrere Edges auf einen Eingang ergeben ein Array |

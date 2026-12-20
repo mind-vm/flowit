@@ -112,6 +112,10 @@ export function minimap(options: MinimapOptions = {}): FlowPlugin {
         for (const id of dirty) {
           const st = store.nodes.get(id);
           if (!st) continue;
+          if (ctx.visibility.isHidden(id, 'node')) {
+            items.delete(id);
+            continue;
+          }
           const p = st.position.peek();
           const s = st.size.peek() ?? fallback;
           let color = '';
@@ -168,6 +172,8 @@ export function minimap(options: MinimapOptions = {}): FlowPlugin {
           effect(() => {
             st.position.value;
             st.size.value;
+            st.hidden.value;
+            store.veiled.value.has(id);
             st.selected.value;
             dirty.add(id);
             schedule();

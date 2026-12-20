@@ -14,9 +14,10 @@ const flow = createFlow(container, options);
 | Option | Bedeutung |
 |---|---|
 | `nodes`, `edges`, `viewport` | Startdokument; `viewport` Default `{ x: 0, y: 0, zoom: 1 }` |
-| `nodeTypes` | Node-Typen nach Name (`render`, `update`, `destroy`, `handles`, `className`); `default` ist eingebaut (Titel aus `data.label`, Handles `in` links und `out` rechts) |
+| `nodeTypes` | Node-Typen nach Name (`render`, `update`, `destroy`, `handles`, `className`, `dragHandle`: CSS-Selektor, Ziehen nur an passenden Elementen, FL-108); `default` ist eingebaut (Titel aus `data.label`, Handles `in` links und `out` rechts) |
 | `edgeTypes`, `defaultEdgeType` | Eigene Edge-Types; Default `bezier` (eingebaut: `bezier`, `straight`, `step`, `smoothstep`) |
 | `minZoom`, `maxZoom` | Zoomgrenzen, Default 0.1 und 4 |
+| `translateExtent` | Viewport-Grenze (FL-108): `[[x0, y0], [x1, y1]]` in Flow-Koordinaten oder `'content'` (Rahmen aller sichtbaren Nodes plus halbe Fläche als Rand). Pan, Zoom, Pinch, `fitView` und `setViewport` halten den sichtbaren Ausschnitt darin; ist er größer, steht der Bereich mittig. Default: keine |
 | `snapToGrid` | `[x, y]` in Flow-Pixeln oder `false` |
 | `background` | `'dots'` (Default), `'lines'`, `'cross'`, `false` |
 | `fitView` | `true` oder `FitViewOptions`: beim Start einpassen. Hat der Container beim Erzeugen noch keine Größe (Tabler-CSS lädt, Offcanvas), nach dem Layout `flow.fitView()` aufrufen, siehe `examples/blueprint/` |
@@ -239,6 +240,7 @@ Light DOM, damit Tabler-Styles greifen. Attribute:
 | Attribut | Bedeutung |
 |---|---|
 | `min-zoom`, `max-zoom`, `snap-grid` | wie die Optionen; `snap-grid` als `"20"`, `"20 10"` oder `"off"` |
+| `translate-extent` | `content` oder `"x0 y0 x1 y1"` (Option `translateExtent`) |
 | `background` | `dots` / `lines` / `cross` |
 | `readonly`, `fit-view` | Flags |
 | `blueprint` | Blueprint-Modus; Pin-Typen in einem Script mit `data-pin-types`, weitere Optionen (`palette`, `quickAddKey`, `allowCycles`, `reroute`) unter `blueprint` in `data-plugin-options` |

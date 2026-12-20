@@ -124,6 +124,7 @@ const EVENTS: Record<keyof FlowEventMap, true> = {
 const OBSERVED = [
   'min-zoom',
   'max-zoom',
+  'translate-extent',
   'snap-grid',
   'background',
   'readonly',
@@ -574,6 +575,17 @@ export class FlowitEditorElement extends HTMLElement {
     const max = num(this.getAttribute('max-zoom'));
     if (min !== undefined) opts.minZoom = min;
     if (max !== undefined) opts.maxZoom = max;
+    // `translate-extent="content"` oder `"x0 y0 x1 y1"` (FL-108); anderes = keine Grenze.
+    const te = this.getAttribute('translate-extent')?.trim();
+    if (te === 'content') opts.translateExtent = 'content';
+    else if (te) {
+      const v = te.split(/[\s,]+/).map(Number);
+      if (v.length === 4 && v.every(Number.isFinite))
+        opts.translateExtent = [
+          [v[0] as number, v[1] as number],
+          [v[2] as number, v[3] as number],
+        ];
+    }
     opts.snapToGrid = parseSnap(this.getAttribute('snap-grid'));
     const bg = this.getAttribute('background');
     if (bg !== null) {

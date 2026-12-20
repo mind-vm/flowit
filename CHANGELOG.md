@@ -31,6 +31,10 @@ Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workfl
   (`Visibility.hide(grund, ids, { proxy })`, `store.redirects`), innere bleiben verborgen. API `setCollapsed(id, value?)`,
   `collapsedMembers(id)`. `FlowNode.extent: 'parent'` hält ein Mitglied beim Ziehen im Rahmen (Schema, `toJSON`,
   Format-Prüfung). Demo `examples/frames`.
+- **Viewport-Grenze und Ziehgriff (P72, FL-108):** `translateExtent: [[x0, y0], [x1, y1]] | 'content'` hält Pan, Zoom,
+  Pinch, `fitView` und `setViewport` im Bereich (`'content'`: sichtbare Nodes plus halbe Fläche), Attribut
+  `translate-extent`. `NodeType.dragHandle` (CSS-Selektor): Ziehen nur an passenden Elementen, Tastatur-Verschieben bleibt.
+  Demo `examples/bounds`.
 
 ### Behoben
 - **Kaskade beim Entfernen eines Nodes** folgt jetzt `edge.update` früher im selben ChangeSet: Eine Kante, die vorher

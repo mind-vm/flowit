@@ -18,7 +18,7 @@ Read this file first. Deeper docs are linked from llms.txt. The task skill is sk
 ## 2. Loading (three ways, all from the same build)
 
 Files in `dist/`: `flowit.css` (styles of core and all plugins), `flowit.iife.js` (everything, ~81 kB gzip),
-`flowit.js` (ESM, plugins as named exports), `flowit.core.iife.js` (core only, <= 33 kB gzip), `plugins/<name>.iife.js`
+`flowit.js` (ESM, plugins as named exports), `flowit.core.iife.js` (core only, <= 34 kB gzip), `plugins/<name>.iife.js`
 (one per plugin), `integrity.json` (SHA-384 per file), `types/` (.d.ts).
 
 1. One file (simplest):
@@ -66,7 +66,9 @@ const flow = createFlow(document.getElementById('canvas'), {
 
 Options (all optional): `nodes`, `edges`, `viewport` ({x,y,zoom}, default 0/0/1); `nodeTypes` (by name; `default` is built in:
 title from `data.label`, handles `in` left and `out` right); `edgeTypes`, `defaultEdgeType` (built in: `bezier` default,
-`straight`, `step`, `smoothstep`); `minZoom` (0.1), `maxZoom` (4); `snapToGrid` (`[x, y]` or `false`); `background`
+`straight`, `step`, `smoothstep`); `minZoom` (0.1), `maxZoom` (4); `translateExtent` (FL-108: `[[x0, y0], [x1, y1]]` in flow
+coordinates or `'content'` = bounds of all visible nodes plus half the view as margin; pan, zoom, pinch, `fitView` and
+`setViewport` keep the visible area inside, a smaller area is centered; default none); `snapToGrid` (`[x, y]` or `false`); `background`
 (`'dots'` default, `'lines'`, `'cross'`, `false`); `fitView` (`true` or `{ padding, minZoom, maxZoom, duration, nodes }`);
 `isValidConnection(connection, flow)`; `filterChanges(changes)` (veto/rewrite; `[]` drops all); `deleteKeys`
 (Backspace, Delete); `readonly`; `generateId`; `plugins`; `ariaLabel`, `nodeAriaLabel(node)`; `locale` (`'en'|'de'`,
@@ -160,6 +162,8 @@ createFlow(el, {
 ```
 
 - `NodeType`: `render(node, el, ctx)`, `update?`, `destroy?`, `handles` (array or `(node) => HandleDef[]`), `className`,
+  `dragHandle?` (CSS selector, FL-108: pointer drag starts only on matching elements inside the node; the rest selects but
+  does not move, fields stay usable; keyboard moving stays; style `cursor: grab` on the handle yourself),
   `exportSVG?(node, api)` (draws the node in the SVG/PNG export, section 8.3).
   Without `update`, the element is emptied and `render` runs again.
 - `HandleDef`: `{ id, kind: 'source'|'target', side: 'top'|'right'|'bottom'|'left', dataType?, label?, description?, maxConnections? }`
@@ -634,6 +638,7 @@ Light DOM (Tabler styles apply). Minimal:
 ```
 Attributes:
 - `min-zoom`, `max-zoom`: numbers.
+- `translate-extent`: `content` or `"x0 y0 x1 y1"` (option `translateExtent`).
 - `snap-grid`: `"20"`, `"20 10"` or `"off"`.
 - `background`: `dots`, `lines`, `cross`.
 - `readonly`, `fit-view`: boolean flags (`="false"` turns off).

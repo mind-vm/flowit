@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Schritt auf der Kante einfügen</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit – Schritt auf der Kante einfügen</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Plugin <code>edgeActions({ insert, remove })</code>: Knöpfe an der Kante unter dem Zeiger oder an der
+          ausgewählten Kante. „+“ löst <code>edgeinsert</code> aus; der Host ruft
+          <code>flow.insertOnEdge(edgeId, node)</code> (ein Undo-Schritt). Im Blueprint-Modus öffnet die Palette ihr
+          Suchmenü selbst.
+        </p>
+        <h2 class="h4">Standard</h2>
+        <div class="btn-list mb-2">
+          <button class="btn" id="undo" type="button">Rückgängig</button>
+          <button class="btn" id="ro" type="button">Nur lesen umschalten</button>
+        </div>
+        <div class="flowit-demo-canvas mb-4" id="std"></div>
+        <h2 class="h4">Blueprint</h2>
+        <div class="flowit-demo-canvas" id="bp"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const { edgeActions } = plugins.edgeActions;
+      const { history } = plugins.history;
+
+      // --- Standard: der Host entscheidet, welcher Node eingefügt wird ---
+      const n = (id, x, y, label) => ({ id, position: { x, y }, data: { label } });
+      const e = (id, source, target, extra) => ({
+        id, source, sourceHandle: 'out', target, targetHandle: 'in', markerEnd: 'arrow-closed', type: 'smoothstep', ...extra,
+      });
+      const hs = history();
+      const std = createFlow(document.getElementById('std'), {
+        fitView: true,
+        nodes: [n('a', 0, 60, 'Antrag'), n('b', 320, 0, 'Prüfen'), n('c', 640, 60, 'Freigeben')],
+        edges: [e('e1', 'a', 'b'), e('e2', 'b', 'c', { label: 'ok' })],
+        plugins: [edgeActions({ remove: true }), hs],
+      });
+      let seq = 0;
+      std.on('edgeinsert', ({ edge }) => {
+        std.insertOnEdge(edge.id, { id: `step${++seq}`, type: 'default', data: { label: `Schritt ${seq}` } });
+      });
+      document.getElementById('undo').addEventListener('click', () => hs.undo());
+      let ro = false;
+      document.getElementById('ro').addEventListener('click', () => std.setReadonly((ro = !ro)));
+      window.std = std;
+      window.flow = std;
+      window.stdHistory = hs;
+
+      // --- Blueprint: die Palette antwortet auf edgeinsert ---
+      const { blueprint, definePinType } = plugins.blueprint;
+      const pinTypes = [definePinType({ id: 'exec', label: 'Ausführung' }), definePinType({ id: 'number', label: 'Zahl' })];
+      const inp = (id, dataType, label = '') => ({ id, kind: 'target', side: 'left', dataType, label });
+      const out = (id, dataType, label = '') => ({ id, kind: 'source', side: 'right', dataType, label });
+      const step = (title, color) => ({ title, color, pins: [inp('in', 'exec'), out('next', 'exec')] });
+      const palette = [
+        { id: 'log', title: 'Protokollieren', category: 'Ablauf', data: step('Protokollieren', 'azure') },
+        { id: 'wait', title: 'Warten', category: 'Ablauf', data: step('Warten', 'yellow') },
+        { id: 'num', title: 'Zahl', category: 'Werte', data: { title: 'Zahl', color: 'green', pins: [out('out', 'number', 'Wert')] } },
+      ];
+      const hb = history();
+      const bp = createFlow(document.getElementById('bp'), {
+        fitView: true,
+        nodes: [
+          { id: 'start', type: 'blueprint', position: { x: 0, y: 0 }, data: { title: 'Start', color: 'blue', pins: [out('next', 'exec')] } },
+          { id: 'end', type: 'blueprint', position: { x: 420, y: 0 }, data: { title: 'Ende', color: 'red', pins: [inp('in', 'exec')] } },
+        ],
+        edges: [{ id: 'x1', source: 'start', sourceHandle: 'next', target: 'end', targetHandle: 'in' }],
+        plugins: [blueprint({ pinTypes, palette }), edgeActions(), hb],
+      });
+      window.bp = bp;
+      window.bpHistory = hb;
+    </script>
+  </body>
+</html>

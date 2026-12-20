@@ -1,0 +1,36 @@
+/* flowit: edge-actions (P69) – Knoepfe am Labelpunkt, Optik wie node-toolbar */
+.flowit-edge-actions {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--flowit-node-bg);
+  border: 1px solid var(--flowit-node-border);
+  border-radius: 999px;
+  box-shadow: var(--tblr-shadow, 0 2px 6px rgba(24, 36, 51, 0.12));
+}
+.flowit-edge-actions[hidden] {
+  display: none;
+}
+.flowit-edge-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--flowit-node-color);
+  font: 700 0.875rem/1 var(--flowit-font);
+  cursor: pointer;
+}
+.flowit-edge-action:hover,
+.flowit-edge-action:focus-visible {
+  background: var(--flowit-accent);
+  color: var(--tblr-white, #fff);
+  outline: none;
+}

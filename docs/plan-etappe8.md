@@ -85,7 +85,7 @@ schreibt ein ChangeSet: Node anlegen, Kante auf den neuen Node umhängen, zweite
 | PR | Inhalt | Dateien (Schwerpunkt) | Tests |
 |---|---|---|---|
 | P68 ✅ | Inhalt an Kanten (FL-104): `EdgeType.label`, `edgePath`, interaktive Labels, Export-Hook | `types.ts`, `render/edgeLayer.ts`, `index.ts`, `plugins/export`, `css/edge.css`, Demo `examples/edge-labels` | Unit Edge-Layer (Aufbau, Update, Abbau, Culling), E2E Klick auf Label-Knopf ohne Kantenauswahl, Light/Dark |
-| P69 | Plugin `edge-actions`, `flow.insertOnEdge` | `plugins/edge-actions/`, `flow.ts` (eine Methode), Blueprint-Suchmenü als Ziel | Unit ChangeSet und Undo als ein Schritt, E2E Einfügen Standard und Blueprint |
+| P69 ✅ | Plugin `edge-actions`, `flow.insertOnEdge` | `plugins/edge-actions/`, `flow.ts` (eine Methode), Blueprint-Suchmenü als Ziel | Unit ChangeSet und Undo als ein Schritt, E2E Einfügen Standard und Blueprint |
 | P70 | `hidden` und `ctx.visibility` (FL-106) | `types.ts`, `context.ts`, `store/store.ts`, `store/changes.ts`, `store/serialize.ts`, `render/nodeLayer.ts`, `render/edgeLayer.ts`, `culling`, `minimap`, `box-select`, `helper-lines`, `layout`, `schema/flowit.schema.json` | Unit je Verbraucher, Format-Rundreise, Engine-Fall „verborgener Node läuft“ (JS und Go, nur Test, keine Semantik-Änderung), E2E Anzeige mit ausgeblendetem Fehlerpfad |
 | P71 | Rahmen einklappen, `extent: 'parent'`, `expandParent` (FL-105, FL-107) | `plugins/comment/`, `render/edgeLayer.ts` (Ersatz-Endpunkt), `plugins/layout`, `plugins/export`, `status` (Zusammenfassung) | Unit Ersatz-Endpunkt und Zusammenfassen, E2E Einklappen, Laufstatus im Kopf, Undo |
 | P72 | `translateExtent`, `NodeType.dragHandle` (FL-108) | `types.ts`, `interaction/panzoom.ts`, `interaction/drag.ts` | Unit Begrenzung inkl. `'content'`, E2E Pan an die Grenze, Ziehen nur am Kopf |
@@ -141,3 +141,13 @@ Abweichungen in P68:
 - **Label-Typ wird beim Anlegen der Edge bzw. bei Typwechsel aufgelöst,** nicht reaktiv auf `registerEdgeType`
   (Pfade rechnen dort neu, vorhandene Labels nicht). Steht in `llms-full.txt`.
 - **Keymap:** `.flowit-edge-label-interactive` zählt in `context.ts` wie ein Formularfeld (keine Kürzel bei Fokus).
+
+Abweichungen in P69:
+
+- **`insertOnEdge` kommt vom Plugin** (additiv am Flow wie `setNodeStatus`, dazu am Plugin-Objekt), nicht aus `flow.ts`:
+  So bleibt der Kern unverändert (Regel „neue Features hängen sich an Verträge“).
+- **Leiste im Label-Layer** statt im `ui`-Layer: folgt Pan und Zoom ohne Listener, LOD blendet sie mit den Labels aus,
+  Zeiger und Tasten wie interaktiver Label-Inhalt (FL-104).
+- **Nebenbefund behoben (Kern, `store/changes.ts`):** Die Kaskade von `node.remove` las die Kanten des Nodes vom Stand vor
+  dem ChangeSet. Ein früheres `edge.update` derselben Liste (Undo von „Einfügen“: Kante zurück, dann Node weg) löschte
+  die Kante mit. Test in `store.test.ts`.

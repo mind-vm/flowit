@@ -652,5 +652,7 @@ const insertOn = (flow, id) => {
 };
 ```
 
-Store what the label shows in `edge.data` (conditions, counts) and change it with `updateEdge`; `update` follows. Run
+For a plain "+" button without your own label, use plugin `edgeActions()` and `flow.on('edgeinsert', ({ edge }) =>
+flow.insertOnEdge(edge.id, node))` instead: it does the same as `insertOn` above in one undo step and picks handles by
+`dataType`. Store what the label shows in `edge.data` (conditions, counts) and change it with `updateEdge`; `update` follows. Run
 status arrives as class `is-status-<status>` on the label element (plugin `status`). Demo: `examples/edge-labels`.

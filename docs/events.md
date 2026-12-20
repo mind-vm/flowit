@@ -24,6 +24,7 @@ Alle Events sind **additiv**: ein Listener ändert nichts am Verhalten, außer b
 | `contextmenu` | Rechtsklick/Langdruck auf Node, Edge oder Fläche | `{ target, id?, position, event }` | nein | nein |
 | `nodemouseenter`, `nodemouseleave` | Zeiger betritt/verlässt einen Node (Handles zählen dazu) | `{ id, event }` | ja (je Wechsel) | nein |
 | `edgemouseenter`, `edgemouseleave` | Zeiger betritt/verlässt eine Edge | `{ id, event }` | ja (je Wechsel) | nein |
+| `edgeinsert` | Knopf „Schritt einfügen“ (Plugin `edge-actions`) | `{ edge, position, event }`, `position` = Labelpunkt | nein | nein |
 | `selectionchange` | Auswahl hat sich geändert | `{ nodes, edges }` (IDs) | nein | nein |
 
 `position` ist immer in Flow-Koordinaten. Hover kommt per Delegation (`pointerover`/`pointerout` am Layer), nicht für

@@ -149,7 +149,13 @@ export function installPalette(
     return { rem, fontSize, ...(measure ? { measure } : {}) };
   };
 
-  const create = (hit: PaletteHit, ref: HandleRef | undefined, at: XY, rc?: Regrab) => {
+  const create = (
+    hit: PaletteHit,
+    ref: HandleRef | undefined,
+    at: XY,
+    rc?: Regrab,
+    ins?: string,
+  ) => {
     const gen = ctx.options.generateId ?? createId;
     const id = gen();
     const tpl = hit.template;
@@ -166,7 +172,32 @@ export function installPalette(
     };
     const changes: FlowChange[] = [{ type: 'node.add', node }];
     let connected = false;
-    if (rc && hit.pinId) {
+    const old = ins ? flow.getEdge(ins) : undefined;
+    if (old && hit.pinId) {
+      // Einfuegen auf einer Edge (P69): die Edge endet am neuen Node, eine zweite fuehrt zum alten Ziel.
+      changes.push({
+        type: 'edge.update',
+        id: old.id,
+        patch: { target: id, targetHandle: hit.pinId },
+        prev: {},
+      });
+      const want = fromOf({ nodeId: old.target, handleId: old.targetHandle, kind: 'target' });
+      const out = (node.data as Partial<BlueprintNodeData>).pins?.find(
+        (q) => q.kind === 'source' && q.dataType === want?.dataType,
+      );
+      if (out)
+        changes.push({
+          type: 'edge.add',
+          edge: {
+            id: gen(),
+            source: id,
+            sourceHandle: out.id,
+            target: old.target,
+            targetHandle: old.targetHandle,
+          },
+        });
+      connected = true;
+    } else if (rc && hit.pinId) {
       // Reconnect: das gezogene Ende kommt an den neuen Node; der Store prueft die Endpunkte (FL-61).
       const prev = flow.getEdge(rc.id);
       if (prev) {
@@ -214,7 +245,7 @@ export function installPalette(
   };
 
   /** Oeffnet das Menue an der Flow-Position `at` (Bildschirmposition `px` relativ zum Root). */
-  const open = (at: XY, ref?: HandleRef, px?: XY, rc?: Regrab) => {
+  const open = (at: XY, ref?: HandleRef, px?: XY, rc?: Regrab, ins?: string) => {
     close();
     if (store.readonly.peek()) return;
     let from: PaletteFrom | undefined;
@@ -272,7 +303,7 @@ export function installPalette(
 
     const pick = (hit: PaletteHit) => {
       close(true);
-      create(hit, ref, at, rc);
+      create(hit, ref, at, rc, ins);
     };
 
     const render = () => {
@@ -406,6 +437,12 @@ export function installPalette(
     open(flow.screenToFlow(p), fixed, p, { id: edge.id, end });
   });
 
+  // Knopf „Schritt einfuegen“ (Plugin edge-actions, P69): Menue am Labelpunkt, gefiltert nach dem Quell-Pin.
+  const offIns = flow.on('edgeinsert', ({ edge, position }) => {
+    const ref: HandleRef = { nodeId: edge.source, handleId: edge.sourceHandle, kind: 'source' };
+    open(position, ref, undefined, undefined, edge.id);
+  });
+
   const offKeys: (() => void)[] = [];
   const key = options.quickAddKey === undefined ? ' ' : options.quickAddKey;
   if (key !== false) {
@@ -429,6 +466,7 @@ export function installPalette(
   const cleanup = (() => {
     offEnd();
     offRc();
+    offIns();
     for (const off of offKeys) off();
     root.removeEventListener('pointermove', onMove);
     close();

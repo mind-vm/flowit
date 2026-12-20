@@ -11,6 +11,7 @@ benannte Exporte. Die Gesamtdemo (`examples/full/`) nutzt alle zusammen.
 | `boxSelect` | `boxSelect({ mode: 'partial' \| 'full' })` | Shift+Drag im Leeren wählt per Rahmen | `comfort-edit` |
 | `helperLines` | `helperLines({ tolerance })` | Ausrichtungslinien und Einrasten beim Verschieben | `comfort-edit` |
 | `nodeToolbar` | `nodeToolbar({ render, position, align, visible, filter })`, `toolbarButton(...)` | Aktionsleiste am Node | `comfort-node` |
+| `edgeActions` | `edgeActions({ insert, remove, filter, hideDelay })`, API `insertOnEdge(edgeId, node, opts?)` (auch am Flow) | Knöpfe an der Kante: „+“ löst `edgeinsert` aus, `insertOnEdge` schaltet einen Node in die Kante (ein Undo-Schritt); im Blueprint-Modus öffnet die Palette ihr Suchmenü am Labelpunkt; „×“ entfernt die Kante | `edge-actions` |
 | `nodeResizer` | `nodeResizer({ minWidth, minHeight, maxWidth, maxHeight, visible, resizable, limits, fitContent })` | Größe per Griff ändern; mit `fitContent` (Default `true`) nie kleiner als der Inhalt | `comfort-node` |
 | `clipboard` | `clipboard({ offset, pasteAtPointer })` | Strg+C/X/V/D; API `copy`, `cut`, `paste(pos)`, `duplicate` | `comfort-menu` |
 | `contextMenu` | `contextMenu({ items, selectOnOpen })` | Kontextmenü für Node, Edge, Fläche | `comfort-menu` |

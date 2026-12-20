@@ -318,6 +318,11 @@ export interface FlowEventMap {
   nodemouseleave: { id: string; event: PointerEvent };
   edgemouseenter: { id: string; event: PointerEvent };
   edgemouseleave: { id: string; event: PointerEvent };
+  /**
+   * Knopf „Schritt einfuegen“ an einer Edge (Plugin `edge-actions`, P69); `position` = Labelpunkt in Flow-Koordinaten.
+   * Der Host legt den Node an (`flow.insertOnEdge`); im Blueprint-Modus oeffnet die Palette ihr Suchmenue selbst.
+   */
+  edgeinsert: { edge: FlowEdge; position: XY; event: MouseEvent | KeyboardEvent };
   /** Einzel-Events aus nicht-transienten `changes` (P35), je Change eines, nach `changes`. */
   nodeadd: { node: FlowNode; origin: ChangeOrigin };
   noderemove: { node: FlowNode; origin: ChangeOrigin };

@@ -48,7 +48,7 @@ go/server/                         Go-Modul github.com/mind-vm/flowit/go/server 
   cmd/flowit-server/               Server: Connect-Dienste, /healthz, -static (SPA-Fallback), h2c
   gen/                             erzeugt (buf)
 web/                               npm-Workspace (eigenes Lockfile)
-  react/                           @mind-vm/flowit-react: Flowit, Provider, Hooks, reactNodeType, streamTransport
+  react/                           @mind-vm/flowit-react: Flowit, Provider, Hooks, reactNodeType, reactEdgeLabel, streamTransport
   app/                             @mind-vm/flowit-app
     src/routes/                    TanStack Router (dateibasiert)
     src/editor/                    Editor, Palette, Inspector, RunPanel, Autospeichern, Plugin-Satz

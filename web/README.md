@@ -13,3 +13,16 @@ npm run check                             # Codegen aktuell, buf lint, tsc, Vite
 ```
 
 Aufbau, Entscheidungen (FL-97..FL-102) und nächste Schritte: [`../docs/plan-etappe7.md`](../docs/plan-etappe7.md).
+
+## Adapter auf einen Blick
+
+- `<Flowit options onReady>`, `<FlowitProvider>`, `useFlow()`; lesen per Event: `useFlowState`, `useSelection`,
+  `useHistoryState`, `useRunnerState`, `useFlowEvent`, `useViewport` (Etappe 8).
+- `reactNodeType(Component, { handles, className, dragHandle, exportSVG })`: Inhalt eines Nodes als Portal. In der
+  Komponente: `useNodeId()`, `useNodeData()`, `useNodeStatus()` (Plugin `status`), `useNodeConnections(id?, { kind,
+  handle })`; ohne `id` gilt der umgebende Node, außerhalb eines Nodes eine ID angeben.
+- `reactEdgeLabel(Component, { exportSVG })` für `EdgeType.label` (FL-104): Inhalt am Labelpunkt als Portal, in der
+  Komponente `useEdgeId()`; bedienbare Elemente brauchen die Klasse `flowit-edge-label-interactive`.
+- Die App nutzt sie im Ablauf-Modus: Bedingung am Pfeil (`ConditionLabel`, Feld „Bedingung“ im Inspector), offene
+  Zweige einer Entscheidung (`useNodeConnections`), „+“ an der Kante (`edgeActions`, `insertOnEdge`), Rahmen
+  einklappen (`comment`), Zoomanzeige (`useViewport`); im Blueprint-Modus `status({ follow: true })`.

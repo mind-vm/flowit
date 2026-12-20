@@ -60,6 +60,51 @@ test.describe('App', () => {
     await expect(page.locator('.flowit-node')).toHaveCount(7);
   });
 
+  test('Ablauf: Bedingungen an Kanten, Schritt auf der Kante einfügen, Rahmen einklappen', async ({
+    page,
+  }) => {
+    await open(page, 'Antragsprüfung');
+    // Bedingungslabel (reactEdgeLabel): Ja/Nein an den Ausgängen der Entscheidung.
+    await expect(page.locator('[data-testid^="condition-"]')).toHaveCount(2);
+    await expect(page.locator('[data-testid^="condition-"]').first()).toHaveText(/Ja|Nein/);
+    const nodes = await page.locator('.flowit-node').count();
+    // Kante e1 (Start -> Prüfen) per Mittelpunkt anklicken: Inspector zeigt die Bedingung, Leiste das „+“.
+    const p = await page.evaluate(() => {
+      const path = document.querySelector<SVGPathElement>(
+        '.flowit-edge[data-id="e1"] .flowit-edge-path',
+      );
+      const m = path?.getScreenCTM();
+      const pt = path?.getPointAtLength(path.getTotalLength() / 2);
+      return pt && m ? { x: pt.x * m.a + m.e, y: pt.y * m.d + m.f } : null;
+    });
+    if (!p) throw new Error('Kante e1 fehlt');
+    await page.mouse.click(p.x, p.y);
+    await page.getByLabel('Bedingung').fill('vollständig');
+    await expect(page.getByTestId('condition-e1')).toHaveText('vollständig');
+    await page.locator('.flowit-edge-actions .is-insert').click();
+    await expect(page.locator('.flowit-node')).toHaveCount(nodes + 1);
+    await expect(page.locator('.flowit-node.is-selected')).toContainText('Aufgabe');
+    await page.getByRole('button', { name: 'Rückgängig' }).click();
+    await expect(page.locator('.flowit-node')).toHaveCount(nodes);
+    // Rahmen um zwei Schritte (Taste c), dann einklappen: die Schritte verschwinden, Kanten enden am Rahmen.
+    await page.locator('.flowit-node[data-id="check"]').click();
+    await page.locator('.flowit-node[data-id="ok"]').click({ modifiers: ['Shift'] });
+    await page.keyboard.press('c');
+    const frame = page.locator('.flowit-node.flowit-comment');
+    await expect(frame).toHaveCount(1);
+    await frame.locator('.flowit-comment-toggle').click();
+    await expect(frame).toHaveClass(/is-collapsed/);
+    await expect(page.locator('.flowit-node[data-id="check"]')).toBeHidden();
+    await expect(page.locator('.flowit-edge[data-id="e1"] .flowit-edge-path')).toHaveAttribute(
+      'd',
+      /./,
+    );
+    await frame.locator('.flowit-comment-toggle').click();
+    await expect(page.locator('.flowit-node[data-id="check"]')).toBeVisible();
+    // Zoomanzeige (useViewport).
+    await expect(page.getByTestId('zoom')).toHaveText(/\d+ %/);
+  });
+
   test('Neuen Flow anlegen, umbenennen, löschen', async ({ page }) => {
     await page.goto('/flows');
     await page.getByRole('button', { name: 'Neuer Flow' }).click();

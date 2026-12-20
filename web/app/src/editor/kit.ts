@@ -6,6 +6,8 @@ import {
   comment,
   contextMenu,
   controls,
+  type EdgeType,
+  edgeActions,
   type Flow,
   type FlowNode,
   type FlowPlugin,
@@ -25,7 +27,13 @@ import {
 } from '@mind-vm/flowit';
 import type { GetCatalogResponse } from '@/gen/flowit/v1/flowit_pb';
 import { connectRunTransport } from '@/lib/runs';
-import { blueprintKit, type PaletteItem, standardNodeTypes, standardPalette } from './kinds';
+import {
+  blueprintKit,
+  type PaletteItem,
+  standardEdgeTypes,
+  standardNodeTypes,
+  standardPalette,
+} from './kinds';
 
 export type Mode = 'standard' | 'blueprint';
 
@@ -68,6 +76,7 @@ export interface EditorKit {
   mode: Mode;
   palette: PaletteItem[];
   nodeTypes: Record<string, NodeType<any>>;
+  edgeTypes: Record<string, EdgeType>;
   plugins: FlowPlugin[];
   history: HistoryPlugin;
   runner: RunnerPlugin | null;
@@ -87,7 +96,12 @@ export function createKit(mode: Mode, catalog: GetCatalogResponse): EditorKit {
       })
     : null;
   const plugins: FlowPlugin[] = [
-    ...(bp ? [blueprint({ pinTypes: bp.pinTypes, palette: bp.templates }), status()] : []),
+    // Lauf verfolgen (FL-108): Der Viewport fuehrt zum laufenden Schritt, bis der Benutzer selbst schiebt.
+    ...(bp
+      ? [blueprint({ pinTypes: bp.pinTypes, palette: bp.templates }), status({ follow: true })]
+      : []),
+    // „+“ an der Kante (P69): Blueprint oeffnet die Palette am Labelpunkt, der Ablauf fuegt eine Aufgabe ein.
+    edgeActions(),
     ...(run ? [run] : []),
     controls({ position: 'bottom-left' }),
     minimap({ position: 'bottom-right', width: 160, height: 110 }),
@@ -154,6 +168,7 @@ export function createKit(mode: Mode, catalog: GetCatalogResponse): EditorKit {
     mode,
     palette: bp ? bp.palette : standardPalette,
     nodeTypes: bp ? {} : standardNodeTypes,
+    edgeTypes: bp ? {} : standardEdgeTypes,
     plugins,
     history: hist,
     runner: run,
@@ -165,4 +180,20 @@ export function createKit(mode: Mode, catalog: GetCatalogResponse): EditorKit {
  * Aenderungen, die gespeichert werden: alle nicht transienten Sets (Drag-Frames kommen am Ende als ein Set). Auswahl
  * ist kein Change (eigenes Event `selectionchange`), Laufstatus auch nicht (Plugin `status`).
  */
+/** „+“ an einer Ablauf-Kante: eine Aufgabe in die Kante schalten (ein Undo-Schritt). */
+export function insertTask(flow: Flow, edgeId: string): string | null {
+  const id = newId('task');
+  const f = flow as Flow & {
+    insertOnEdge?: (edge: string, node: Omit<FlowNode, 'position'>) => string | null;
+  };
+  const added = f.insertOnEdge?.(edgeId, {
+    id,
+    type: 'task',
+    data: { label: 'Aufgabe', note: '' },
+  });
+  if (!added) return null;
+  flow.setSelection({ nodes: [id] });
+  return id;
+}
+
 export const persists = (cs: ChangeSet): boolean => !cs.transient && cs.changes.length > 0;

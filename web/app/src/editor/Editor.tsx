@@ -5,6 +5,7 @@ import {
   useFlow,
   useFlowState,
   useHistoryState,
+  useViewport,
 } from '@mind-vm/flowit-react';
 import { Link } from '@tanstack/react-router';
 import {
@@ -29,7 +30,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import type { Flow, GetCatalogResponse } from '@/gen/flowit/v1/flowit_pb';
 import { MODE_LABEL } from '@/lib/format';
 import { Inspector } from './Inspector';
-import { createKit, type EditorKit, type Mode, persists } from './kit';
+import { createKit, type EditorKit, insertTask, type Mode, persists } from './kit';
 import { addFromPalette, PALETTE_MIME, Palette } from './Palette';
 import { RunPanel } from './RunPanel';
 import { type SaveState, useAutosave } from './useAutosave';
@@ -53,7 +54,8 @@ export function Editor({ record, catalog }: { record: Flow; catalog: GetCatalogR
       nodes: doc.nodes,
       edges: doc.edges,
       nodeTypes: kit.nodeTypes,
-      defaultEdgeType: mode === 'blueprint' ? 'bezier' : 'smoothstep',
+      edgeTypes: kit.edgeTypes,
+      defaultEdgeType: mode === 'blueprint' ? 'bezier' : 'flow',
       snapToGrid: [10, 10],
       background: mode === 'blueprint' ? 'lines' : 'dots',
       minZoom: 0.2,
@@ -69,6 +71,10 @@ export function Editor({ record, catalog }: { record: Flow; catalog: GetCatalogR
     autosave.attach(flow);
     const offs = [
       flow.on('changes', (cs) => persists(cs) && autosave.markDirty()),
+      // Ablauf: „+“ an der Kante fuegt eine Aufgabe ein (Blueprint: Palette, macht das Plugin selbst).
+      flow.on('edgeinsert', ({ edge }) => {
+        if (mode === 'standard') insertTask(flow, edge.id);
+      }),
       flow.on('drop', ({ position, dataTransfer }) => {
         const item = kit.palette.find((p) => p.id === dataTransfer?.getData(PALETTE_MIME));
         if (item) addFromPalette(flow, item, { x: position.x - 80, y: position.y - 30 });
@@ -212,6 +218,7 @@ function EditorBar({
 }) {
   const flow = useFlow();
   const { canUndo, canRedo } = useHistoryState(kit.history);
+  const zoom = Math.round(useViewport(flow).zoom * 100);
   const counts = useFlowState(
     flow,
     (f) => [f.getNodes().length, f.getEdges().length] as const,
@@ -270,7 +277,7 @@ function EditorBar({
         {MODE_LABEL[kit.mode]}
       </Badge>
       <span className="hidden px-2 text-xs whitespace-nowrap text-muted-foreground xl:inline">
-        {counts[0]} Nodes · {counts[1]} Verbindungen
+        {counts[0]} Nodes · {counts[1]} Verbindungen · <span data-testid="zoom">{zoom} %</span>
       </span>
       <div className="ml-auto flex shrink-0 items-center gap-1">
         <SaveBadge state={save} />

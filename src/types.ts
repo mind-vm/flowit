@@ -97,6 +97,10 @@ export interface FlowNode<T = unknown> {
    * `fitView`, Box-Select, MiniMap, Tab-Reihenfolge, Hit-Test und Helper Lines. Engines fuehren ihn aus.
    */
   hidden?: boolean;
+  /**
+   * `'parent'` (FL-105): beim Ziehen im Rahmen `parentId` bleiben (Plugin `comment`). Ohne `parentId` wirkungslos.
+   */
+  extent?: 'parent';
   /** Stapelreihenfolge; hoeher liegt oben. */
   zIndex?: number;
   /** Layout-Hinweise fuer das Auto-Layout (P33). */
@@ -211,6 +215,7 @@ export type NodePatch = Partial<
     | 'layout'
     | 'parentId'
     | 'hidden'
+    | 'extent'
   >
 >;
 
@@ -780,6 +785,8 @@ export interface NodeState {
   parentId?: string;
   /** `FlowNode.hidden` (FL-106); verborgen ist der Node auch, wenn ein Plugin ihn ueber `ctx.visibility` verbirgt. */
   hidden: Signal<boolean>;
+  /** `FlowNode.extent` (FL-105); kein Signal. */
+  extent?: 'parent';
   /** Gemessene Handles (relativ zum Node). */
   handles: Signal<HandleBounds[]>;
 }
@@ -848,6 +855,11 @@ export interface Store {
    * bei jeder Aenderung.
    */
   veiled: Signal<ReadonlySet<string>>;
+  /**
+   * Ersatz-Endpunkte (FL-107): verborgener Node -> sichtbarer Node, an dessen Rand seine Edges enden (eingeklappter
+   * Rahmen). Ketten werden aufgeloest (verschachtelte Rahmen). Neue Map bei jeder Aenderung.
+   */
+  redirects: Signal<ReadonlyMap<string, string>>;
 }
 
 /**
@@ -855,7 +867,11 @@ export interface Store {
  * Node- oder Edge-IDs; `hide` ersetzt die Menge des Grundes, `show` gibt sie frei.
  */
 export interface Visibility {
-  hide(reason: string, ids: Iterable<string>): void;
+  /**
+   * `proxy` (FL-107): Edges zwischen einem dieser Nodes und einem sichtbaren Node bleiben sichtbar und enden am Rand
+   * von `proxy` (Quelle rechts, Ziel links, auf Hoehe der Kopfzeile); Edges innerhalb bleiben verborgen.
+   */
+  hide(reason: string, ids: Iterable<string>, opts?: { proxy?: string }): void;
   show(reason: string): void;
   /** Verborgen per `hidden` im Dokument oder per Grund; Edges auch, wenn ein Endpunkt verborgen ist. */
   isHidden(id: string, kind?: 'node' | 'edge'): boolean;

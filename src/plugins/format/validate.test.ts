@@ -67,6 +67,7 @@ describe('validate', () => {
     ['parent-ref', doc([node('a', { parentId: 'a' })])],
     ['parent-ref', doc([node('a', { parentId: 'b' }), node('b', { parentId: 'a' })])],
     ['bad-field', doc([node('a', { parentId: 3 })])],
+    ['bad-field', doc([node('a', { extent: 'window' })])],
     ['node-id', doc([node('')])],
     ['node-type', doc([node('a', { type: '' })])],
     ['node-position', doc([node('a', { position: { x: 1 } })])],

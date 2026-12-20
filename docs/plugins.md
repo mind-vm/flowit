@@ -19,7 +19,7 @@ benannte Exporte. Die Gesamtdemo (`examples/full/`) nutzt alle zusammen.
 | `blueprint` | `blueprint({ pinTypes, allowCycles, palette, quickAddKey, reroute })` | Exec-/Daten-Pins, Suchmenü, Reroute, [Blueprint](blueprint.md) | `blueprint`, `blueprint-comfort` |
 | `lod` | `lod({ simple, far, hysteresis, color })` | Detailstufen nach Zoom: `simple` (< 0,6) nur Titel, `far` (< 0,3) reine Übersicht | `stress` (`?lod=1`), `full` |
 | `routing` | `routing({ padding, radius, bendPenalty, spread, name, maxObstacles })`, API `refresh()` | Edge-Type `orthogonal`: rechtwinklige Pfade, die Nodes ausweichen, siehe [Routing](routing.md) | `routing` |
-| `comment` | `comment({ colors, defaultColor, key })`, API `createAround(ids, data?)` | Kommentar-Rahmen: gruppiert Nodes optisch und bewegt sie mit; Taste `c` legt einen Rahmen um die Auswahl | `blueprint-comfort`, `full` |
+| `comment` | `comment({ colors, defaultColor, key, collapsible })`, API `createAround(ids, data?)`, `setCollapsed(id, value?)`, `collapsedMembers(id)` | Kommentar-Rahmen: gruppiert Nodes optisch und bewegt sie mit; Taste `c` legt einen Rahmen um die Auswahl; einklappen, `extent: 'parent'` | `blueprint-comfort`, `full`, `frames` |
 | `subflows` | `subflows({ resolve, save, title, rootId, rootTitle, breadcrumb, history, fitView, onError })`, API `enter`, `leave`, `goTo`, `path`, `refresh` | Unter-Flows als eigene Dokumente, Navigation mit Breadcrumb, [Unter-Flows](subflows.md) | `subflows` |
 | `runner` | `runner({ transport, engine, url, control, controlUrl, startUrl, lockWhileRunning, clearOnRun, outputBadge, onMessage })`, API `run`, `step`, `stop`, `state`, `outputs` | Flow ausführen: Laufprotokoll von einer Engine (lokal, SSE, WebSocket) ins Plugin `status`, [Runner](runner.md) | `runner` |
 | `engine` | `createEngine({ nodeTypes, typeOf })` (kein `FlowPlugin`) | JS-Referenz-Engine für `runner`, Dataflow und Controlflow (Exec-Pins), [Runner](runner.md) | `runner` |
@@ -58,6 +58,23 @@ alles geometrisch. Das Löschen eines Rahmens löscht im selben ChangeSet das `p
 beides her). Titel per Doppelklick bearbeiten (Enter übernimmt, Esc verwirft), Farbe über die Punkte
 in der Kopfzeile, Größe über die Eckgriffe. Nur per JavaScript (ESM oder `Flowit.plugins.comment.comment()`), nicht als
 Token der Web Component.
+
+**Einklappen (FL-107).** Der Pfeil im Kopf (Option `collapsible`, Default `true`, auch im Readonly-Modus) setzt
+`data.collapsed: true` am Rahmen (ein Undo-Schritt; API `setCollapsed(id, value?)`). Die Mitglieder werden über
+`ctx.visibility` verborgen (Grund `frame:<id>`), der Rahmen zeigt nur noch seine Kopfzeile mit der Anzahl, die
+gespeicherte Größe bleibt. Kanten zwischen einem Mitglied und einem Node außerhalb bleiben sichtbar und enden am Rahmen
+(Quelle am rechten, Ziel am linken Rand, auf Höhe der Kopfzeile), Kanten innerhalb bleiben verborgen; das Dokument ändert
+sich dabei nur in `data.collapsed`. Mitglieder sind im Rahmen-Modus der `parentId`-Baum (laufend), sonst die Nodes, die beim
+Einklappen ganz im Rahmen liegen (eingefroren bis zum Aufklappen, `collapsedMembers(id)`). Verschachtelte Rahmen klappen
+mit ein, ihre Kanten enden am äußersten eingeklappten Rahmen. Mit dem Plugin `status` fasst der Kopf den Laufstatus der
+Mitglieder zusammen (`error` vor `running`/`queued` vor `warning`; `done`, wenn alle fertig sind). Ziehen des
+eingeklappten Rahmens nimmt die verborgenen Mitglieder mit. Grenzen: Mehrere Kanten zum selben eingeklappten Rahmen
+liegen übereinander (keine Zusammenfassung mit Anzahl); Export und Auto-Layout behandeln Rahmen und Mitglieder wie
+aufgeklappt (verborgene Mitglieder fehlen im Export).
+
+**`extent: 'parent'` (FL-105).** Ein Node mit `parentId` und `extent: 'parent'` bleibt beim Ziehen im Rahmen, unterhalb
+der Kopfzeile; wird der Rahmen mitgezogen, gilt keine Grenze. Wirkt beim Ziehen mit der Maus (DragModifier), nicht bei
+`updateNode` oder Tastatur.
 
 ```js
 const c = plugins.comment.comment({ defaultColor: 'blue' });

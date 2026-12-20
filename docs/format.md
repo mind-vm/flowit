@@ -29,7 +29,9 @@ Minimales Beispiel (zwei Standard-Nodes, eine Kante):
   `parentId` (Id eines `comment`-Rahmens: der Node gehört zu diesem Rahmen, das Auto-Layout ordnet ihn darin an, der
   Rahmen nimmt ihn beim Ziehen mit; Positionen bleiben absolut. Andere Eltern sind für Gruppen reserviert) und `hidden`
   (reine Ansicht, FL-106: Node und seine Edges werden nicht gezeichnet, nicht auswählbar, zählen nicht für Fit View,
-  MiniMap, Box-Select, Tab-Reihenfolge und Verbinden; Engines führen ihn aus, das Auto-Layout platziert ihn trotzdem).
+  MiniMap, Box-Select, Tab-Reihenfolge und Verbinden; Engines führen ihn aus, das Auto-Layout platziert ihn trotzdem) und
+  `extent: 'parent'` (FL-105: beim Ziehen im Rahmen `parentId` bleiben; Plugin `comment`, ohne `parentId` wirkungslos).
+  Am Rahmen selbst steht `data.collapsed: true`, wenn er eingeklappt ist (FL-107).
 - `edges[]`: `id`, `source`/`target` (Node-IDs) und `sourceHandle`/`targetHandle` (Handle- bzw. Pin-IDs). Standard-Nodes
   haben die Handles `out` (Ausgang) und `in` (Eingang). Optional `type` (`bezier`, `straight`, `step`, `smoothstep`),
   `label`, `animated`, `markerEnd`, `data`, `reconnectable`, `hidden` (wie bei Nodes).

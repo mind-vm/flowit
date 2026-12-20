@@ -13,7 +13,7 @@
  * leert sich. Ein eigener Hook ist dafuer nicht noetig.
  */
 
-import { computed, effect, signal, untracked } from '@preact/signals-core';
+import { batch, computed, effect, signal, untracked } from '@preact/signals-core';
 import { type Emitter, emitSingles } from './events.ts';
 import { fitViewport } from './geometry/bounds.ts';
 import { clampZoom, zoomAt } from './geometry/coords.ts';
@@ -70,15 +70,23 @@ export const inFormField = (t: EventTarget | null): boolean =>
 
 /** `ctx.visibility` (FL-106): Gruende je Menge, `store.veiled` ist ihre Vereinigung. */
 function createVisibility(store: Store): Visibility {
-  const reasons = new Map<string, Set<string>>();
+  const reasons = new Map<string, { ids: Set<string>; proxy?: string }>();
   const publish = () => {
     const all = new Set<string>();
-    for (const set of reasons.values()) for (const id of set) all.add(id);
-    store.veiled.value = all;
+    const map = new Map<string, string>();
+    for (const r of reasons.values())
+      for (const id of r.ids) {
+        all.add(id);
+        if (r.proxy && r.proxy !== id) map.set(id, r.proxy);
+      }
+    batch(() => {
+      store.veiled.value = all;
+      if (map.size > 0 || store.redirects.peek().size > 0) store.redirects.value = map;
+    });
   };
   return {
-    hide(reason, ids) {
-      reasons.set(reason, new Set(ids));
+    hide(reason, ids, opts) {
+      reasons.set(reason, { ids: new Set(ids), ...(opts?.proxy ? { proxy: opts.proxy } : {}) });
       publish();
     },
     show(reason) {

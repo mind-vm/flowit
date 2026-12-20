@@ -65,6 +65,7 @@ export function createStore(opts: StoreOptions = {}): Store {
     interaction: signal('idle'),
     readonly: signal(false),
     veiled: signal(new Set<string>()),
+    redirects: signal(new Map<string, string>()),
   };
   if (opts.resolveEdgeType) resolvers.set(store, opts.resolveEdgeType);
   return store;
@@ -95,6 +96,7 @@ export function createNodeState(n: FlowNode): NodeState {
   };
   if (n.layout) st.layout = { ...n.layout };
   if (n.parentId) st.parentId = n.parentId;
+  if (n.extent === 'parent') st.extent = 'parent';
   return st;
 }
 
@@ -121,6 +123,28 @@ function handlePoint(
   if (!hb) return null;
   const p = node.position.value;
   return { x: p.x + hb.x + hb.width / 2, y: p.y + hb.y + hb.height / 2, side: hb.side };
+}
+
+/** Hoehe der Kopfzeile eines Ersatz-Endpunkts (Rahmen, `--flowit-comment-head`), dort enden umgeleitete Edges. */
+const PROXY_HEAD = 32;
+
+/** Handle-Punkt, oder bei umgeleitetem Ende (FL-107) der Rand des Ersatz-Nodes auf Hoehe der Kopfzeile. */
+function endPoint(
+  store: Store,
+  nodeId: string,
+  handleId: string,
+  kind: 'source' | 'target',
+): { x: number; y: number; side: Side } | null {
+  if (store.redirects.value.size === 0) return handlePoint(store.nodes.get(nodeId), handleId, kind);
+  const to = endOf(store, nodeId);
+  if (to === nodeId || to === null) return handlePoint(store.nodes.get(nodeId), handleId, kind);
+  const p = store.nodes.get(to);
+  if (!p) return null;
+  const pos = p.position.value;
+  const size = p.size.value ?? { width: 150, height: 40 };
+  return kind === 'source'
+    ? { x: pos.x + size.width, y: pos.y + PROXY_HEAD / 2, side: 'right' }
+    : { x: pos.x, y: pos.y + PROXY_HEAD / 2, side: 'left' };
 }
 
 /** Endpunkte einer Edge als `Connection` (ohne weitere Felder). */
@@ -153,8 +177,8 @@ export function createEdgeState(e: FlowEdge, store?: Store): EdgeState {
   const path = computed<PathResult | null>(() => {
     if (!store || !resolve) return null;
     const c = ends.value;
-    const s = handlePoint(store.nodes.get(c.source), c.sourceHandle, 'source');
-    const t = handlePoint(store.nodes.get(c.target), c.targetHandle, 'target');
+    const s = endPoint(store, c.source, c.sourceHandle, 'source');
+    const t = endPoint(store, c.target, c.targetHandle, 'target');
     if (!s || !t) return null;
     return resolve(props.value.type).path(
       {
@@ -201,6 +225,7 @@ export function readNode(s: NodeState): FlowNode {
   if (s.layout) n.layout = { ...s.layout };
   if (s.parentId) n.parentId = s.parentId;
   if (s.hidden.peek()) n.hidden = true;
+  if (s.extent) n.extent = s.extent;
   return n;
 }
 
@@ -209,17 +234,33 @@ export function nodeHidden(store: Store, id: string): boolean {
   return store.nodes.get(id)?.hidden.value === true || store.veiled.value.has(id);
 }
 
-/** Edge verborgen (FL-106): selbst, per Grund oder ueber einen verborgenen Endpunkt. Liest Signale. */
+/**
+ * Sichtbarer Endpunkt fuer `id` (FL-107): `id` selbst, wenn sichtbar; sonst der aufgeloeste Ersatz-Endpunkt
+ * (`store.redirects`), sonst `null`. Liest Signale.
+ */
+export function endOf(store: Store, id: string): string | null {
+  const map = store.redirects.value;
+  let cur = id;
+  for (let i = 0; i < 16 && nodeHidden(store, cur); i++) {
+    const next = map.get(cur);
+    if (!next) return null;
+    cur = next;
+  }
+  return nodeHidden(store, cur) ? null : cur;
+}
+
+/**
+ * Edge verborgen (FL-106): selbst, per Grund oder ueber einen verborgenen Endpunkt ohne Ersatz; mit Ersatz-Endpunkten
+ * auch, wenn beide Enden im selben Ersatz landen (Edge innerhalb eines eingeklappten Rahmens). Liest Signale.
+ */
 export function edgeHidden(store: Store, id: string): boolean {
   const e = store.edges.get(id);
   if (!e) return false;
   const c = e.ends.value;
-  return (
-    e.props.value.hidden === true ||
-    store.veiled.value.has(id) ||
-    nodeHidden(store, c.source) ||
-    nodeHidden(store, c.target)
-  );
+  if (e.props.value.hidden === true || store.veiled.value.has(id)) return true;
+  const a = endOf(store, c.source);
+  const b = endOf(store, c.target);
+  return !a || !b || (a === b && (a !== c.source || b !== c.target));
 }
 
 /** Aktuellen Zustand einer Edge als `FlowEdge` lesen. */

@@ -156,6 +156,10 @@
           "default": false,
           "description": "View only: the node and its edges are not drawn and not selectable. Engines run it like any other node."
         },
+        "extent": {
+          "enum": ["parent"],
+          "description": "'parent': while dragging, the node stays inside its parentId frame (below the header). No effect without parentId."
+        },
         "selected": {
           "type": "boolean",
           "description": "Local editor state. Not written by toJSON; ignored on load."

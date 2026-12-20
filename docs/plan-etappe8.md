@@ -163,3 +163,23 @@ Abweichungen in P70:
 - **Umsetzung über Index und Culling:** Verborgene Nodes und Edges stehen nicht im Spatial Index (Box-Select, Helper
   Lines, Verbinden, Routing, Export per Bereich), das Culling zeigt sie nie (auch ohne wirksames Culling), MiniMap,
   `fitView`, Tab-Navigation und Umhängen prüfen `isHidden`.
+
+Abweichungen in P71:
+
+- **Kein `expandParent`:** Den Rahmen beim Ziehen eines Mitglieds mitwachsen zu lassen bräuchte eine zweite Änderung im
+  selben ChangeSet des Drags (sonst zwei Undo-Schritte); dafür fehlt ein Erweiterungspunkt in `drag.ts`. Verschoben, bis
+  ein Workflow-Fall es braucht; `extent: 'parent'` deckt „bleibt im Rahmen“ ab.
+- **Ersatz-Endpunkt im Store statt in der Kantenschicht:** `Visibility.hide(grund, ids, { proxy })` füllt
+  `store.redirects`; Pfad (`store.ts`), Index (`spatial.ts`) und `edgeHidden` lösen die Kette auf. So folgen Culling,
+  MiniMap, Hit-Test und Labels ohne eigene Logik. Die Kante selbst bleibt unverändert.
+- **Keine Zusammenfassung paralleler Kanten mit Anzahl:** Mehrere Kanten zum selben eingeklappten Rahmen liegen
+  übereinander. Die Anzahl der verborgenen Mitglieder steht im Kopf.
+- **Export und Layout unverändert:** Der Export lässt verborgene Mitglieder weg und zeichnet den Rahmen in voller Größe;
+  `layout()` ordnet Mitglieder weiter an (wie bei `hidden`, FL-106). Kanten zum eingeklappten Rahmen fehlen im Export.
+- **Eingeklappter Rahmen behält seine Größe:** Die Messung schreibt die DOM-Größe ins Dokument; deshalb bleibt die Box und
+  nur die Kopfzeile ist sichtbar (CSS), Griffe und Rand sind aus.
+- **Geometrische Mitglieder sind eingefroren:** Ohne `parentId` gilt der Inhalt beim Einklappen; ein später unter den
+  eingeklappten Rahmen gezogener Node bleibt sichtbar und geht beim Ziehen nicht mit.
+- **Status-Zusammenfassung im Plugin `comment`** (über `flow.getStatus` und `statuschange`), keine Änderung am Plugin
+  `status`.
+- **`extent` wirkt nur beim Ziehen mit der Maus** (DragModifier), nicht bei `updateNode` oder Tastatur-Nudge.

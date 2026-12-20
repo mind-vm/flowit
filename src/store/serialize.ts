@@ -70,6 +70,7 @@ function normalizeNode(n: FlowNode): FlowNode {
   if (isObj(n.layout) && Object.keys(n.layout).length > 0) out.layout = { ...n.layout };
   if (isStr(n.parentId)) out.parentId = n.parentId;
   if (n.hidden === true) out.hidden = true;
+  if (n.extent === 'parent') out.extent = 'parent';
   return out;
 }
 

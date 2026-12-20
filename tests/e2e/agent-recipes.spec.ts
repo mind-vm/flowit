@@ -4,7 +4,7 @@ import { docShot, expect, test } from './fixtures';
 test.describe('agent-recipes', () => {
   test('alle Rezepte bauen auf, ohne Konsolenfehler', async ({ page, consoleErrors }) => {
     await page.goto('/examples/agent-recipes/');
-    await expect(page.locator('.flowit')).toHaveCount(15);
+    await expect(page.locator('.flowit')).toHaveCount(16);
     for (const id of [
       '#a-form',
       '#r-b',
@@ -21,6 +21,7 @@ test.describe('agent-recipes', () => {
       '#r-n',
       '#r-o',
       '#r-p',
+      '#r-q',
     ]) {
       await expect(page.locator(`${id} .flowit-node`).first()).toBeVisible();
     }
@@ -274,5 +275,15 @@ test.describe('agent-recipes', () => {
     await limit.fill('10000');
     await expect(page.locator('#n-log')).toHaveText('none');
     expect(consoleErrors).toEqual([]);
+  });
+  test('q: Rahmen eingeklappt, toggleStage klappt auf', async ({ page }) => {
+    await page.goto('/examples/agent-recipes/');
+    const check = page.locator('#r-q .flowit-node[data-id="check"]');
+    await expect(page.locator('#r-q .flowit-node[data-id="stage"]')).toHaveClass(/is-collapsed/);
+    await expect(check).toBeHidden();
+    await page.evaluate(() =>
+      (window as unknown as { recipes: { q: { toggleStage(): void } } }).recipes.q.toggleStage(),
+    );
+    await expect(check).toBeVisible();
   });
 });

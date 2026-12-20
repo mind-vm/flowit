@@ -100,6 +100,7 @@ const NODE_KEYS = [
   'layout',
   'parentId',
   'hidden',
+  'extent',
 ] as const;
 const EDGE_KEYS = [
   'type',
@@ -222,6 +223,10 @@ function applyNodeUpdate(store: Store, id: string, patch: NodePatch): FlowChange
     }
     if (has('zIndex')) s.zIndex.value = patch.zIndex ?? 0;
     if (has('hidden')) s.hidden.value = patch.hidden === true;
+    if (has('extent')) {
+      if (patch.extent === 'parent') s.extent = 'parent';
+      else delete s.extent;
+    }
     if (has('layout')) {
       if (patch.layout) s.layout = { ...patch.layout };
       else delete s.layout;

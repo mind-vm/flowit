@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Rahmen einklappen</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit – Rahmen einklappen</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Rahmen (<code>comment</code>) lassen sich über den Pfeil im Kopf einklappen (FL-107): <code>data.collapsed</code>
+          steht im Dokument und ist ein Undo-Schritt. Die Mitglieder sind verborgen, Kanten nach außen enden am Rahmen,
+          der Kopf zeigt die Anzahl und den Laufstatus der Mitglieder. „Prüfen“ und „Freigeben“ tragen
+          <code>extent: 'parent'</code> und bleiben beim Ziehen im Rahmen „Prüfung“ (FL-105).
+        </p>
+        <div class="btn-list mb-2">
+          <button class="btn" id="run" type="button">Lauf simulieren</button>
+          <button class="btn" id="reset" type="button">Status zurücksetzen</button>
+          <button class="btn" id="undo" type="button">Rückgängig</button>
+          <button class="btn" id="fit" type="button">Fit View</button>
+        </div>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins } = window.Flowit;
+      const n = (id, x, y, label, extra) => ({ id, position: { x, y }, data: { label }, ...extra });
+      const e = (id, source, target, extra) => ({
+        id, source, sourceHandle: 'out', target, targetHandle: 'in', markerEnd: 'arrow-closed', type: 'smoothstep', ...extra,
+      });
+      const frame = (id, x, y, width, height, title, color, extra) => ({
+        id, type: 'comment', position: { x, y }, width, height, zIndex: -1, data: { title, color, ...extra },
+      });
+      const history = plugins.history.history();
+      const comment = plugins.comment.comment();
+      const flow = createFlow(document.getElementById('canvas'), {
+        fitView: true,
+        nodes: [
+          frame('review', 200, -20, 470, 230, 'Prüfung', 'blue'),
+          frame('booking', 720, -20, 470, 230, 'Buchung', 'green', { collapsed: true }),
+          n('in', 0, 80, 'Rechnung eingegangen'),
+          n('check', 230, 80, 'Prüfen', { parentId: 'review', extent: 'parent' }),
+          n('ok', 460, 80, 'Freigeben', { parentId: 'review', extent: 'parent' }),
+          n('post', 750, 80, 'Buchen', { parentId: 'booking' }),
+          n('pay', 980, 80, 'Bezahlen', { parentId: 'booking' }),
+          n('done', 1240, 80, 'Archivieren'),
+        ],
+        edges: [
+          e('in-check', 'in', 'check'),
+          e('check-ok', 'check', 'ok'),
+          e('ok-post', 'ok', 'post'),
+          e('post-pay', 'post', 'pay'),
+          e('pay-done', 'pay', 'done'),
+        ],
+        plugins: [
+          comment,
+          history,
+          plugins.status.status({ edgesFollowNodes: true }),
+          plugins.minimap.minimap(),
+          plugins.controls.controls(),
+        ],
+      });
+      window.flow = flow;
+      window.comment = comment;
+      window.hist = history;
+
+      const steps = ['in', 'check', 'ok', 'post', 'pay', 'done'];
+      let timer = null;
+      document.getElementById('run').addEventListener('click', () => {
+        clearInterval(timer);
+        flow.clearStatus();
+        let i = 0;
+        timer = setInterval(() => {
+          if (i > 0) flow.setNodeStatus(steps[i - 1], 'done');
+          if (i >= steps.length) return clearInterval(timer);
+          flow.setNodeStatus(steps[i], 'running');
+          i++;
+        }, 600);
+      });
+      document.getElementById('reset').addEventListener('click', () => {
+        clearInterval(timer);
+        flow.clearStatus();
+      });
+      document.getElementById('undo').addEventListener('click', () => history.undo());
+      document.getElementById('fit').addEventListener('click', () => flow.fitView());
+    </script>
+  </body>
+</html>

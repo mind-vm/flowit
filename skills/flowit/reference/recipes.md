@@ -607,3 +607,50 @@ flow.on('changes', () => { document.getElementById('n-log').textContent = pendin
 The changed field gets `is-changed`, the node `data-flowit-changed="<count>"`. In this mode a fork's exec output needs no
 `maxConnections`: nothing can be connected. In an editable view a fork with one branch and `maxConnections: 1` would
 have that branch replaced by a new connection (`replaceOnMax`).
+
+## (o) Content on edges: condition, counter, insert button
+
+```js
+const { createFlow, edgePath } = Flowit;
+const condLabel = {
+  render(edge, el, ctx) {
+    const pill = document.createElement('span');
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.textContent = '+';
+    add.setAttribute('aria-label', 'Insert step');
+    add.className = 'flowit-edge-label-interactive'; // gets clicks, starts neither pan nor selection
+    add.addEventListener('click', () => insertOn(ctx.flow, edge.id));
+    el.append(pill, add);
+    this.update(edge, el, ctx);
+  },
+  update(edge, el, ctx) {
+    const [pill, add] = el.children;
+    pill.textContent = edge.data?.cond ?? '';
+    pill.hidden = !edge.data?.cond;
+    add.hidden = ctx.readonly;
+  },
+  // optional, for the export plugin: drawn relative to the label point
+  exportSVG: (edge, api) => api.text(0, 4, edge.data?.cond ?? '', { 'text-anchor': 'middle' }),
+};
+const flow = createFlow(document.getElementById('r-o'), {
+  edgeTypes: { cond: { ...edgePath('smoothstep'), label: condLabel } },
+  fitView: true,
+  nodes: [
+    { id: 'check', position: { x: 0, y: 0 }, data: { label: 'Complete?' } },
+    { id: 'ok', position: { x: 300, y: 0 }, data: { label: 'Approve' } },
+  ],
+  edges: [{ id: 'e1', source: 'check', sourceHandle: 'out', target: 'ok', targetHandle: 'in', type: 'cond', data: { cond: 'yes' } }],
+});
+// Insert a node on an edge: move the end with updateEdge (keeps ID and data), then add the second edge.
+const insertOn = (flow, id) => {
+  const e = flow.getEdge(id);
+  const step = `step${flow.getNodes().length}`;
+  flow.addNodes([{ id: step, position: { x: 150, y: 120 }, data: { label: 'New step' } }]);
+  flow.updateEdge(id, { target: step, targetHandle: 'in' });
+  flow.addEdges([{ id: `${step}-out`, source: step, sourceHandle: 'out', target: e.target, targetHandle: e.targetHandle, type: 'cond' }]);
+};
+```
+
+Store what the label shows in `edge.data` (conditions, counts) and change it with `updateEdge`; `update` follows. Run
+status arrives as class `is-status-<status>` on the label element (plugin `status`). Demo: `examples/edge-labels`.

@@ -2,12 +2,13 @@
  * Edge-Layer: je Edge eine SVG-Gruppe (Hit-Pfad + sichtbarer Pfad); `d` kommt aus `EdgeState.path` (computed).
  * Edge-Types (bezier/straight/step/smoothstep und eigene) loest der Store ueber die Registry auf.
  * Marker (`markerEnd`) liegen je Edge als `<marker>` in der Edge-Gruppe, damit Farbe und Zustand (Hover, Selektion,
- * Decorator-Variablen) per CSS-Vererbung folgen. Labels sind HTML-Elemente in `layers.edgeLabels` (per `textContent`).
+ * Decorator-Variablen) per CSS-Vererbung folgen. Labels sind HTML-Elemente in `layers.edgeLabels` (per `textContent`,
+ * oder mit eigenem Inhalt aus `EdgeType.label`, FL-104).
  */
 
-import { effect, untracked } from '@preact/signals-core';
+import { effect, signal, untracked } from '@preact/signals-core';
 import { readEdge } from '../store/store.ts';
-import type { EdgeState, FlowContext } from '../types.ts';
+import type { EdgeLabelContext, EdgeLabelType, EdgeState, FlowContext } from '../types.ts';
 import type { EdgePort } from './culling.ts';
 import { h, setClass, svg } from './dom.ts';
 
@@ -53,12 +54,67 @@ export function mountEdgeLayer(ctx: FlowContext): EdgeLayer {
       }),
     );
 
+    // Eigener Inhalt (FL-104): Typ beim Anlegen bzw. bei Typwechsel aufloesen (nicht reaktiv auf registerEdgeType).
+    let custom: EdgeLabelType | undefined;
+    let customType: string | undefined;
+    let rendered = false;
+    const own = signal(false);
+    const unmount = () => {
+      own.value = false;
+      if (!custom) return;
+      try {
+        custom.destroy?.(label);
+      } catch (err) {
+        console.error('[flowit] Fehler in EdgeLabelType.destroy', err);
+      }
+      custom = undefined;
+      rendered = false;
+      label.replaceChildren();
+      label.classList.remove('is-custom');
+    };
+    stops.push(unmount);
+    stops.push(
+      effect(() => {
+        const props = state.props.value;
+        const lctx: EdgeLabelContext = {
+          flow: ctx.flow,
+          readonly: store.readonly.value,
+          selected: state.selected.value,
+        };
+        untracked(() => {
+          const name = props.type ?? ctx.options.defaultEdgeType ?? 'bezier';
+          const t = ctx.edgeType(name)?.label;
+          if (t !== custom || name !== customType) {
+            unmount();
+            customType = name;
+            if (!t) return;
+            custom = t;
+            label.classList.add('is-custom');
+            label.textContent = '';
+            own.value = true;
+          } else if (!t) return;
+          const edge = readEdge(state);
+          try {
+            if (rendered && t.update) t.update(edge, label, lctx);
+            else {
+              label.replaceChildren();
+              rendered = true;
+              t.render(edge, label, lctx);
+            }
+          } catch (err) {
+            console.error('[flowit] Fehler in EdgeLabelType', err);
+          }
+        });
+      }),
+    );
+
     stops.push(
       effect(() => {
         const p = state.path.value;
         const text = state.props.value.label;
-        if (p && text !== undefined && text !== '') {
-          label.textContent = text;
+        const mine = own.value;
+        if (p && (mine || (text !== undefined && text !== ''))) {
+          if (!mine) label.textContent = text ?? '';
           label.style.transform = `translate(-50%, -50%) translate(${p.labelX}px, ${p.labelY}px)`;
           label.hidden = false;
         } else {

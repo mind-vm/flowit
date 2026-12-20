@@ -56,6 +56,17 @@ und `nodeRect(id)`; Edge-Types ohne Routing ignorieren es. Node-Typen dürfen `e
 Vektor-Export liefern (Plugin `export`, folgt; `api`: `el(tag, attrs, ...children)`, `text(x, y, content, attrs?)`,
 `token(name)`, `rect`).
 
+Eigener Inhalt am Labelpunkt (Etappe 8, FL-104): `EdgeType.label` mit `render(edge, el, ctx)`, `update?`, `destroy?`
+und `exportSVG?(edge, api)`, aufgebaut wie ein Node-Typ. Den Pfad eines eingebauten Typs liefert `edgePath(name)`:
+`edgeTypes: { cond: { ...edgePath('smoothstep'), label: condLabel } }`. `el` ist das `.flowit-edge-label` mit Klasse
+`is-custom` (ohne Rahmen und Polster) und ist sichtbar, sobald die Edge einen Pfad hat, auch ohne `edge.label`. `ctx`
+liefert `flow`, `readonly` und `selected`; `update` läuft bei Änderungen an `label`, `data`, `animated`, `markerEnd`,
+Auswahl und Nur-Lese-Modus (fehlt es: leeren und `render` erneut). Zeigerereignisse bekommen nur Elemente mit
+`flowit-edge-label-interactive`; sie starten weder Pan noch Auswahl, und die Tastenkürzel (Entf, Enter) greifen nicht,
+solange sie den Fokus haben. Alles andere lässt Klicks zur Edge durch. Status-Klassen und Decorators landen wie bisher
+am Label. `exportSVG` zeichnet relativ zum Labelpunkt; ohne den Hook exportiert `export` den Text aus `edge.label`.
+Demo: `examples/edge-labels`.
+
 ## Flow-Instanz
 
 Lesen: `getNodes()`, `getNode(id)`, `getEdges()`, `getEdge(id)`, `getViewport()`, `getSelection()`.

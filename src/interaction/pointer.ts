@@ -43,7 +43,8 @@ export function createPointerArbiter(layers: FlowLayers): PointerArbiter {
 
   const classify = (t: EventTarget | null): PointerTarget | null => {
     if (!(t instanceof Element) || !root.contains(t)) return null;
-    if (t.closest('.flowit-ui, .flowit-live')) return null;
+    // Interaktiver Label-Inhalt (FL-104) gehoert dem Edge-Type: kein Pan, keine Auswahl, kein Tap.
+    if (t.closest('.flowit-ui, .flowit-live, .flowit-edge-label-interactive')) return null;
     const noPan = t.closest('.nopan') !== null;
     const handle = t.closest<HTMLElement>('.flowit-handle');
     const node = t.closest<HTMLElement>('.flowit-node');

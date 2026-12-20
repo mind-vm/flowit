@@ -3,6 +3,17 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workflow-Editor und -Anzeige zählen.
+
+### Neu
+- **Inhalt an Kanten (P68, FL-104):** `EdgeType.label` (`render`, `update`, `destroy`, `exportSVG`) zeigt eigenen Inhalt
+  am Labelpunkt, auch ohne `edge.label`; `edgePath(name)` liefert den Pfad eines eingebauten Typs zum Kombinieren.
+  Elemente mit `flowit-edge-label-interactive` bekommen Zeigerereignisse, ohne Pan, Auswahl oder Tastenkürzel
+  auszulösen. Der Export zeichnet `exportSVG` am Labelpunkt. Demo `examples/edge-labels`. Ohne `label` am Typ bleibt alles
+  wie bisher.
+
 ## 0.7.0 – 2026-12-20
 
 Etappe 6 (P55..P60): Blueprint-Felder mit Ausgangswert, Änderungsmarke, Sperre und Hinweis; Nur-Lese-Semantik der

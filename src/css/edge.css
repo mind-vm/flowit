@@ -74,6 +74,16 @@
 .flowit-edge-label[hidden] {
   display: none;
 }
+.flowit-edge-label.is-custom {
+  max-width: none;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+.flowit-edge-label-interactive {
+  pointer-events: auto;
+}
 .flowit-edge-label.is-selected {
   border-color: var(--flowit-accent);
   color: var(--flowit-accent);

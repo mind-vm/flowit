@@ -555,7 +555,26 @@ export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement
           'marker-end': mid && `url(#${mid})`,
         }),
       );
-      if (edge.label) {
+      const own = ctx.edgeType(edge.type ?? options.defaultEdgeType ?? 'bezier')?.label?.exportSVG;
+      if (own) {
+        const lb = es.lb;
+        const L = p.label;
+        labels.append(
+          svg(
+            'g',
+            { transform: `translate(${pr.labelX} ${pr.labelY})` },
+            own(edge, {
+              el: svg as SvgExportApi['el'],
+              text: (x, y, s, a) => text(x, y, s, lb.fs, lb.fg, a),
+              token(name) {
+                const k = p.color(L, `var(${name})`);
+                return k && k[1] === 1 ? k[0] : css(L).getPropertyValue(name).trim();
+              },
+              rect: { x: pr.labelX, y: pr.labelY, width: 0, height: 0 },
+            }),
+          ),
+        );
+      } else if (edge.label) {
         const lb = es.lb;
         const f = font(lb);
         const pad = 2 * (lb.pl + lb.bw);

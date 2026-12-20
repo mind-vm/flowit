@@ -269,8 +269,8 @@ Abweichungen in P60:
   thinking-core `workflow/diagram/testdata/rechnungsfreigabe.blueprint.golden.json` (gleiche Daten nach `JSON.parse`),
   aber seit P56 von Biome formatiert: die fünf Arrays `"positions": ["before", "after"]` stehen auf einer Zeile statt auf
   vier (`cmp`: erster Unterschied Byte 1967, Zeile 72). `biome format` des Goldens ergibt genau die Fixture. P60 ersetzt
-  die Fixture nicht (sie fiele sonst durch `biome check`); offen, ob die Datei von Biome ausgenommen und byte-gleich
-  kopiert oder `SOURCE` („byte-identical“) berichtigt wird.
+  die Fixture nicht (sie fiele sonst durch `biome check`). Entscheidung: `SOURCE` sagt jetzt „JSON-identical“ statt
+  „byte-identical“ (geprüft gegen thinking-core main 9923651; das Golden ist seit #179 unverändert).
 - **Schema:** `compact` in `BlueprintNodeData` beschrieben (aus P59); dazu die Texte von `BlueprintNodeData`, `title`,
   `subtitle`, `icon`, `BlueprintColor` (Rand bei `compact`) und `CommentData` (Rahmen-Drag im Rahmen-Modus, aus P58).
   **Zusätzlich:** Das Schema lehnte die Fixture ab (69 Fehler mit Ajv 2020: `description` am Pin, `initial` und `src`

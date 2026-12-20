@@ -258,6 +258,8 @@ export function validate(json: unknown, opts: ValidateOptions = {}): ValidationR
         err(`${p}/${k}`, 'bad-field', `"${k}" must be true or false.`);
       }
     }
+    if (raw.extent !== undefined && raw.extent !== 'parent')
+      err(`${p}/extent`, 'bad-field', '"extent" must be "parent".');
     if (raw.layout !== undefined) layoutHints(`${p}/layout`, raw.layout, id);
     if (raw.parentId !== undefined) {
       if (!isStr(raw.parentId)) err(`${p}/parentId`, 'bad-field', '"parentId" must be a node id.');

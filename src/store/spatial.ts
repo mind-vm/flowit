@@ -9,7 +9,7 @@
 
 import { effect, untracked } from '@preact/signals-core';
 import type { CullingApi, FlowNode, Rect, Size, Store } from '../types.ts';
-import { edgeHidden, nodeHidden, readNode } from './store.ts';
+import { edgeHidden, endOf, nodeHidden, readNode } from './store.ts';
 
 /** Rand der Edge-Rechtecke in Flow-Pixeln. */
 export const EDGE_MARGIN = 40;
@@ -60,8 +60,9 @@ export function syncIndex(store: Store, culling: CullingApi, estimate: SizeEstim
       culling.edges.remove(eid);
       return;
     }
-    const a = e ? rectOf(e.source) : null;
-    const b = e ? rectOf(e.target) : null;
+    // Umgeleitete Enden (FL-107): Rechteck des Ersatz-Nodes.
+    const a = e ? rectOf(untracked(() => endOf(store, e.source)) ?? e.source) : null;
+    const b = e ? rectOf(untracked(() => endOf(store, e.target)) ?? e.target) : null;
     if (!a || !b) return;
     culling.edges.set(eid, unionRect(a, b, EDGE_MARGIN));
   };
@@ -124,6 +125,7 @@ export function syncIndex(store: Store, culling: CullingApi, estimate: SizeEstim
           effect(() => {
             e.props.value.hidden;
             store.veiled.value.has(id);
+            store.redirects.value;
             if (first) first = false;
             else untracked(() => updateEdge(id));
           }),

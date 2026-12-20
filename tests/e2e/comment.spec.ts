@@ -398,10 +398,11 @@ test('Kommentar-Rahmen verschiebt Inhalt bei aktivem Culling, Teil der Nodes auÃ
     'Object.fromEntries(flow.getNodes().map((n) => [n.id, n.position]))',
   );
   const head = await box(page.locator('#sb .flowit-node[data-id="f"] .flowit-comment-head'));
-  await page.mouse.move(head.x + 30, head.y + head.height / 2);
+  // Links im Kopf liegt der Pfeil zum Einklappen (startet keinen Drag): am Titel greifen.
+  await page.mouse.move(head.x + 80, head.y + head.height / 2);
   await page.mouse.down();
-  await page.mouse.move(head.x + 70, head.y + 30, { steps: 5 });
-  await page.mouse.move(head.x + 130, head.y + 70, { steps: 5 });
+  await page.mouse.move(head.x + 120, head.y + 30, { steps: 5 });
+  await page.mouse.move(head.x + 180, head.y + 70, { steps: 5 });
   await page.mouse.up();
   const after = await sb<Record<string, XY>>(
     page,

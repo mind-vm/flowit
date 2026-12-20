@@ -683,3 +683,34 @@ const showErrors = (on) => flow.updateNode('retry', { hidden: !on }); // a chang
 `hidden` is view only: the engines run hidden nodes, `layout()` still places them, and `toJSON` keeps the field. For a
 filter that must not touch the document, call `ctx.visibility.hide('errors', ids)` and `ctx.visibility.show('errors')`
 in a plugin. Demo: `examples/hidden`.
+
+## (q) Collapsible stages in a workflow (comment frames, extent: 'parent')
+
+```js
+const { createFlow, plugins } = Flowit;
+const frames = plugins.comment.comment(); // arrow in the frame header; collapsed state lives in data.collapsed
+const flow = createFlow(document.getElementById('r-q'), {
+  fitView: true,
+  nodes: [
+    { id: 'stage', type: 'comment', position: { x: 180, y: -40 }, width: 440, height: 140, zIndex: -1,
+      data: { title: 'Review', color: 'blue', collapsed: true } }, // starts collapsed
+    { id: 'in', position: { x: 0, y: 40 }, data: { label: 'Start' } },
+    { id: 'check', position: { x: 200, y: 40 }, data: { label: 'Check' }, parentId: 'stage', extent: 'parent' },
+    { id: 'ok', position: { x: 440, y: 40 }, data: { label: 'Approve' }, parentId: 'stage', extent: 'parent' },
+    { id: 'pay', position: { x: 680, y: 40 }, data: { label: 'Pay' } },
+  ],
+  edges: [
+    { id: 'e1', source: 'in', sourceHandle: 'out', target: 'check', targetHandle: 'in' }, // ends at the collapsed frame
+    { id: 'e2', source: 'check', sourceHandle: 'out', target: 'ok', targetHandle: 'in' }, // inside: hidden while collapsed
+    { id: 'e3', source: 'ok', sourceHandle: 'out', target: 'pay', targetHandle: 'in' },
+  ],
+  plugins: [frames, plugins.status.status()],
+});
+const toggleStage = () => frames.setCollapsed('stage'); // one undo step; frames.collapsedMembers('stage') lists the hidden ones
+```
+
+Members are the nodes with `parentId` on the frame (without any `parentId` in the document: the nodes fully inside the
+frame when it collapses). Edges to outside nodes end at the collapsed frame; with plugin `status` the header sums up the
+members' run state. `extent: 'parent'` keeps a member inside its frame while dragging. Do not hide members yourself
+with `hidden` to collapse a frame: that changes the document per node and loses the edges to the frame. Demo:
+`examples/frames`.

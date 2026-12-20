@@ -160,3 +160,85 @@
 .flowit.is-readonly .flowit-comment-colors {
   display: none !important;
 }
+.flowit-comment-toggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-left: -0.375rem;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.flowit-comment-toggle::before {
+  content: "";
+  width: 0;
+  height: 0;
+  border-top: 5px solid currentColor;
+  border-right: 4px solid transparent;
+  border-left: 4px solid transparent;
+  transition: transform 0.12s;
+}
+.flowit-comment-toggle:hover,
+.flowit-comment-toggle:focus-visible {
+  background: rgb(255 255 255 / 0.2);
+}
+.flowit-comment-summary {
+  display: none;
+  flex: none;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  text-align: center;
+  color: var(--flowit-comment-c, var(--flowit-accent));
+  background: #fff;
+  border-radius: 999px;
+}
+.flowit-comment-summary[data-status] {
+  color: #fff;
+  background: var(--_sum);
+}
+.flowit-comment-summary[data-status="running"] {
+  --_sum: var(--flowit-status-running, #206bc4);
+}
+.flowit-comment-summary[data-status="done"] {
+  --_sum: var(--flowit-status-done, #2fb344);
+}
+.flowit-comment-summary[data-status="warning"] {
+  --_sum: var(--flowit-status-warning, #f59f00);
+}
+.flowit-comment-summary[data-status="error"] {
+  --_sum: var(--flowit-status-error, #d63939);
+}
+/* Eingeklappt (FL-107): nur die Kopfzeile, die gespeicherte Groesse bleibt. */
+.flowit-node.flowit-comment.is-collapsed {
+  background: transparent;
+  border-color: transparent;
+}
+.flowit-node.flowit-comment.is-collapsed .flowit-comment-head {
+  border-radius: calc(var(--flowit-node-radius) - 2px);
+  box-shadow: var(--flowit-node-shadow, 0 1px 2px rgb(0 0 0 / 0.15));
+}
+.flowit-node.flowit-comment.is-collapsed.is-selected {
+  box-shadow: none;
+}
+.flowit-node.flowit-comment.is-collapsed.is-selected .flowit-comment-head {
+  box-shadow: 0 0 0 2px var(--flowit-accent);
+}
+.flowit-node.flowit-comment.is-collapsed .flowit-comment-summary {
+  display: inline-block;
+}
+.flowit-node.flowit-comment.is-collapsed .flowit-comment-toggle::before {
+  transform: rotate(-90deg);
+}
+.flowit-node.flowit-comment.is-collapsed .flowit-comment-edge,
+.flowit-node.flowit-comment.is-collapsed .flowit-comment-grip {
+  display: none !important;
+}

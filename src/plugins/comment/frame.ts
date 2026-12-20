@@ -91,3 +91,22 @@ export function frameAround(rects: readonly Rect[], o: FrameAroundOptions = {}):
     height: y1 - y0 + 2 * pad + header,
   };
 }
+
+/**
+ * Laufstatus der Mitglieder eines eingeklappten Rahmens zusammengefasst (FL-107): `error` vor `running` (auch
+ * `queued`) vor `warning`; `done`, wenn alle Mitglieder mit Status `done` oder `skipped` sind; sonst `''`.
+ */
+export function summarize(statuses: readonly string[]): string {
+  let running = false;
+  let warning = false;
+  let finished = 0;
+  for (const s of statuses) {
+    if (s === 'error') return 'error';
+    if (s === 'running' || s === 'queued') running = true;
+    else if (s === 'warning') warning = true;
+    else if (s === 'done' || s === 'skipped') finished++;
+  }
+  if (running) return 'running';
+  if (warning) return 'warning';
+  return statuses.length > 0 && finished === statuses.length ? 'done' : '';
+}

@@ -92,6 +92,9 @@
         <h2 class="h4">(p) Hide error paths in a viewer</h2>
         <div class="flowit-demo-canvas mb-4" id="r-p"></div>
 
+        <h2 class="h4">(q) Collapsible stages in a workflow</h2>
+        <div class="flowit-demo-canvas mb-4" id="r-q"></div>
+
         <h2 class="h4">(l) Web component with subflows and a run</h2>
         <div class="btn-list mb-2"><button id="l-run" type="button" class="btn btn-primary">Run order</button><button id="l-open" type="button" class="btn">Open shipping</button></div>
         <p class="text-secondary">State: <code id="l-log">–</code></p>
@@ -526,6 +529,31 @@
         });
         const showErrors = (on) => flow.updateNode('retry', { hidden: !on }); // a change: undoable, saved
         window.recipes.p = { flow, showErrors };
+      }
+
+      {
+        // (q) Collapsible stages: comment frames with data.collapsed, members by parentId, extent: 'parent'.
+        const { createFlow, plugins } = Flowit;
+        const frames = plugins.comment.comment(); // arrow in the frame header; collapsed state lives in data.collapsed
+        const flow = createFlow(document.getElementById('r-q'), {
+          fitView: true,
+          nodes: [
+            { id: 'stage', type: 'comment', position: { x: 180, y: -40 }, width: 440, height: 140, zIndex: -1,
+              data: { title: 'Review', color: 'blue', collapsed: true } }, // starts collapsed
+            { id: 'in', position: { x: 0, y: 40 }, data: { label: 'Start' } },
+            { id: 'check', position: { x: 200, y: 40 }, data: { label: 'Check' }, parentId: 'stage', extent: 'parent' },
+            { id: 'ok', position: { x: 440, y: 40 }, data: { label: 'Approve' }, parentId: 'stage', extent: 'parent' },
+            { id: 'pay', position: { x: 680, y: 40 }, data: { label: 'Pay' } },
+          ],
+          edges: [
+            { id: 'e1', source: 'in', sourceHandle: 'out', target: 'check', targetHandle: 'in' }, // ends at the collapsed frame
+            { id: 'e2', source: 'check', sourceHandle: 'out', target: 'ok', targetHandle: 'in' }, // inside: hidden while collapsed
+            { id: 'e3', source: 'ok', sourceHandle: 'out', target: 'pay', targetHandle: 'in' },
+          ],
+          plugins: [frames, plugins.status.status()],
+        });
+        const toggleStage = () => frames.setCollapsed('stage'); // one undo step; frames.collapsedMembers('stage') lists the hidden ones
+        window.recipes.q = { flow, toggleStage };
       }
 
       {

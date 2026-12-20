@@ -25,6 +25,12 @@ Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workfl
   `tests/engine-cases/hidden.json`), `layout()` platziert sie weiter. Schema, `toJSON`, Undo und Format-Prüfung kennen das
   Feld. Plugins verbergen vorübergehend ohne Change mit `ctx.visibility.hide(grund, ids)` / `show(grund)`. Demo
   `examples/hidden`.
+- **Rahmen einklappen, `extent: 'parent'` (P71, FL-105, FL-107):** `comment({ collapsible: true })` zeigt einen Pfeil im
+  Kopf; `data.collapsed` am Rahmen (Undo) verbirgt die Mitglieder über `ctx.visibility`, der Rahmen zeigt nur die
+  Kopfzeile mit Anzahl und, mit `status`, den zusammengefassten Laufstatus. Kanten nach außen enden am Rahmen
+  (`Visibility.hide(grund, ids, { proxy })`, `store.redirects`), innere bleiben verborgen. API `setCollapsed(id, value?)`,
+  `collapsedMembers(id)`. `FlowNode.extent: 'parent'` hält ein Mitglied beim Ziehen im Rahmen (Schema, `toJSON`,
+  Format-Prüfung). Demo `examples/frames`.
 
 ### Behoben
 - **Kaskade beim Entfernen eines Nodes** folgt jetzt `edge.update` früher im selben ChangeSet: Eine Kante, die vorher

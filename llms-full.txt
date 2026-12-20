@@ -191,7 +191,8 @@ Nodes: `id` (unique), `type`, `position` (top-left), `data`; optional `width`, `
 `connectable`, `zIndex`, `layout` (auto-layout hints), `parentId` (id of a `comment` frame: membership, see Layout below;
 positions stay absolute; other parents are reserved for groups), `hidden` (view only, FL-106: the node and its edges are not drawn and
 not selectable, and do not count for fitView, minimap, box select, tab order, helper lines or connect targets; engines run it; `layout()`
-still places it). Edges: `hidden` too. Toggle with `updateNode(id, { hidden })` / `updateEdge(id, { hidden })` (a change, undoable).
+still places it), `extent: 'parent'` (FL-105: while dragging, the node stays inside its `parentId` frame, below the header; needs
+plugin `comment`; no effect without `parentId`). Edges: `hidden` too. Toggle with `updateNode(id, { hidden })` / `updateEdge(id, { hidden })` (a change, undoable).
 `selected` is not part of the document. `viewport` is optional.
 Unknown fields inside `data` are kept. `version` is always the number 1.
 
@@ -333,10 +334,18 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
 - `history({ maxSize: 100, mergeMs: 500, onChange })`: undo/redo (Mod+Z, Mod+Shift+Z, Mod+Y); API `undo()`, `redo()`, `canUndo()`, `canRedo()`, `clear()`, `subscribe(cb)`,
   `snapshot()` / `restore(s)` (copy and restore the undo/redo stacks, type `HistorySnapshot`; `subflows` uses it for undo per level).
 - `blueprint({ pinTypes, allowCycles: { data, exec }, palette, quickAddKey: ' ', reroute: true, valuesInReadonly: false })`: blueprint mode (section 8.1).
-- `comment({ colors, defaultColor: 'yellow', key: 'c' })`, API `createAround(ids, { title, color })`: comment frames that group nodes visually and move them along.
-  A frame is a normal node of type `comment` (`zIndex` -1, `width`/`height`, `data: { title, color }`). JS only. Dragging a frame moves the
+- `comment({ colors, defaultColor: 'yellow', key: 'c', collapsible: true })`, API `createAround(ids, { title, color })`, `setCollapsed(id, value?)`, `collapsedMembers(id)`: comment frames that group nodes visually and move them along.
+  A frame is a normal node of type `comment` (`zIndex` -1, `width`/`height`, `data: { title, color, collapsed }`). JS only. Dragging a frame moves the
   nodes fully inside it; if the document uses `parentId` on frames (host-controlled frames), it moves only the nodes with `parentId` on
   that frame. The UI never sets `parentId` (`createAround`, `c`, dragging a node into a frame do not); deleting a frame clears it on its members.
+  Collapse (FL-107, option `collapsible: true` = arrow button in the header, also in readonly): `data.collapsed: true` on the frame (document,
+  one undo step; API `setCollapsed(id, value?)`, `collapsedMembers(id)`) hides its members via `ctx.visibility` (reason `frame:<id>`); the
+  frame draws only its header (stored size stays) with the member count. Edges between a member and an outside node stay visible and end at
+  the frame (source: right edge, target: left edge, at header height); edges inside stay hidden. Members: with `parentId` the `parentId` tree
+  (dynamic), otherwise the nodes fully inside the frame when it collapses (frozen until expanded). Nested frames collapse with it. The header
+  shows the members' run state (`error` > `running` > `warning` > `done`, plugin `status`). Dragging a collapsed frame moves its hidden
+  members. Not merged: parallel edges to a collapsed frame overlap; export and `layout()` treat the frame and members as when expanded.
+  `extent: 'parent'` on a member keeps it inside its `parentId` frame while dragging (not when the frame moves too).
 - `lod({ simple: 0.6, far: 0.3, hysteresis: 0.1, color(node) })`: level of detail by zoom. `simple`: title only. `far`: pure overview (SVG, pan/zoom/select/box-select; no drag or connect).
   Use with large flows and keep culling on.
 - `layout({ direction, frameFlow, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l', allowReadonly: false })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.

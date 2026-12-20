@@ -35,6 +35,8 @@ Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workfl
   Pinch, `fitView` und `setViewport` im Bereich (`'content'`: sichtbare Nodes plus halbe Fläche), Attribut
   `translate-extent`. `NodeType.dragHandle` (CSS-Selektor): Ziehen nur an passenden Elementen, Tastatur-Verschieben bleibt.
   Demo `examples/bounds`.
+- **Lauf verfolgen (P73, FL-108):** `status({ follow: true | { padding, zoom, duration } })` führt den Viewport sanft zum
+  zuletzt gestarteten Node; eigenes Schieben oder Zoomen schaltet das bis zum nächsten Lauf (`clearStatus()`) ab.
 
 ### Behoben
 - **Kaskade beim Entfernen eines Nodes** folgt jetzt `edge.update` früher im selben ChangeSet: Eine Kante, die vorher

@@ -199,3 +199,15 @@ Abweichungen in P72:
   eigene Effects. Bei 10.000 Nodes kostet das Pan pro Frame einen Durchlauf; ohne Option nichts.
 - **Keine Zoom-Untergrenze aus der Grenze:** Herauszoomen bleibt bis `minZoom` möglich, der Bereich steht dann mittig.
 - **Web Component:** Attribut `translate-extent` (`content` oder vier Zahlen) dazu.
+
+Abweichungen in P73:
+
+- **„Nächster Lauf“ = `clearStatus()` ohne Argument** (so startet `runner` jeden Lauf); keine eigene API zum Wiedereinschalten.
+- **Abschalten bei jeder fremden Viewport-Änderung,** nicht nur bei Gesten: Pan (Interaktion `pan`), Rad und jede
+  `viewportchange` außerhalb der eigenen Bewegung (Zoom-Knöpfe, `fitView` aus der App).
+- **Nur bewegen, wenn nötig:** Ohne `zoom` bleibt der Viewport stehen, solange der Node mit `padding` sichtbar ist (ruhiger
+  bei dicht liegenden Schritten); mit `zoom` immer mittig.
+- **Perf-Test als Lauf über 200 aufeinanderfolgende Schritte bei 10.000 Nodes.** Zufällige Sprünge über die ganze Fläche
+  erzeugen einen Long Task von etwa 70 ms, auch ganz ohne `follow` (gleiche Sprünge per `setViewport`): Kosten des Neu-Mountens,
+  nicht des Folgens.
+- **Keine eigene Demo:** Die E2E-Tests bauen den Lauf auf der Seite `examples/status`.

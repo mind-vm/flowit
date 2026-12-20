@@ -292,3 +292,152 @@ test('Web Component: Token status, Methoden am Element, flowit:statuschange', as
     'running',
   );
 });
+
+// --- Lauf verfolgen (P73, FL-108) -----------------------------------------------------------------
+
+/** Kette von `n` Nodes in Reihen (40 je Reihe), Kanten n_i -> n_i+1, `status({ follow })`. */
+const followFlow = (page: Page, n: number, follow: object | boolean) =>
+  page.evaluate(
+    ([count, fo]) => {
+      const { createFlow } = (window as unknown as W).Flowit;
+      const { status } = (window as unknown as W).Flowit.plugins.status;
+      const host = document.createElement('div');
+      host.id = 'big';
+      host.style.cssText =
+        'position:fixed;left:0;top:0;z-index:9999;height:500px;width:900px;background:#fff';
+      document.body.append(host);
+      const nodes = Array.from({ length: count as number }, (_, i) => ({
+        id: `n${i}`,
+        type: 'default',
+        position: { x: (i % 40) * 220, y: Math.floor(i / 40) * 140 },
+        data: { label: `Schritt ${i}` },
+      }));
+      const edges = nodes.slice(1).map((nd, i) => ({
+        id: `e${i}`,
+        source: `n${i}`,
+        sourceHandle: 'out',
+        target: nd.id,
+        targetHandle: 'in',
+      }));
+      const f = createFlow(host, { nodes, edges, plugins: [status({ follow: fo })] });
+      (window as unknown as { big: unknown }).big = f;
+    },
+    [n, follow] as const,
+  );
+
+/** Schritte `from..to` nacheinander: Vorgaenger fertig, Schritt laeuft; zaehlt Schritte ausserhalb des Sichtbereichs. */
+const runSteps = (page: Page, from: number, to: number) =>
+  page.evaluate(
+    async ([a, b]) => {
+      const f = (window as unknown as { big: any }).big;
+      const host = document.getElementById('big') as HTMLElement;
+      const frame = () => new Promise((r) => requestAnimationFrame(() => r(null)));
+      let outside = 0;
+      for (let i = a as number; i <= (b as number); i++) {
+        if (i > 0) f.setNodeStatus(`n${i - 1}`, 'done');
+        f.setNodeStatus(`n${i}`, 'running');
+        await frame();
+        await frame();
+        const el = host.querySelector(`.flowit-node[data-id="n${i}"]`);
+        const r = el?.getBoundingClientRect();
+        const h = host.getBoundingClientRect();
+        if (!r || r.left < h.left || r.right > h.right || r.top < h.top || r.bottom > h.bottom)
+          outside++;
+      }
+      return outside;
+    },
+    [from, to] as const,
+  );
+const bigViewport = (page: Page) =>
+  page.evaluate(() => (window as unknown as { big: any }).big.getViewport());
+
+test('follow: langer Lauf mit 200 Nodes, jeder laufende Schritt ist sichtbar', async ({
+  page,
+  consoleErrors,
+}) => {
+  await open(page);
+  await followFlow(page, 200, { duration: 0 });
+  await page.evaluate(() => (window as unknown as { big: any }).big.clearStatus());
+  expect(await runSteps(page, 0, 199)).toBe(0);
+  expect(consoleErrors).toEqual([]);
+});
+
+test('follow: Benutzer-Pan schaltet Folgen ab, clearStatus (naechster Lauf) wieder an', async ({
+  page,
+}) => {
+  await open(page);
+  await followFlow(page, 200, { duration: 0 });
+  await page.evaluate(() => (window as unknown as { big: any }).big.clearStatus());
+  expect(await runSteps(page, 0, 20)).toBe(0);
+  // Pan auf leerer Flaeche (unterhalb der ersten Reihe).
+  const host = await page.locator('#big').boundingBox();
+  if (!host) throw new Error('kein Host');
+  await page.mouse.move(host.x + 450, host.y + 470);
+  await page.mouse.down();
+  await page.mouse.move(host.x + 350, host.y + 420, { steps: 4 });
+  await page.mouse.up();
+  const after = await bigViewport(page);
+  expect(await runSteps(page, 21, 60)).toBeGreaterThan(10);
+  expect(await bigViewport(page)).toEqual(after);
+  // Naechster Lauf: clearStatus ohne Argument schaltet wieder ein.
+  await page.evaluate(() => (window as unknown as { big: any }).big.clearStatus());
+  expect(await runSteps(page, 150, 160)).toBe(0);
+});
+
+test('follow mit zoom und Animation: Schritt steht mittig', async ({ page }) => {
+  await open(page);
+  await followFlow(page, 200, { zoom: 1.5, duration: 150 });
+  await page.evaluate(() =>
+    (window as unknown as { big: any }).big.setNodeStatus('n123', 'running'),
+  );
+  await expect
+    .poll(async () => {
+      const vp = await bigViewport(page);
+      return Math.round(vp.zoom * 100);
+    })
+    .toBe(150);
+  const center = await page.evaluate(() => {
+    const host = (document.getElementById('big') as HTMLElement).getBoundingClientRect();
+    const r = document.querySelector('#big .flowit-node[data-id="n123"]')?.getBoundingClientRect();
+    return r
+      ? {
+          dx: Math.abs(r.left + r.width / 2 - (host.left + host.width / 2)),
+          dy: Math.abs(r.top + r.height / 2 - (host.top + host.height / 2)),
+        }
+      : null;
+  });
+  expect(center && center.dx < 3 && center.dy < 3).toBe(true);
+});
+
+test('follow bei 10.000 Nodes: 200 Schritte eines Laufs ohne Long Task > 50 ms @perf', async ({
+  page,
+}) => {
+  await open(page);
+  await followFlow(page, 10_000, { duration: 120 });
+  await page.waitForTimeout(1500);
+  const r = await page.evaluate(async () => {
+    const f = (window as unknown as { big: any }).big;
+    const tasks: number[] = [];
+    const po = new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) tasks.push(e.duration);
+    });
+    po.observe({ entryTypes: ['longtask'] });
+    f.clearStatus();
+    const times: number[] = [];
+    // Ein Lauf ueber 200 Schritte (fuenf Reihen): jeder Schritt startet, der vorige ist fertig.
+    for (let i = 0; i < 200; i++) {
+      const t0 = performance.now();
+      if (i > 0) f.setNodeStatus(`n${i - 1}`, 'done');
+      f.setNodeStatus(`n${i}`, 'running');
+      times.push(performance.now() - t0);
+      await new Promise((res) => setTimeout(res, 40));
+    }
+    await new Promise((res) => setTimeout(res, 300));
+    po.disconnect();
+    return { times, tasks, x: f.getViewport().x };
+  });
+  // Der Viewport ist dem Lauf gefolgt (n199 liegt bei x = 39 * 220, y = 4 * 140).
+  expect(r.x).toBeLessThan(-6000);
+  expect(Math.max(...r.times)).toBeLessThan(10);
+  expect(Math.max(0, ...r.tasks)).toBeLessThan(50);
+});

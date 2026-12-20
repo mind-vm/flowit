@@ -13,6 +13,7 @@
 import { batch, type Signal, signal } from '@preact/signals-core';
 import { translator } from '../../i18n.ts';
 import { h } from '../../render/dom.ts';
+import { endOf } from '../../store/store.ts';
 import type { EdgeDecorator, Flow, FlowContext, FlowJSON, FlowPlugin } from '../../types.ts';
 import type { ValidationError, ValidationResult } from '../format/validate.ts';
 import {
@@ -76,6 +77,21 @@ export interface StatusPluginOptions {
   announce?: boolean;
   /** Drosselung der Ansagen in ms. Default 600. */
   announceMs?: number;
+  /**
+   * Lauf verfolgen (FL-108): Der Viewport fuehrt sanft zum zuletzt gestarteten Node (`running`), wenn er nicht schon mit
+   * `padding` Abstand sichtbar ist; mit `zoom` immer mittig bei diesem Zoom. Schiebt oder zoomt der Benutzer selbst, ist
+   * das Folgen aus bis zum naechsten Lauf (`clearStatus()` ohne Argument, so startet `runner` jeden Lauf). Default aus.
+   */
+  follow?: boolean | StatusFollowOptions;
+}
+
+export interface StatusFollowOptions {
+  /** Mindestabstand des Nodes zum Rand in Screen-Pixeln. Default 48. */
+  padding?: number;
+  /** Fester Zoom beim Folgen; ohne bleibt der aktuelle Zoom. */
+  zoom?: number;
+  /** Dauer der Bewegung in ms. Default 300. */
+  duration?: number;
 }
 
 export type StatusInput = NodeStatus | (StatusOptions & { status: NodeStatus });
@@ -323,6 +339,50 @@ export function status(options: StatusPluginOptions = {}): StatusPlugin {
         if (!timer) timer = window.setTimeout(flush, options.announceMs ?? 600);
       };
 
+      // --- Lauf verfolgen (FL-108) -------------------------------------------------------------------
+      const fo = options.follow ? (options.follow === true ? {} : options.follow) : null;
+      let paused = false;
+      let ours = 0;
+      let followId: string | null = null;
+      let raf = 0;
+      const goTo = () => {
+        raf = 0;
+        // Verborgen (eingeklappter Rahmen, FL-107): zum sichtbaren Ersatz.
+        const id = followId && endOf(store, followId);
+        followId = null;
+        const r = id && !paused && fo ? ctx.culling.nodeRect(id) : null;
+        const { clientWidth: w, clientHeight: hh } = layers.root;
+        if (!r || !fo || !w || !hh) return;
+        const vp = store.viewport.peek();
+        const pad = fo.padding ?? 48;
+        const sx = vp.x + r.x * vp.zoom;
+        const sy = vp.y + r.y * vp.zoom;
+        const inside =
+          sx >= pad &&
+          sy >= pad &&
+          sx + r.width * vp.zoom <= w - pad &&
+          sy + r.height * vp.zoom <= hh - pad;
+        if (fo.zoom === undefined && inside) return;
+        const z = fo.zoom ?? vp.zoom;
+        const duration = fo.duration ?? 300;
+        ours = performance.now() + duration + 100;
+        ctx.viewportApi.setViewport(
+          { x: w / 2 - (r.x + r.width / 2) * z, y: hh / 2 - (r.y + r.height / 2) * z, zoom: z },
+          { duration },
+        );
+      };
+      const stopFollow = () => {
+        paused = true;
+        followId = null;
+      };
+      // Eigene Bewegung laeuft bis `ours`; jede andere Viewport-Aenderung, Pan oder Rad schaltet ab.
+      const offVp = fo
+        ? flow.on('viewportchange', () => {
+            if (store.interaction.peek() === 'pan' || performance.now() > ours) stopFollow();
+          })
+        : () => {};
+      if (fo) layers.root.addEventListener('wheel', stopFollow, { passive: true });
+
       // --- Setzen ----------------------------------------------------------------------------------
       const statusOf = (id: string): NodeStatus => nodes.get(id)?.status ?? 'idle';
 
@@ -367,6 +427,10 @@ export function status(options: StatusPluginOptions = {}): StatusPlugin {
         if (ps === s) return;
         ctx.emit('statuschange', { id, kind: 'node', status: s, prev: ps });
         queue(id, s);
+        if (fo && s === 'running' && !paused) {
+          followId = id;
+          raf ||= requestAnimationFrame(goTo);
+        }
         if (options.edgesFollowNodes) follow(id);
       };
 
@@ -387,6 +451,7 @@ export function status(options: StatusPluginOptions = {}): StatusPlugin {
           if (s === null || isEdgeStatus(s)) setEdge(id, s);
         },
         clearStatus(ids) {
+          if (ids === undefined) paused = false;
           const list = ids === undefined ? [...nodes.keys(), ...edges.keys()] : [ids].flat();
           batch(() => {
             for (const id of list) {
@@ -451,6 +516,9 @@ export function status(options: StatusPluginOptions = {}): StatusPlugin {
       return () => {
         impl = null;
         offChanges();
+        offVp();
+        cancelAnimationFrame(raf);
+        layers.root.removeEventListener('wheel', stopFollow);
         offMount();
         offUnmount();
         clearTimeout(timer);

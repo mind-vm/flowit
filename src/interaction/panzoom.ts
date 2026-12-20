@@ -10,6 +10,7 @@
  */
 
 import { clampZoom, panBy, zoomAt } from '../geometry/coords.ts';
+import { constrainViewport } from '../geometry/extent.ts';
 import type { Interaction, Viewport, XY } from '../types.ts';
 
 /** Wheel-Delta in Pixel (Zeilen-/Seitenmodus umgerechnet). */
@@ -49,7 +50,7 @@ export const panzoom: Interaction = (ctx) => {
 
   /** Setzt den Viewport ohne Animation, nur `viewportchange`. */
   const apply = (v: Viewport) => {
-    store.viewport.value = v;
+    store.viewport.value = constrainViewport(ctx, v);
     ctx.emit('viewportchange', store.viewport.peek());
   };
   const finish = () => ctx.emit('viewportchangeend', store.viewport.peek());
@@ -57,7 +58,7 @@ export const panzoom: Interaction = (ctx) => {
   api.setViewport = (v, opts) => {
     stopAnimation();
     const { min, max } = limits();
-    const target = { x: v.x, y: v.y, zoom: clampZoom(v.zoom, min, max) };
+    const target = constrainViewport(ctx, { x: v.x, y: v.y, zoom: clampZoom(v.zoom, min, max) });
     const duration = opts?.duration ?? 0;
     if (!(duration > 0)) {
       origSetViewport(target, opts);

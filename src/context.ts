@@ -17,6 +17,7 @@ import { batch, computed, effect, signal, untracked } from '@preact/signals-core
 import { type Emitter, emitSingles } from './events.ts';
 import { fitViewport } from './geometry/bounds.ts';
 import { clampZoom, zoomAt } from './geometry/coords.ts';
+import { constrainViewport, visibleBounds } from './geometry/extent.ts';
 import { createSpatialIndex } from './geometry/spatial.ts';
 import { CORE, localeOf, translator } from './i18n.ts';
 import { checkConnection } from './interaction/connect.ts';
@@ -101,17 +102,6 @@ function createVisibility(store: Store): Visibility {
   };
 }
 
-const union = (a: Rect, b: Rect): Rect => {
-  const x = Math.min(a.x, b.x);
-  const y = Math.min(a.y, b.y);
-  return {
-    x,
-    y,
-    width: Math.max(a.x + a.width, b.x + b.width) - x,
-    height: Math.max(a.y + a.height, b.y + b.height) - y,
-  };
-};
-
 type MountCb = (id: string, el: HTMLElement) => void;
 
 /**
@@ -175,7 +165,11 @@ function defaultViewportApi(ctx: () => FlowContext): ViewportApi {
     setViewport(v, _opts) {
       const c = ctx();
       const { min, max } = limits();
-      c.store.viewport.value = { x: v.x, y: v.y, zoom: clampZoom(v.zoom, min, max) };
+      c.store.viewport.value = constrainViewport(c, {
+        x: v.x,
+        y: v.y,
+        zoom: clampZoom(v.zoom, min, max),
+      });
       const vp = c.store.viewport.peek();
       c.emit('viewportchange', vp);
       c.emit('viewportchangeend', vp);
@@ -196,16 +190,7 @@ function defaultViewportApi(ctx: () => FlowContext): ViewportApi {
     },
     fitView(opts = {}) {
       const c = ctx();
-      const ids = opts.nodes ? new Set(opts.nodes) : null;
-      // Rechtecke aus dem Store (FL-35): ungemessene Nodes zaehlen mit der Schaetzung.
-      let bounds: Rect | null = null;
-      for (const id of c.store.nodeIds.peek()) {
-        if (ids && !ids.has(id)) continue;
-        if (c.visibility.isHidden(id, 'node')) continue;
-        const r = c.culling.nodeRect(id);
-        if (!r) continue;
-        bounds = bounds ? union(bounds, r) : r;
-      }
+      const bounds = visibleBounds(c, opts.nodes ? new Set(opts.nodes) : null);
       const s = size();
       if (!bounds || s.width === 0 || s.height === 0) return;
       const { min, max } = limits();

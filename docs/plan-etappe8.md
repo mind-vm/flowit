@@ -103,6 +103,12 @@ Geschätzt, gemessen wird im PR: Core etwa +1,5 kB (Label-Hook, `hidden`, `visib
 `dragHandle`); damit liegt die Core-ESM bei 32 kB knapp. Antrag im Plan, je mit Messwert im PR: Core 33 kB, IIFE
 90 kB, `comment` bleibt unter 6 kB oder bekommt 7 kB, `edge-actions` neu unter 6 kB.
 
+**Nachtrag P72 (gemessen):** Mit `translateExtent` und `dragHandle` liegt die Core-IIFE bei 33,26 kB, die IIFE gesamt bei
+90,20 kB (nach Zusammenlegen der Rahmenberechnung von `fitView` und `'content'`). Die Schätzung von +1,5 kB war zu knapp
+(P68..P72 zusammen etwa +1,9 kB). Budget angehoben auf Core-IIFE 34 kB und IIFE gesamt 92 kB (Platz für P73 im Plugin
+`status`); Core-ESM bleibt bei 33 kB. Rückfrage an den Benutzer offen: wieder auf 33/90 kB, dann müsste der Kern an
+anderer Stelle schrumpfen (größter Posten: `wc/flowit-editor.ts`, rund 11,5 kB roh).
+
 ---
 
 ## 6. `llms-full.txt` und Skill
@@ -183,3 +189,13 @@ Abweichungen in P71:
 - **Status-Zusammenfassung im Plugin `comment`** (über `flow.getStatus` und `statuschange`), keine Änderung am Plugin
   `status`.
 - **`extent` wirkt nur beim Ziehen mit der Maus** (DragModifier), nicht bei `updateNode` oder Tastatur-Nudge.
+
+Abweichungen in P72:
+
+- **Grenze in `geometry/extent.ts`** (statt nur in `panzoom.ts`): `setViewport` (Default und animiert), Pan, Pinch und Rad
+  laufen über `constrainViewport`; der Start-Viewport aus den Optionen und `fromJSON` werden erst beim nächsten
+  Pan/Zoom begrenzt.
+- **`'content'` rechnet je Aufruf** über alle sichtbaren Nodes (O(n), kein Cache): Die Grenze folgt Änderungen ohne
+  eigene Effects. Bei 10.000 Nodes kostet das Pan pro Frame einen Durchlauf; ohne Option nichts.
+- **Keine Zoom-Untergrenze aus der Grenze:** Herauszoomen bleibt bis `minZoom` möglich, der Bereich steht dann mittig.
+- **Web Component:** Attribut `translate-extent` (`content` oder vier Zahlen) dazu.

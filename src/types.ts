@@ -459,6 +459,11 @@ export interface NodeType<T = unknown> {
   /** Zusaetzliche CSS-Klasse(n) am Node-Element. */
   className?: string;
   /**
+   * CSS-Selektor (FL-108): Ziehen per Zeiger startet nur an passenden Elementen im Node (z. B. `'.my-head'`); der Rest
+   * des Nodes waehlt aus, verschiebt aber nicht. Tastatur-Verschieben bleibt. Default: ganzer Node.
+   */
+  dragHandle?: string;
+  /**
    * Vektor-Export (FL-64, Plugin `export` ab P40): eigenen Inhalt des Nodes als SVG zeichnen. Koordinaten relativ
    * zur linken oberen Ecke des Nodes (`api.rect`); der Export verschiebt das Ergebnis an die Node-Position.
    * Fehlt der Hook, zeichnet der Export ein Rechteck mit Titel. Kein `foreignObject`, kein `innerHTML`.
@@ -590,6 +595,12 @@ export interface FlowOptions {
   minZoom?: number;
   /** Groesster Zoom. Default `4`. */
   maxZoom?: number;
+  /**
+   * Viewport-Grenze (FL-108): Der sichtbare Ausschnitt bleibt in `[[x0, y0], [x1, y1]]` (Flow-Koordinaten); ist er
+   * groesser, steht der Bereich mittig. `'content'` = Rahmen aller sichtbaren Nodes plus halbe Flaeche als Rand (folgt
+   * Aenderungen beim naechsten Pan/Zoom). Pan, Zoom, Pinch, `fitView` und `setViewport` halten sie ein. Default: keine.
+   */
+  translateExtent?: [[number, number], [number, number]] | 'content';
   /** Raster `[x, y]` in Flow-Pixeln fuer Drag-Snap; `false` = aus. */
   snapToGrid?: [number, number] | false;
   /** Hintergrundmuster; `false` = keins. Default: `'dots'`. */

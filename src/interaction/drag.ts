@@ -84,6 +84,18 @@ export const drag: Interaction = (ctx) => {
       if (!id || !state || store.readonly.peek() || store.interaction.peek() !== 'idle')
         return null;
       if (!state.flags.peek().draggable) return null;
+      // `NodeType.dragHandle` (FL-108): nur an passenden Elementen dieses Nodes.
+      const handleSel = ctx.nodeType(state.type)?.dragHandle;
+      if (handleSel) {
+        const t = e.target instanceof Element ? e.target : null;
+        let grip: Element | null | undefined = null;
+        try {
+          grip = t?.closest(handleSel);
+        } catch {
+          // Ungueltiger Selektor: kein Ziehen.
+        }
+        if (!grip || grip.closest('.flowit-node') !== t?.closest('.flowit-node')) return null;
+      }
 
       // Ungewaehlter Node ohne Modifier: wird exklusiv selektiert (der Klick in select.ts ist idempotent).
       if (!state.selected.peek() && !hasMod(e)) ctx.flow.setSelection({ nodes: [id] });

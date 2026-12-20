@@ -1,5 +1,17 @@
-import type { BlueprintTemplate, HandleDef, PinType } from '@mind-vm/flowit';
-import { type ReactNodeProps, reactNodeType } from '@mind-vm/flowit-react';
+import {
+  type BlueprintTemplate,
+  type EdgeType,
+  edgePath,
+  type HandleDef,
+  type PinType,
+} from '@mind-vm/flowit';
+import {
+  type ReactEdgeLabelProps,
+  type ReactNodeProps,
+  reactEdgeLabel,
+  reactNodeType,
+  useNodeConnections,
+} from '@mind-vm/flowit-react';
 import type { GetCatalogResponse } from '@/gen/flowit/v1/flowit_pb';
 
 /** Ein Eintrag der Palette (Seitenleiste): Vorlage fuer einen neuen Node. */
@@ -21,17 +33,56 @@ interface KindData {
   note?: string;
 }
 
-/** Inhalt eines Ablauf-Nodes als React-Komponente (Titel und Notiz). */
+/** Inhalt eines Ablauf-Nodes als React-Komponente (Titel und Notiz; bei Entscheidungen offene Zweige). */
 function KindNode({ node }: ReactNodeProps<KindData>) {
+  const outs = useNodeConnections(undefined, { kind: 'source' });
+  const open =
+    node.type === 'decision'
+      ? (['yes', 'no'] as const).filter((h) => !outs.some((e) => e.sourceHandle === h))
+      : [];
   return (
     <>
       <div className="flowit-node-title">{String(node.data.label ?? '')}</div>
       {node.data.note ? (
         <div className="mt-0.5 text-xs whitespace-pre-wrap opacity-70">{node.data.note}</div>
       ) : null}
+      {open.length > 0 ? (
+        <div
+          className="mt-0.5 text-xs text-orange-600 dark:text-orange-400"
+          data-testid="open-branch"
+        >
+          Offen: {open.map((h) => BRANCH[h]).join(', ')}
+        </div>
+      ) : null}
     </>
   );
 }
+
+const BRANCH: Record<string, string> = { yes: 'Ja', no: 'Nein' };
+
+/** Daten einer Ablauf-Verbindung: optionale Bedingung (Inspector). */
+export interface FlowEdgeData {
+  condition?: string;
+}
+
+/** Bedingung am Labelpunkt (FL-104): eigener Text, sonst Ja/Nein am Ausgang einer Entscheidung. */
+function ConditionLabel({ edge }: ReactEdgeLabelProps<FlowEdgeData>) {
+  const text = edge.data?.condition?.trim() || BRANCH[edge.sourceHandle] || '';
+  if (!text) return null;
+  return (
+    <span
+      className="rounded-full border bg-background px-2 py-0.5 text-xs whitespace-nowrap shadow-xs"
+      data-testid={`condition-${edge.id}`}
+    >
+      {text}
+    </span>
+  );
+}
+
+/** Kanten des Ablauf-Modus: `smoothstep` mit Bedingungslabel. */
+export const standardEdgeTypes: Record<string, EdgeType> = {
+  flow: { ...edgePath('smoothstep'), label: reactEdgeLabel(ConditionLabel) },
+};
 
 const IN: HandleDef = { id: 'in', kind: 'target', side: 'left' };
 const OUT: HandleDef = { id: 'out', kind: 'source', side: 'right' };

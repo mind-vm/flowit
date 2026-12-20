@@ -211,3 +211,14 @@ Abweichungen in P73:
   erzeugen einen Long Task von etwa 70 ms, auch ganz ohne `follow` (gleiche Sprünge per `setViewport`): Kosten des Neu-Mountens,
   nicht des Folgens.
 - **Keine eigene Demo:** Die E2E-Tests bauen den Lauf auf der Seite `examples/status`.
+
+Abweichungen in P74:
+
+- **Hooks nehmen eine optionale ID und einen optionalen Flow** (`useNodeData(id?, flow?)` usw.): ohne ID der umgebende
+  React-Node (Kontext aus `reactNodeType`), ohne Flow der Flow des Nodes bzw. von `<FlowitProvider>`. Dazu `useEdgeId()`
+  für `reactEdgeLabel`-Komponenten.
+- **`useNodeStatus` liest `flow.getStatus`** (Plugin `status`, Event `statuschange`); ohne Plugin `idle`.
+- **Ablauf-Kanten der App bekommen den Typ `flow`** (`smoothstep` plus `ConditionLabel`) als `defaultEdgeType`;
+  gespeicherte Kanten ohne `type` zeigen das Label sofort, solche mit explizitem `smoothstep` nicht.
+- **App-E2E für „Folgen im Lauf“ fehlt:** Die Beispiel-Flows passen ganz auf die Fläche; das Verhalten prüft
+  `tests/e2e/status.spec.ts` (P73).

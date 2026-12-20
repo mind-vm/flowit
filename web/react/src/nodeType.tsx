@@ -1,5 +1,6 @@
 import type { FlowNode, HandleDef, NodeRenderContext, NodeType } from '@mind-vm/flowit';
 import type { ComponentType } from 'react';
+import { NodeSlot } from './nodeContext.ts';
 import { type PortalStore, portalStoreOf } from './portals.ts';
 
 export interface ReactNodeProps<T = unknown> {
@@ -11,6 +12,8 @@ export interface ReactNodeTypeOptions<T> {
   handles?: HandleDef[] | ((node: FlowNode<T>) => HandleDef[]);
   className?: string;
   exportSVG?: NodeType<T>['exportSVG'];
+  /** CSS-Selektor: Ziehen nur an passenden Elementen (FL-108). */
+  dragHandle?: string;
 }
 
 /**
@@ -34,7 +37,13 @@ export function reactNodeType<T>(
       m = { host, store };
       mounted.set(el, m);
     }
-    m.store.set(el, m.host, <Component node={node} ctx={ctx} />);
+    m.store.set(
+      el,
+      m.host,
+      <NodeSlot.Provider value={{ id: node.id, flow: ctx.flow }}>
+        <Component node={node} ctx={ctx} />
+      </NodeSlot.Provider>,
+    );
   };
   return {
     render: show,
@@ -46,5 +55,6 @@ export function reactNodeType<T>(
     ...(options.handles && { handles: options.handles }),
     ...(options.className && { className: options.className }),
     ...(options.exportSVG && { exportSVG: options.exportSVG }),
+    ...(options.dragHandle && { dragHandle: options.dragHandle }),
   };
 }

@@ -16,7 +16,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { BLUEPRINT_COLORS, dotOf } from './kinds';
+import { BLUEPRINT_COLORS, dotOf, type FlowEdgeData } from './kinds';
 
 function Field({ label, children, id }: { label: string; children: React.ReactNode; id?: string }) {
   return (
@@ -73,7 +73,34 @@ export function Inspector() {
     [] as string[],
   );
 
+  // Eine Ablauf-Verbindung: Bedingung am Labelpunkt (FL-104, `ConditionLabel`).
+  const edge = useFlowState(
+    flow,
+    (f) =>
+      sel.nodes.length === 0 && sel.edges.length === 1
+        ? f.getEdges().find((e) => e.id === sel.edges[0])
+        : undefined,
+    undefined,
+  );
+
   if (!flow) return null;
+  if (edge && flow.getNode(edge.source)?.type !== 'blueprint') {
+    const data = (edge.data ?? {}) as FlowEdgeData;
+    return (
+      <form className="grid gap-4 p-4" autoComplete="off" onSubmit={(e) => e.preventDefault()}>
+        <p className="text-sm font-medium">Verbindung</p>
+        <TextField
+          label="Bedingung"
+          value={data.condition ?? ''}
+          onChange={(v) => flow.updateEdge(edge.id, { data: { ...data, condition: v } })}
+        />
+        <p className="text-xs text-muted-foreground">
+          Steht am Pfeil. Leer: „Ja“/„Nein“ am Ausgang einer Entscheidung. Entf löscht die
+          Verbindung.
+        </p>
+      </form>
+    );
+  }
   if (sel.nodes.length > 1) {
     return (
       <div className="grid gap-3 p-4">

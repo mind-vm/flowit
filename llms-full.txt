@@ -355,7 +355,7 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
 - `layout({ direction, frameFlow, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l', allowReadonly: false })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.
   In readonly mode `flow.layout()` returns `changed: 0` with warning `{ code: 'readonly' }`, unless `allowReadonly: true` (then code may arrange;
   shortcut, controls button and context menu stay locked).
-- `status({ edgesFollowNodes: false, announce: true, announceMs: 600 })`: run state on nodes/edges (section 8.2).
+- `status({ edgesFollowNodes: false, announce: true, announceMs: 600, follow: false })`: run state on nodes/edges (section 8.2).
 - `routing({ padding: 16, radius: 8, bendPenalty: 24, spread: 6, name: 'orthogonal', maxObstacles: 150 })`: registers the edge type
   `orthogonal`: right-angled paths that go around nodes (A* on a sparse grid; cost = length + `bendPenalty` per bend). Use per edge
   `type: 'orthogonal'` or `defaultEdgeType: 'orthogonal'`. `radius: 0` = sharp corners; `spread` fans out parallel edges in the same
@@ -438,6 +438,11 @@ flow.showValidation(Flowit.validate(json), json);
 - Status is runtime state: not in FlowJSON, no changes, no undo, survives culling and `fromJSON` with the same IDs.
 - `edgesFollowNodes: true`: edges become `active` while the target runs and the source runs or is done, `done` when both are done, `error`
   when the target fails after a finished source. Manual edge status wins.
+- `follow: true | { padding: 48, zoom, duration: 300 }` (FL-108): the viewport moves smoothly to the node that last became
+  `running` when it is not already visible with `padding`; with `zoom` it always centers at that zoom. Hidden nodes in a
+  collapsed frame: the frame. A pan, wheel, zoom button or other viewport change by the user turns following off until
+  the next run, i.e. `clearStatus()` without arguments (the `runner` plugin calls it at each run start). Moves are
+  coalesced per frame.
 - DOM: attribute `data-flowit-status` on the node; class `is-status-active|done|error` on edges; tokens `--flowit-status-queued|running|done|warning|error`.
 - Web component: `plugins="status"`, methods on the element (`el.setNodeStatus(...)`), events `flowit:statuschange`, `flowit:statusclick`;
   `edgesFollowNodes` via data-plugin-options `{ "status": { "edgesFollowNodes": true } }`.

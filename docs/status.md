@@ -33,7 +33,8 @@ usw.; Typ `FlowWithStatus`). Im ESM-Build ohne das Plugin gibt es sie nicht. Unb
 | `getStatus(id)` | `{ status, message?, progress?, badge? }` eines Nodes bzw. `{ status }` einer Edge; `idle`, wenn nichts gesetzt ist. |
 | `showValidation(result, json?, opts?)` | siehe unten. |
 
-Optionen des Plugins: `edgesFollowNodes` (Default `false`), `announce` (Default `true`), `announceMs` (Default 600).
+Optionen des Plugins: `edgesFollowNodes` (Default `false`), `announce` (Default `true`), `announceMs` (Default 600),
+`follow` (Default `false`, siehe „Lauf verfolgen“).
 
 ## Darstellung
 
@@ -49,6 +50,19 @@ Optionen des Plugins: `edgesFollowNodes` (Default `false`), `announce` (Default 
 
 Es werden keine `class`/`style` an `.flowit` oder `.flowit-viewport` geändert (siehe [performance.md](performance.md)).
 Ein `setStatuses` an 1.000 Nodes kostet im Test 10 bis 30 ms im Skript (der erste Aufruf legt die Elemente an).
+
+## Lauf verfolgen
+
+Mit `follow: true` bzw. `follow: { padding, zoom, duration }` (FL-108) führt das Plugin den Viewport sanft zum Node, der
+zuletzt `running` wurde, sofern er nicht schon mit `padding` (Default 48 px) Abstand sichtbar ist. Mit `zoom` steht der
+Node immer mittig bei diesem Zoom; `duration` (Default 300 ms) ist die Dauer der Bewegung. Steckt der Node in einem
+eingeklappten Rahmen (FL-107), zielt die Bewegung auf den Rahmen. Schiebt oder zoomt der Benutzer selbst (Pan, Rad,
+Zoom-Knöpfe, jede fremde Viewport-Änderung), ist das Folgen aus, bis der nächste Lauf beginnt: `clearStatus()` ohne
+Argument, wie es das Plugin `runner` bei jedem Start aufruft. Mehrere Starts im selben Frame führen zu einer Bewegung.
+
+```js
+const flow = createFlow(el, { plugins: [status({ follow: { padding: 80 } }), runner()] });
+```
 
 ## Kopplung der Edges
 

@@ -23,7 +23,7 @@ import { checkConnection } from './interaction/connect.ts';
 import type { Registry } from './registry.ts';
 import { setEdgeEndsCheck } from './store/changes.ts';
 import { nodeRectOf, resolveEstimate } from './store/spatial.ts';
-import { setRoutingContext } from './store/store.ts';
+import { edgeHidden, nodeHidden, setRoutingContext } from './store/store.ts';
 import type {
   ChangeSet,
   CullingApi,
@@ -38,6 +38,7 @@ import type {
   RoutingContext,
   Store,
   ViewportApi,
+  Visibility,
 } from './types.ts';
 
 export interface ContextDeps {
@@ -66,6 +67,31 @@ export function keyOf(
 /** Zeigt, ob der Tastaturfokus in einem Eingabeelement liegt (dann laufen keine Keymap-Handler). */
 export const inFormField = (t: EventTarget | null): boolean =>
   t instanceof Element && t.closest(FORM) !== null;
+
+/** `ctx.visibility` (FL-106): Gruende je Menge, `store.veiled` ist ihre Vereinigung. */
+function createVisibility(store: Store): Visibility {
+  const reasons = new Map<string, Set<string>>();
+  const publish = () => {
+    const all = new Set<string>();
+    for (const set of reasons.values()) for (const id of set) all.add(id);
+    store.veiled.value = all;
+  };
+  return {
+    hide(reason, ids) {
+      reasons.set(reason, new Set(ids));
+      publish();
+    },
+    show(reason) {
+      if (reasons.delete(reason)) publish();
+    },
+    isHidden: (id, kind) =>
+      untracked(() =>
+        kind === 'edge' || (!kind && !store.nodes.has(id))
+          ? edgeHidden(store, id)
+          : nodeHidden(store, id),
+      ),
+  };
+}
 
 const union = (a: Rect, b: Rect): Rect => {
   const x = Math.min(a.x, b.x);
@@ -167,6 +193,7 @@ function defaultViewportApi(ctx: () => FlowContext): ViewportApi {
       let bounds: Rect | null = null;
       for (const id of c.store.nodeIds.peek()) {
         if (ids && !ids.has(id)) continue;
+        if (c.visibility.isHidden(id, 'node')) continue;
         const r = c.culling.nodeRect(id);
         if (!r) continue;
         bounds = bounds ? union(bounds, r) : r;
@@ -307,6 +334,7 @@ export function createContext(deps: ContextDeps): ContextHandle {
     nodeType: (name) => registry?.getNodeType(name),
     edgeType: (name) => registry?.getEdgeType(name),
     measureNode: deps.measureNode,
+    visibility: createVisibility(deps.store),
     locale,
     t,
     announce(text) {

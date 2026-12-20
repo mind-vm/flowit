@@ -86,7 +86,7 @@ schreibt ein ChangeSet: Node anlegen, Kante auf den neuen Node umhängen, zweite
 |---|---|---|---|
 | P68 ✅ | Inhalt an Kanten (FL-104): `EdgeType.label`, `edgePath`, interaktive Labels, Export-Hook | `types.ts`, `render/edgeLayer.ts`, `index.ts`, `plugins/export`, `css/edge.css`, Demo `examples/edge-labels` | Unit Edge-Layer (Aufbau, Update, Abbau, Culling), E2E Klick auf Label-Knopf ohne Kantenauswahl, Light/Dark |
 | P69 ✅ | Plugin `edge-actions`, `flow.insertOnEdge` | `plugins/edge-actions/`, `flow.ts` (eine Methode), Blueprint-Suchmenü als Ziel | Unit ChangeSet und Undo als ein Schritt, E2E Einfügen Standard und Blueprint |
-| P70 | `hidden` und `ctx.visibility` (FL-106) | `types.ts`, `context.ts`, `store/store.ts`, `store/changes.ts`, `store/serialize.ts`, `render/nodeLayer.ts`, `render/edgeLayer.ts`, `culling`, `minimap`, `box-select`, `helper-lines`, `layout`, `schema/flowit.schema.json` | Unit je Verbraucher, Format-Rundreise, Engine-Fall „verborgener Node läuft“ (JS und Go, nur Test, keine Semantik-Änderung), E2E Anzeige mit ausgeblendetem Fehlerpfad |
+| P70 ✅ | `hidden` und `ctx.visibility` (FL-106) | `types.ts`, `context.ts`, `store/store.ts`, `store/changes.ts`, `store/serialize.ts`, `render/nodeLayer.ts`, `render/edgeLayer.ts`, `culling`, `minimap`, `box-select`, `helper-lines`, `layout`, `schema/flowit.schema.json` | Unit je Verbraucher, Format-Rundreise, Engine-Fall „verborgener Node läuft“ (JS und Go, nur Test, keine Semantik-Änderung), E2E Anzeige mit ausgeblendetem Fehlerpfad |
 | P71 | Rahmen einklappen, `extent: 'parent'`, `expandParent` (FL-105, FL-107) | `plugins/comment/`, `render/edgeLayer.ts` (Ersatz-Endpunkt), `plugins/layout`, `plugins/export`, `status` (Zusammenfassung) | Unit Ersatz-Endpunkt und Zusammenfassen, E2E Einklappen, Laufstatus im Kopf, Undo |
 | P72 | `translateExtent`, `NodeType.dragHandle` (FL-108) | `types.ts`, `interaction/panzoom.ts`, `interaction/drag.ts` | Unit Begrenzung inkl. `'content'`, E2E Pan an die Grenze, Ziehen nur am Kopf |
 | P73 | `status({ follow })` (FL-108) | `plugins/status/` | E2E langer Lauf mit 200 Nodes, Benutzer-Pan schaltet Folgen ab, `@perf` bei 10.000 Nodes |
@@ -151,3 +151,15 @@ Abweichungen in P69:
 - **Nebenbefund behoben (Kern, `store/changes.ts`):** Die Kaskade von `node.remove` las die Kanten des Nodes vom Stand vor
   dem ChangeSet. Ein früheres `edge.update` derselben Liste (Undo von „Einfügen“: Kante zurück, dann Node weg) löschte
   die Kante mit. Test in `store.test.ts`.
+
+Abweichungen in P70:
+
+- **Layout platziert verborgene Nodes weiter** (statt sie auszulassen): Beim Einblenden stehen sie dann an einem
+  sinnvollen Platz und überlappen nicht. Routing-Hindernisse ignorieren sie (über den Index).
+- **Kein `NodeState.visible`-Signal:** Sichtbarkeit lesen `nodeHidden(store, id)` / `edgeHidden(store, id)` (`store.ts`,
+  reaktiv in Effects) und `ctx.visibility.isHidden(id)`; die Gründe stehen als Vereinigung in `store.veiled`.
+- **Verborgenes ist nicht auswählbar:** `setSelection` filtert, und ein Effect in `flow.ts` nimmt verborgen gewordene
+  Nodes und Edges aus der Auswahl (sonst löschte Entf Unsichtbares).
+- **Umsetzung über Index und Culling:** Verborgene Nodes und Edges stehen nicht im Spatial Index (Box-Select, Helper
+  Lines, Verbinden, Routing, Export per Bereich), das Culling zeigt sie nie (auch ohne wirksames Culling), MiniMap,
+  `fitView`, Tab-Navigation und Umhängen prüfen `isHidden`.

@@ -151,6 +151,11 @@
           "type": "string",
           "description": "Membership in a comment frame (node of type 'comment'): auto-layout arranges the node inside that frame. Positions stay absolute. Other parents are reserved for groups."
         },
+        "hidden": {
+          "type": "boolean",
+          "default": false,
+          "description": "View only: the node and its edges are not drawn and not selectable. Engines run it like any other node."
+        },
         "selected": {
           "type": "boolean",
           "description": "Local editor state. Not written by toJSON; ignored on load."
@@ -227,6 +232,11 @@
           "type": "boolean",
           "default": true,
           "description": "false forbids moving the edge's ends by dragging (reconnect). API updates are not affected."
+        },
+        "hidden": {
+          "type": "boolean",
+          "default": false,
+          "description": "View only: the edge is not drawn and not selectable. Edges at hidden nodes are hidden anyway."
         },
         "selected": {
           "type": "boolean",

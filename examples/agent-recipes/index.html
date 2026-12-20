@@ -89,6 +89,9 @@
         <h2 class="h4">(o) Content on edges: condition and insert button</h2>
         <div class="flowit-demo-canvas mb-4" id="r-o"></div>
 
+        <h2 class="h4">(p) Hide error paths in a viewer</h2>
+        <div class="flowit-demo-canvas mb-4" id="r-p"></div>
+
         <h2 class="h4">(l) Web component with subflows and a run</h2>
         <div class="btn-list mb-2"><button id="l-run" type="button" class="btn btn-primary">Run order</button><button id="l-open" type="button" class="btn">Open shipping</button></div>
         <p class="text-secondary">State: <code id="l-log">–</code></p>
@@ -500,6 +503,29 @@
           flow.addEdges([{ id: `${step}-out`, source: step, sourceHandle: 'out', target: e.target, targetHandle: e.targetHandle, type: 'cond' }]);
         };
         window.recipes.o = { flow, insertOn };
+      }
+
+      {
+        // (p) Hide error paths: document field hidden, temporary filters with ctx.visibility.
+        const { createFlow } = Flowit;
+        const flow = createFlow(document.getElementById('r-p'), {
+          fitView: true,
+          nodes: [
+            { id: 'check', position: { x: 0, y: 0 }, data: { label: 'Check' } },
+            { id: 'pay', position: { x: 250, y: 0 }, data: { label: 'Pay' } },
+            { id: 'retry', position: { x: 250, y: 120 }, data: { label: 'Retry' }, hidden: true }, // stays in the document
+          ],
+          edges: [
+            { id: 'ok', source: 'check', sourceHandle: 'out', target: 'pay', targetHandle: 'in' },
+            { id: 'err', source: 'check', sourceHandle: 'out', target: 'retry', targetHandle: 'in' }, // hidden with its end
+          ],
+          plugins: [
+            // Temporary filter without a change (no undo, not in toJSON): one reason per filter.
+            { name: 'filter', install(_flow, ctx) { window.recipes.pFilter = ctx.visibility; } },
+          ],
+        });
+        const showErrors = (on) => flow.updateNode('retry', { hidden: !on }); // a change: undoable, saved
+        window.recipes.p = { flow, showErrors };
       }
 
       {

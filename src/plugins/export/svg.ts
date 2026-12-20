@@ -88,9 +88,10 @@ const css = (el: Element) => {
 export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement {
   const { store, culling, options } = ctx;
   const getStatus = (ctx.flow as { getStatus?: (id: string) => { status: string } }).getStatus;
-  let ids = store.nodeIds.peek();
+  const vis = ctx.visibility;
+  let ids = store.nodeIds.peek().filter((id) => !vis.isHidden(id, 'node'));
   let area: Rect | null = null;
-  let edgeIds = store.edgeIds.peek();
+  let edgeIds = store.edgeIds.peek().filter((id) => !vis.isHidden(id, 'edge'));
   if (o.area === 'viewport') {
     const el = ctx.layers.root;
     area = viewRect(store.viewport.peek(), el.clientWidth, el.clientHeight);
@@ -99,7 +100,7 @@ export function buildSVG(ctx: FlowContext, o: ExportOptions = {}): SVGSVGElement
     edgeIds = edgeIds.filter((id) => hit.has(id));
   } else {
     const sel = o.area === 'selection' ? store.selectedNodeIds.peek() : [];
-    if (sel.length > 0) ids = sel;
+    if (sel.length > 0) ids = [...sel];
     for (const id of ids) {
       const r = culling.nodeRect(id);
       if (r) area = union(area, r);

@@ -141,7 +141,11 @@ export function tabNode(ctx: FlowContext, e: KeyboardEvent): boolean {
   const ids = ctx.store.nodeIds.peek();
   const at = ids.indexOf(el.dataset.id ?? '');
   if (at < 0) return false;
-  const next = ids[at + (e.shiftKey ? -1 : 1)];
+  // Verborgene Nodes (FL-106) ueberspringen.
+  const step = e.shiftKey ? -1 : 1;
+  let i = at + step;
+  while (ids[i] !== undefined && ctx.visibility.isHidden(ids[i] as string, 'node')) i += step;
+  const next = ids[i];
   if (next === undefined) {
     // Rand: die uebrigen gemounteten Nodes (DOM-Reihenfolge != nodeIds) kurz aus der Tab-Reihenfolge nehmen.
     const skipped = [

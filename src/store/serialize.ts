@@ -69,6 +69,7 @@ function normalizeNode(n: FlowNode): FlowNode {
   if (isNum(n.zIndex) && n.zIndex !== 0) out.zIndex = n.zIndex;
   if (isObj(n.layout) && Object.keys(n.layout).length > 0) out.layout = { ...n.layout };
   if (isStr(n.parentId)) out.parentId = n.parentId;
+  if (n.hidden === true) out.hidden = true;
   return out;
 }
 
@@ -86,6 +87,7 @@ function normalizeEdge(e: FlowEdge): FlowEdge {
   if (e.markerEnd !== undefined) out.markerEnd = e.markerEnd;
   if (e.data !== undefined) out.data = clone(e.data);
   if (e.reconnectable === false) out.reconnectable = false;
+  if (e.hidden === true) out.hidden = true;
   return out;
 }
 

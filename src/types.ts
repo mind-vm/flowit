@@ -92,6 +92,11 @@ export interface FlowNode<T = unknown> {
    * Rahmen an, der Rahmen nimmt ihn beim Ziehen mit. Positionen bleiben absolut. Andere Eltern: reserviert (Gruppen).
    */
   parentId?: string;
+  /**
+   * Ansicht, nicht Semantik (FL-106): der Node wird nicht gerendert, seine Edges auch nicht; er zaehlt nicht fuer
+   * `fitView`, Box-Select, MiniMap, Tab-Reihenfolge, Hit-Test und Helper Lines. Engines fuehren ihn aus.
+   */
+  hidden?: boolean;
   /** Stapelreihenfolge; hoeher liegt oben. */
   zIndex?: number;
   /** Layout-Hinweise fuer das Auto-Layout (P33). */
@@ -148,6 +153,8 @@ export interface FlowEdge<T = unknown> {
    * `edge.update` per API ist davon nicht betroffen.
    */
   reconnectable?: boolean;
+  /** Ansicht (FL-106): nicht gezeichnet, nicht klickbar. Edges an verborgenen Nodes sind ohnehin verborgen. */
+  hidden?: boolean;
 }
 
 /** Serialisiertes Dokument inklusive Viewport (`toJSON`/`fromJSON`). */
@@ -203,6 +210,7 @@ export type NodePatch = Partial<
     | 'connectable'
     | 'layout'
     | 'parentId'
+    | 'hidden'
   >
 >;
 
@@ -222,6 +230,7 @@ export type EdgePatch = Partial<
     | 'markerEnd'
     | 'data'
     | 'reconnectable'
+    | 'hidden'
     | 'source'
     | 'sourceHandle'
     | 'target'
@@ -769,6 +778,8 @@ export interface NodeState {
   layout?: NodeLayoutHints;
   /** Rahmen-Zugehoerigkeit (FL-95); kein Signal, nichts rendert daraus. */
   parentId?: string;
+  /** `FlowNode.hidden` (FL-106); verborgen ist der Node auch, wenn ein Plugin ihn ueber `ctx.visibility` verbirgt. */
+  hidden: Signal<boolean>;
   /** Gemessene Handles (relativ zum Node). */
   handles: Signal<HandleBounds[]>;
 }
@@ -776,7 +787,7 @@ export interface NodeState {
 /** Veraenderliche Edge-Eigenschaften (ohne Endpunkte, die stehen in `EdgeState.ends`). */
 export type EdgeProps = Pick<
   FlowEdge,
-  'type' | 'label' | 'animated' | 'markerEnd' | 'data' | 'reconnectable'
+  'type' | 'label' | 'animated' | 'markerEnd' | 'data' | 'reconnectable' | 'hidden'
 >;
 
 /**
@@ -832,6 +843,22 @@ export interface Store {
   interaction: Signal<InteractionMode>;
   /** Alle Interaktionen pruefen dieses Signal. */
   readonly: Signal<boolean>;
+  /**
+   * Von Plugins voruebergehend verborgene Node- und Edge-IDs (FL-106, `ctx.visibility`); nicht im Dokument. Neue Menge
+   * bei jeder Aenderung.
+   */
+  veiled: Signal<ReadonlySet<string>>;
+}
+
+/**
+ * Voruebergehend verbergen (FL-106), ohne das Dokument zu aendern (kein Change, kein Undo): je Grund eine Menge von
+ * Node- oder Edge-IDs; `hide` ersetzt die Menge des Grundes, `show` gibt sie frei.
+ */
+export interface Visibility {
+  hide(reason: string, ids: Iterable<string>): void;
+  show(reason: string): void;
+  /** Verborgen per `hidden` im Dokument oder per Grund; Edges auch, wenn ein Endpunkt verborgen ist. */
+  isHidden(id: string, kind?: 'node' | 'edge'): boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1013,6 +1040,8 @@ export interface FlowContext {
   readonly flow: Flow;
   readonly options: Readonly<FlowOptions>;
   readonly layers: FlowLayers;
+  /** Voruebergehend verbergen (FL-106). */
+  readonly visibility: Visibility;
   /** Loest ein Event aus (typisiert wie `flow.on`). */
   emit<K extends keyof FlowEventMap>(name: K, payload: FlowEventMap[K]): void;
   /** Wie `emit`, liefert aber die Rueckgaben der Listener (fuer `beforedelete`). */

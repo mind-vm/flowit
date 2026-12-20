@@ -64,6 +64,7 @@ export function createStore(opts: StoreOptions = {}): Store {
     connection: signal(null),
     interaction: signal('idle'),
     readonly: signal(false),
+    veiled: signal(new Set<string>()),
   };
   if (opts.resolveEdgeType) resolvers.set(store, opts.resolveEdgeType);
   return store;
@@ -90,6 +91,7 @@ export function createNodeState(n: FlowNode): NodeState {
     zIndex: signal(n.zIndex ?? 0),
     flags: signal(flagsOf(n)),
     handles: signal([]),
+    hidden: signal(n.hidden === true),
   };
   if (n.layout) st.layout = { ...n.layout };
   if (n.parentId) st.parentId = n.parentId;
@@ -104,6 +106,7 @@ export const edgePropsOf = (e: FlowEdge): EdgeProps => {
   if (e.markerEnd !== undefined) p.markerEnd = e.markerEnd;
   if (e.data !== undefined) p.data = e.data;
   if (e.reconnectable !== undefined) p.reconnectable = e.reconnectable;
+  if (e.hidden) p.hidden = true;
   return p;
 };
 
@@ -197,7 +200,26 @@ export function readNode(s: NodeState): FlowNode {
   if (z !== 0) n.zIndex = z;
   if (s.layout) n.layout = { ...s.layout };
   if (s.parentId) n.parentId = s.parentId;
+  if (s.hidden.peek()) n.hidden = true;
   return n;
+}
+
+/** Node verborgen (FL-106): `hidden` im Dokument oder per `ctx.visibility`. Liest Signale (reaktiv in Effects). */
+export function nodeHidden(store: Store, id: string): boolean {
+  return store.nodes.get(id)?.hidden.value === true || store.veiled.value.has(id);
+}
+
+/** Edge verborgen (FL-106): selbst, per Grund oder ueber einen verborgenen Endpunkt. Liest Signale. */
+export function edgeHidden(store: Store, id: string): boolean {
+  const e = store.edges.get(id);
+  if (!e) return false;
+  const c = e.ends.value;
+  return (
+    e.props.value.hidden === true ||
+    store.veiled.value.has(id) ||
+    nodeHidden(store, c.source) ||
+    nodeHidden(store, c.target)
+  );
 }
 
 /** Aktuellen Zustand einer Edge als `FlowEdge` lesen. */

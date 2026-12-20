@@ -1,6 +1,6 @@
 # Flowit (full reference for coding agents)
 
-Flowit 0.6.2: framework-free node/graph editor for the web (React-Flow-like, plus a Blueprint mode with exec and typed
+Flowit 0.7.0: framework-free node/graph editor for the web (React-Flow-like, plus a Blueprint mode with exec and typed
 data pins). Matches Tabler UI (CSS variables `--tblr-*`, light/dark) but works without it. Nodes are HTML elements,
 edges are SVG. Single runtime dependency: `@preact/signals-core`. License MIT. Repo: https://github.com/mind-vm/flowit
 
@@ -152,7 +152,8 @@ createFlow(el, {
 - `NodeType`: `render(node, el, ctx)`, `update?`, `destroy?`, `handles` (array or `(node) => HandleDef[]`), `className`,
   `exportSVG?(node, api)` (draws the node in the SVG/PNG export, section 8.3).
   Without `update`, the element is emptied and `render` runs again.
-- `HandleDef`: `{ id, kind: 'source'|'target', side: 'top'|'right'|'bottom'|'left', dataType?, label?, maxConnections? }`.
+- `HandleDef`: `{ id, kind: 'source'|'target', side: 'top'|'right'|'bottom'|'left', dataType?, label?, description?, maxConnections? }`
+  (`description`: tooltip `title` and `aria-description` instead of `label`).
   The core places handles on `side`. `ctx.handle(id)` returns the handle element if you want to position it yourself.
 - `ctx`: `flow`, `setData(patch)` (shallow merge, one `node.update` change, origin `user`), `handle(id)`.
 - NEVER set `innerHTML`, `outerHTML` or `insertAdjacentHTML` with node data (XSS; data may come from users, a database or an LLM).
@@ -352,7 +353,9 @@ createFlow(el, { plugins: [blueprint({ pinTypes, palette })], replaceOnMax: true
   (predefined: exec, any, boolean, number, int, float, string, object, array, vector).
 - Rules: exec connects only to exec; `any` fits every data type; otherwise same type or listed in `accepts`. Data cycles forbidden, exec cycles
   allowed for drawing (`allowCycles`); engines reject every cycle, loops run through the nodes `loop.for-each`/`loop.while` (section 8.5). Cardinality: exec output 1, exec input many, data input 1, data output many (override per pin `maxConnections`).
-  `replaceOnMax: true` replaces the old edge when dropping on an occupied input.
+  `replaceOnMax: true` replaces the old edge when dropping on an occupied input. An exec output with several branches
+  (fork) needs `maxConnections` on that pin (at least the number of branches, at least 2 in an editable editor); otherwise
+  one new connection replaces all branches.
 - Node: `{ id, type: 'blueprint', position, data: { title, subtitle?, color?, icon?, pins, fields?, values?, compact? } }`. Pin:
   `{ id, kind: 'source'|'target', side: 'left'|'right', dataType, label }`; inputs on the left, outputs on the right. `color` is a Tabler color name.
   `fields: [{ pin, kind: 'text'|'number'|'checkbox'|'select', options?, readonly?, hint?, initial? }]` render an inline input while that input pin is unconnected;

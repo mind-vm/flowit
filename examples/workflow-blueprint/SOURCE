@@ -2,4 +2,5 @@ repository: github.com/mind-vm/thinking-core
 commit: 7b577c62497ef19700d830f9b573570e6d27ac21
 path: workflow/diagram/testdata/rechnungsfreigabe.blueprint.golden.json
 blueprint_version: 1
-copy: byte-identical; update deliberately (P60 checks it against the golden of the release)
+copy: JSON-identical (JSON.parse equal; Biome puts the short "positions" arrays on one line),
+  checked in P60 against main 9923651 (golden unchanged since #179); update deliberately

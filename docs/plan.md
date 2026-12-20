@@ -493,6 +493,10 @@ Status (Stand 10.12.2026):
 | – | Restpunkte Etappe 5, Release 0.6.1, `go/engine` v0.3.0, `go/engine/ws` v0.3.0 | #76..#78 |
 | – | Pin-Beschriftung der Subflow-Port-Nodes, Budget `flowit.iife.js` 85 kB, Release 0.6.2 | #79, #80 |
 | P55 | Plan Etappe 6 (P55..P60, Release 0.7.0; Schnitt in [plan-etappe6.md](plan-etappe6.md)) | #81 |
+| P56..P59 | gemergt (Etappe 6: Felder mit Ausgangswert, Nur-Lese-Semantik der Felder, Rahmen per `parentId` und `frameFlow`, kompakte Nodes; Schnitt in [plan-etappe6.md](plan-etappe6.md)) | #82, #83, #87, #86 |
+| P61 | gemergt (Etappe 7: React-App unter `web/`, `go/server`, Connect RPC; Schnitt in [plan-etappe7.md](plan-etappe7.md); Biome-Format #85) | #84, #85 |
+| P60 | Release-Vorbereitung Etappe 6 (Doku, CHANGELOG, Version 0.7.0) | dieser PR |
+| – | Release 0.7.0 (Tag `v0.7.0`; Go-Module unverändert, `go/engine` und `go/engine/ws` v0.3.0, keine Tags) | – |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

@@ -40,7 +40,9 @@ export const builtinEdgeTypes: Record<string, EdgeType> = {
  * Pfad eines eingebauten Edge-Typs, zum Kombinieren mit eigenem Label (FL-104):
  * `edgeTypes: { cond: { ...edgePath('smoothstep'), label: condLabel } }`.
  */
-export function edgePath(name: 'bezier' | 'straight' | 'step' | 'smoothstep'): Pick<EdgeType, 'path'> {
+export function edgePath(
+  name: 'bezier' | 'straight' | 'step' | 'smoothstep',
+): Pick<EdgeType, 'path'> {
   return { path: (builtinEdgeTypes[name] ?? { path: bezierPath }).path };
 }
 

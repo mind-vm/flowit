@@ -83,6 +83,16 @@ Optional edge fields: `type`, `label`, `animated`, `markerEnd` (`'arrow' | 'arro
 `reconnectable` (`false` forbids moving the ends by dragging; the API `updateEdge` is unaffected).
 Custom edge types: `edgeTypes: { name: { path(p, ctx?) { return { d, labelX, labelY }; } } }`; the optional `ctx` is a
 routing context with `obstacles(rect)` (`[{ id, rect }]` of nodes intersecting the rect) and `nodeRect(id)`.
+Own content at the label point (FL-104): `edgeTypes: { cond: { ...edgePath('smoothstep'), label: { render(edge, el, ctx), update?(edge, el, ctx), destroy?(el), exportSVG?(edge, api) } } }`.
+`edgePath(name)` (export) gives the path of a built-in type (`bezier`, `straight`, `step`, `smoothstep`). `el` is the
+`.flowit-edge-label` (class `is-custom`, no border or padding), shown whenever the edge has a path, even without
+`edge.label`. `ctx`: `flow`, `readonly`, `selected`; `update` runs on changes of `label`, `data`, `animated`,
+`markerEnd`, selection and read-only mode (without `update`: element emptied, `render` again). Only elements with class
+`flowit-edge-label-interactive` receive pointer events; they start neither pan nor selection, and keymap shortcuts
+(Delete, Enter) do not fire while they have focus. Everything else lets clicks through to the edge. Status classes
+(`is-status-*`) and decorators land on the label element. `exportSVG` draws relative to the label point (`api.rect` is
+the point with size 0); without it the export draws `edge.label` as text. The label type is resolved when the edge is
+created or changes `type`; `registerEdgeType` later does not rebuild existing labels.
 
 If the container has no size yet when `createFlow` runs (CSS still loading, hidden tab/offcanvas/modal), call
 `flow.fitView()` after layout/opening. `fitView: true` at creation cannot measure a hidden container.

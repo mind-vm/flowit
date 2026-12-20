@@ -3,6 +3,126 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## 0.7.0 – 2026-12-20
+
+Etappe 6 (P55..P60): Blueprint-Felder mit Ausgangswert, Änderungsmarke, Sperre und Hinweis; Nur-Lese-Semantik der
+Felder mit `valuesInReadonly`; Rahmen per `parentId` mit eigener Richtung der Abschnitte (`frameFlow`); kompakte Nodes
+ohne Kopf. Anlass ist die Workflow-Ansicht von thinking-core (Rechnungsfreigabe als Demo). Go-Module unverändert
+(`go/engine` und `go/engine/ws` v0.3.0, keine neuen Tags). Plan: `docs/plan-etappe6.md`. Dazu die App aus Etappe 7
+(P61, eigener Abschnitt unten), die nicht zum npm-Paket gehört.
+
+### Neu
+- **Felder mit Ausgangswert (P56, FL-92):** `BlueprintField` hat `readonly` (Steuerelement immer `disabled`, gleich ob
+  der Editor schreibgeschützt ist), `hint` (`title` am Wrapper `.flowit-bp-field`, `aria-description` am
+  Steuerelement) und `initial` (Ausgangswert: angezeigt, solange `values[pin]` fehlt). Weicht der Wert ab (verglichen
+  nach Art des Felds: Zahl als Zahl, Checkbox als Boolean, sonst Text), trägt das Feld `is-changed` und der Node
+  `data-flowit-changed="<Anzahl>"` (fehlt bei 0). Token `--flowit-bp-changed` (Default `var(--tblr-yellow)`). Kein neues
+  Event: Änderungen aus `values` gegen `initial` ableiten, nicht `changes` zählen (ein `node.update` je Tastendruck).
+- **Pin-Beschreibungen (P56, FL-93):** `HandleDef.description` (jedes Handle, auch Blueprint-Pins) wird `title` und
+  `aria-description` des Handles und `title` der Pin-Zeile statt `label`; `label` bleibt die sichtbare Beschriftung.
+- **`blueprint({ valuesInReadonly: true })` (P57, FL-94):** Im Nur-Lese-Modus bleiben genau die Felder ohne
+  `field.readonly` bedienbar; Drag, Verbinden, Löschen, Palette und Reroute bleiben gesperrt. `setReadonly()` schaltet
+  die Felder um, ohne die Nodes neu aufzubauen (Fokus bleibt). Web Component: `{"blueprint":{"valuesInReadonly":true}}`
+  in `data-plugin-options`.
+- **`layout({ allowReadonly: true })` (P57, FL-94):** `flow.layout()` ordnet aus Code auch im Nur-Lese-Modus an (ein
+  ChangeSet wie sonst), etwa für eine Ansicht, deren Dokument ohne Positionen kommt. Tastenkürzel, Controls-Button und
+  Kontextmenü bleiben gesperrt. Web Component: `{"layout":{"allowReadonly":true}}`.
+- **Rahmen per `parentId` (P58, FL-95):** Ein Node mit `parentId` auf einen `comment`-Rahmen gehört zu diesem Rahmen,
+  wo immer er liegt; Positionen bleiben absolut (für Dokumente, deren Nodes alle an `{0,0}` stehen). Trägt irgendein
+  Node ein `parentId` auf einen vorhandenen Rahmen, gilt im Layout und beim Rahmen-Drag (`comment`) nur noch
+  `parentId`, keine Geometrie (Rahmen-Modus, auch für leere Rahmen); ohne solche `parentId` bleibt alles geometrisch.
+  Ein `parentId` auf einen Node, der kein Rahmen ist, bleibt für Gruppen reserviert und wird ignoriert. Die Oberfläche
+  setzt `parentId` nie (`createAround`, `c`, Ziehen in einen Rahmen). Gilt auch mit `layoutInput({ positions: false })`.
+- **`frameFlow` (P58, FL-95):** Option von Plugin `layout`, `flow.layout()` und `layoutGraph` (`LayoutDirection`,
+  Default = `direction`): eigene Richtung der Wurzelebene (Rahmen und lose Nodes), der Inhalt jedes Rahmens läuft in
+  `direction`. Auf der Wurzelebene zählen dann nur Exec-Kanten (ein Datendraht zwischen Abschnitten verschiebt ihre
+  Reihenfolge nicht), Nodes ohne Exec-Kante stehen in der ersten Ebene; gibt es dort keine Exec-Kante, zählen alle.
+  Beispiel: `layout({ direction: 'LR', frameFlow: 'TB' })` legt die Abschnitte untereinander, darin von links nach
+  rechts.
+- **`validate`: Code `parent-ref` (P58):** `parentId` auf einen unbekannten Node, auf sich selbst oder in einem Kreis;
+  ein `parentId`, das kein String ist, meldet `bad-field`.
+- **Kompakte Nodes (P59, FL-96):** `data.compact: true` am Blueprint-Node zeichnet ihn ohne Kopf (Klasse `is-compact`):
+  Titel groß und mittig zwischen Eingangs- und Ausgangsspalte, `subtitle` und `icon` entfallen, `color` färbt den Rand.
+  Pins, Felder, Verbindungsregeln und Kardinalität bleiben gleich, Exec-Pins gehen ebenso. Auto-Layout (Größe,
+  Exec-Anker) und Export (SVG/PNG ohne Kopf, Titel mittig) schätzen ohne Kopf. Gedacht für reine Nodes wie `>`, `??`,
+  `NICHT`, Konstanten.
+- Schema `schema/flowit.schema.json`: `compact` in `BlueprintNodeData`, `description` in `BlueprintPin`, `readonly`,
+  `hint` und `initial` in `BlueprintField` (weitere Schlüssel am Feld sind jetzt erlaubt, wie der Editor sie behält);
+  Text zu `parentId` (Rahmen-Zugehörigkeit statt „currently ignored“), zur Fork an `maxConnections` und zum Rahmen-Drag
+  in `CommentData`. Vorher lehnte das Schema die Rechnungsfreigabe aus thinking-core ab (`description` am Pin,
+  `initial` und `src` am Feld).
+- Demos unter `examples/workflow-blueprint/` mit der Rechnungsfreigabe aus thinking-core (Fixture
+  `rechnungsfreigabe.blueprint.json`, Herkunft in `SOURCE`): `index.html` (Felder mit Ausgangswert, gesperrtes Feld
+  mit Grund, Pin-Beschreibungen), `readonly.html` (Nur-Lese-Ansicht mit änderbaren Werten), `frames.html` (Abschnitte
+  als Rahmen per `parentId`, `frameFlow: 'TB'`), `compact.html` (kompakte Nodes, Schalter zum Vergleich, Export).
+- Doku: `docs/blueprint.md`, `docs/layout.md` (Abschnitt „Abschnitte als Rahmen“, Warnung `readonly`), `docs/format.md`,
+  `docs/plugins.md` (Host-gesteuerte Rahmen), `docs/export.md`, `docs/theming.md`, `docs/api.md`; `llms-full.txt`,
+  Skill und Rezept **(n) Read-only workflow view with editable values and sections** (mit Beispiel in
+  `examples/agent-recipes/`).
+
+### Neu: App unter `web/` und `go/server` (Etappe 7, P61)
+Nicht Teil des npm-Pakets (`files` enthält nur `dist/`); die Bibliothek unter `src/` ist dafür unverändert. Plan,
+Entscheidungen FL-97..FL-102 und Befehle: `docs/plan-etappe7.md`.
+- Vertrag `proto/flowit/v1/flowit.proto` (Connect RPC, `buf lint`/`buf generate`, erzeugter Code eingecheckt):
+  `FlowService` (List, Get, Create, Update, Delete), `CatalogService` (GetCatalog), `RunService` (`StartRun` als
+  Server-Stream des Laufprotokolls, `ControlRun` für stop/step/resume). Flows gehen als FlowJSON-Text durch, das Schema
+  bleibt die einzige Wahrheit.
+- Go-Modul `github.com/mind-vm/flowit/go/server` (neu, im `go.work`, braucht `go/engine` v0.3.0, kein Tag):
+  Datei-Speicher (eine Datei je Flow), Bausteinkatalog mit den Node-Typen der Engine, Palette-Vorlagen und
+  Beispiel-Flows, Connect-Dienste, Server `flowit-server` (h2c, `-static` mit SPA-Fallback, CORS optional).
+- `web/react` (`@mind-vm/flowit-react`): `<Flowit>`, `<FlowitProvider>`, Hooks (`useFlow`, `useFlowState`,
+  `useSelection`, `useHistoryState`, `useRunnerState`, `useFlowEvent`), `reactNodeType` (Portale mit App-Kontext),
+  `streamTransport` für das Plugin `runner`.
+- `web/app` (`@mind-vm/flowit-app`, Vite, React 19, TanStack Router/Query, Tailwind v4, shadcn/ui): Flow-Liste, Editor
+  mit Palette und Inspector, Ausführen auf der Go-Engine (Einzelschritt, Stopp, Laufprotokoll), Autospeichern, Dark
+  Mode, Handy-Layout; Theme-Brücke shadcn → `--tblr-*` → `--flowit-*`; Playwright-E2E (`cd web/app && npm run e2e`).
+
+### Geändert
+- **Nur-Lese-Modus sperrt die Blueprint-Felder (P57, FL-94):** Mit `readonly` (Option, Attribut oder `setReadonly`)
+  sind die Inline-Felder jetzt `disabled`; vorher waren sie bedienbar und änderten das Dokument. **Rückweg:**
+  `blueprint({ valuesInReadonly: true })` gibt das alte Verhalten für alle Felder ohne `field.readonly` zurück.
+- **Kein Reroute im Nur-Lese-Modus (P57):** Doppelklick auf eine Edge fügt keinen `bp-reroute`-Node mehr ein (vorher
+  änderte er auch einen schreibgeschützten Editor). Kein Rückweg nötig: Aus Code geht `insertReroute()` weiter.
+- **`flow.layout()` meldet `readonly` (P57):** Im Nur-Lese-Modus liefert es `changed: 0` mit der Warnung
+  `{ code: 'readonly' }` statt still nichts zu tun. **Rückweg** zum Anordnen aus Code: `layout({ allowReadonly: true })`.
+- **`parentId` wird gespeichert (P58, FL-95):** Der Store behält `parentId` durch `fromJSON`/`toJSON`, `node.add` und
+  `node.update` (Patch-Schlüssel mit `undefined` löscht, Undo stellt zurück); vorher wurde es beim Laden still
+  verworfen. Zeigt es auf einen `comment`-Rahmen, ist es im Rahmen-Modus maßgeblich (Layout und Rahmen-Drag, siehe
+  oben). **Kaskade:** Wird ein Node entfernt, löscht derselbe ChangeSet `parentId` der Nodes, die auf ihn zeigen und
+  bleiben (`node.update` vor `node.remove`, ein Undo-Schritt); gilt für jeden Eltern-Node, nicht nur für Rahmen.
+  **Rückweg:** `parentId` aus dem Dokument entfernen, dann gilt wieder die Geometrie.
+
+### Achtung beim Update
+- Nur-Lese-Ansichten, in denen Nutzer Werte in Blueprint-Feldern ändern sollen, brauchen jetzt
+  `blueprint({ valuesInReadonly: true })` (siehe „Geändert“).
+- Dokumente, die schon `parentId` tragen (bisher ignoriert), behalten es jetzt in `toJSON()` und `changes`. Zeigt
+  eines davon auf einen `comment`-Rahmen, schaltet das ganze Dokument in den Rahmen-Modus: Layout und Rahmen-Drag
+  ordnen dann nur noch per `parentId` zu, geometrisch enthaltene Nodes ohne `parentId` gehören zu keinem Rahmen mehr.
+- Host-Code, der `changes` auswertet, sieht beim Entfernen eines Eltern-Nodes zusätzliche `node.update`-Changes
+  (`parentId: undefined`) für die Kinder im selben ChangeSet.
+- Wer `flow.layout()` im Nur-Lese-Modus aufruft und das Ergebnis prüft, bekommt jetzt die Warnung `readonly`.
+- Ein editierbarer Editor mit einer Fork (Exec-Ausgang mit mehreren Zweigen) braucht `maxConnections` an diesem Pin
+  (mindestens die Zahl der Zweige, mindestens 2); sonst ersetzt eine neue Verbindung mit `replaceOnMax` alle Zweige. Das
+  war schon vorher so und steht jetzt in `llms-full.txt` und im Skill.
+- Schema-Kopien (etwa in thinking-core) neu übernehmen: neu sind `BlueprintNodeData.compact`, `BlueprintPin.description`
+  und `BlueprintField.readonly`/`hint`/`initial`; `BlueprintField` erlaubt jetzt weitere Schlüssel (vorher
+  `additionalProperties: false`). Ein Prüfer mit der alten Kopie lehnt Dokumente mit diesen Feldern ab.
+
+### Intern
+- Größenbudget (`scripts/size.mjs`, gzip): IIFE gesamt 85 → **87 kB** (P58, Rahmen per `parentId` bei 85,09 kB), CSS
+  7 → **8 kB** (P56, Felder mit Ausgangswert bei 6,94 kB), Plugin-Datei `export` 6 → **7 kB** (P59, kompakte Nodes im
+  Export bei 6,11 kB). Gemessen 0.7.0 (0.6.2): Core-ESM 30,41 (30,18) kB, IIFE gesamt 85,41 (83,71) kB, CSS 7,01
+  (6,85) kB, `blueprint` 8,28 (7,84) kB, `layout` 6,80 (6,45) kB, `export` 6,11 (5,82) kB, `format` 9,60 (9,16) kB.
+- Blueprint-Node-Typ als Fabrik je Editor (kennt `valuesInReadonly`, schaltet `disabled` per Effekt); `compact` gehört
+  zur Signatur des Nodes. `NodeState.parentId` als einfaches Feld (kein Signal). Rahmen-Modus im Layout über
+  `frameMembership` (`layout/document.ts`), im Rahmen-Drag nach derselben Regel in `plugins/comment/frame.ts`.
+- Tests: Unit `src/blueprint/node.test.ts`, `src/layout/document.test.ts` (neu), `layered.test.ts`, `store.test.ts`,
+  `validate.test.ts`, `frame.test.ts`, `plugins/layout/index.test.ts`, `export.test.ts`; E2E
+  `workflow-blueprint.spec.ts`, `workflow-blueprint-readonly.spec.ts`, `workflow-blueprint-frames.spec.ts`,
+  `workflow-blueprint-compact.spec.ts`, `agent-recipes.spec.ts` (Rezept n).
+- Biome prüft auch `web/` (ohne erzeugten Code); `npm run check` (`check:go`) testet `go/server` mit. Biome-Format in
+  `web/app/e2e` nachgezogen (#85).
+
 ## 0.6.2 – 2026-12-12
 
 ### Behoben

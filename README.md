@@ -9,7 +9,7 @@ Framework-freier, node-basierter Graph-Editor für das Web – im Stil von React
 - Plugins: Controls, MiniMap, Box-Select, Helper Lines, Node-Toolbar, Node-Resizer, Copy/Paste, Kontextmenü, History, Blueprint (mit Suchmenü und Reroute), LOD (Detailstufen), Kommentar-Rahmen
 - Große Flows: Viewport-Culling (automatisch ab 1.000 Nodes) und Spatial Index, 10.000 Nodes / 10.000 Edges flüssig ([Performance](docs/performance.md))
 - Web Component `<flowit-editor>` für Go/templ- und htmx-Apps
-- Einzige Runtime-Abhängigkeit: `@preact/signals-core`. Größenbudget (gzip): Core ≤ 28 kB, IIFE gesamt ≤ 70 kB, CSS ≤ 7 kB, je Plugin-Datei ≤ 6 kB (Blueprint 9 kB)
+- Einzige Runtime-Abhängigkeit: `@preact/signals-core`. Größenbudget (gzip): Core ≤ 32 kB, IIFE gesamt ≤ 87 kB, CSS ≤ 8 kB, je Plugin-Datei ≤ 6 kB (Blueprint 9 kB, Format 10 kB, Layout und Export 7 kB)
 
 ![Gesamtdemo, Light](docs/screenshots/p16/full-desktop-light.png)
 
@@ -24,6 +24,10 @@ die **Gesamtdemo** (Tabler-Seite mit Palette, Editor, Inspector, Speichern/Laden
 unter `/examples/full/` (jetzt mit Kommentar-Rahmen, Suchmenü im Blueprint-Modus und Detailstufen). Neu in 0.2.0:
 `blueprint-comfort` (Suchmenü, Reroute, Kommentar-Rahmen) und die Stress-Demo mit 10.000 Nodes, Culling und LOD
 (`/examples/stress/?nodes=10000&edges=10000&lod=1`).
+Neu in 0.7.0: `workflow-blueprint` (Rechnungsfreigabe aus thinking-core: Felder mit Ausgangswert, Änderungsmarke und
+Sperre, Pin-Beschreibungen), `workflow-blueprint/readonly.html` (Nur-Lese-Ansicht mit änderbaren Werten,
+`valuesInReadonly`, `layout({ allowReadonly })`), `workflow-blueprint/frames.html` (Abschnitte als Kommentar-Rahmen per
+`parentId`, `layout({ frameFlow: 'TB' })`) und `workflow-blueprint/compact.html` (kompakte Nodes ohne Kopf).
 Neu in 0.6.0: Schleifen-Nodes in `runner/?flow=loop` (`loop.for-each`, `loop.while`, Palette mit Vorlagen), `pipeline`
 führt den Unter-Flow in der Engine über `resolve` aus (Status je Ebene, Einzelschritt im Unter-Flow) und läuft mit
 `?server=http://localhost:8787&transport=websocket|sse` auch gegen den Go-Beispielserver.

@@ -509,12 +509,46 @@ export interface RoutingContext {
   nodeRect(id: string): Rect | undefined;
 }
 
+/** Kontext fuer `EdgeLabelType` (FL-104). */
+export interface EdgeLabelContext {
+  /** Der Editor. */
+  flow: Flow;
+  /** Nur-Lese-Modus des Editors zum Zeitpunkt des Aufrufs; ein Wechsel ruft `update` erneut auf. */
+  readonly: boolean;
+  /** Selektionszustand der Edge; ein Wechsel ruft `update` erneut auf. */
+  selected: boolean;
+}
+
+/**
+ * Eigener Inhalt am Labelpunkt einer Edge (FL-104), aufgebaut wie `NodeType`. `el` ist das `.flowit-edge-label`
+ * (Klasse `is-custom`, ohne Rahmen und Polster); es ist sichtbar, solange die Edge einen Pfad hat, auch ohne
+ * `edge.label`. Zeigerereignisse bekommen nur Elemente mit der Klasse `flowit-edge-label-interactive` (sie starten
+ * weder Pan noch Auswahl); alles andere laesst Klicks zur Edge darunter durch. Status-Klassen (`is-status-*`) und
+ * Decorators landen wie bisher am Label-Element.
+ */
+export interface EdgeLabelType<T = unknown> {
+  /** Einmal beim Anlegen des Labels. */
+  render(edge: Readonly<FlowEdge<T>>, el: HTMLElement, ctx: EdgeLabelContext): void;
+  /** Bei Aenderung von `label`, `data`, `animated`, `markerEnd`, Selektion oder Nur-Lese-Modus. Fehlt sie: Element leeren und `render` erneut aufrufen. */
+  update?(edge: Readonly<FlowEdge<T>>, el: HTMLElement, ctx: EdgeLabelContext): void;
+  /** Vor dem Entfernen des Labels (Listener aufraeumen). */
+  destroy?(el: HTMLElement): void;
+  /**
+   * Vektor-Export (Plugin `export`): Inhalt als SVG, Koordinaten relativ zum Labelpunkt (`api.rect` ist der
+   * Labelpunkt mit Groesse 0). Fehlt der Hook, exportiert `export` den Text aus `edge.label` wie bisher.
+   */
+  exportSVG?(edge: Readonly<FlowEdge<T>>, api: SvgExportApi): SVGElement;
+}
+
 /**
  * Eigener Edge-Type (`FlowOptions.edgeTypes`). `ctx` (Etappe 3, FL-65) fehlt ausserhalb eines Editors (z. B. im
- * Export ohne Flow); Edge-Types ohne Routing ignorieren ihn.
+ * Export ohne Flow); Edge-Types ohne Routing ignorieren ihn. Einen eingebauten Pfad mit eigenem Label liefert
+ * `{ ...edgePath('smoothstep'), label }` (FL-104).
  */
 export interface EdgeType {
   path(p: EdgePathInput, ctx?: RoutingContext): PathResult;
+  /** Eigener Inhalt am Labelpunkt (FL-104); ohne ihn zeigt das Label den Text aus `edge.label`. */
+  label?: EdgeLabelType<any>;
 }
 
 // ---------------------------------------------------------------------------

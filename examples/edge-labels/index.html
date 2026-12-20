@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Inhalt an Kanten</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Flowit – Inhalt an Kanten</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Eigener Edge-Type mit <code>label</code> (FL-104): Bedingung „ja/nein“, Zähler aus dem Lauf und ein Knopf
+          „Schritt einfügen“ (<code>flowit-edge-label-interactive</code>, startet weder Pan noch Auswahl).
+          <code>edgePath('smoothstep')</code> liefert den Pfad, <code>exportSVG</code> den Vektor-Export.
+        </p>
+        <div class="btn-list mb-2">
+          <button class="btn" id="run" type="button">Lauf simulieren</button>
+          <button class="btn" id="ro" type="button">Nur lesen umschalten</button>
+          <button class="btn" id="svg" type="button">Als SVG exportieren</button>
+        </div>
+        <div class="flowit-demo-canvas" id="canvas"></div>
+        <div id="out" class="mt-2"></div>
+      </div>
+    </div>
+    <style>
+      .demo-cond {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.25rem;
+        font: 500 0.75rem/1.2 var(--flowit-font);
+      }
+      .demo-cond-pill,
+      .demo-cond-count,
+      .demo-cond-add {
+        padding: 0.125rem 0.5rem;
+        border: 1px solid var(--flowit-node-border);
+        border-radius: 999px;
+        background: var(--flowit-node-bg);
+        color: var(--flowit-node-color);
+      }
+      .demo-cond-pill.is-yes { border-color: var(--tblr-green, #2fb344); color: var(--tblr-green, #2fb344); }
+      .demo-cond-pill.is-no { border-color: var(--tblr-red, #d63939); color: var(--tblr-red, #d63939); }
+      .demo-cond-count { color: var(--tblr-secondary, #6c7a91); }
+      .demo-cond-add { cursor: pointer; font-weight: 700; }
+      .demo-cond-add:hover { border-color: var(--flowit-accent); color: var(--flowit-accent); }
+      .demo-cond-add[hidden] { display: none; }
+      .flowit-edge-label.is-selected .demo-cond-pill { box-shadow: 0 0 0 2px var(--flowit-accent); }
+      #out svg { max-width: 100%; height: auto; border: 1px solid var(--tblr-border-color, #dce1e7); }
+    </style>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, edgePath, plugins } = window.Flowit;
+      const TEXT = { yes: 'ja', no: 'nein' };
+
+      // Inhalt am Labelpunkt: Bedingung, Zähler, Einfügen-Knopf.
+      const condLabel = {
+        render(edge, el, ctx) {
+          const pill = document.createElement('span');
+          const count = document.createElement('span');
+          count.className = 'demo-cond-count';
+          const add = document.createElement('button');
+          add.type = 'button';
+          add.className = 'demo-cond-add flowit-edge-label-interactive';
+          add.textContent = '+';
+          add.title = 'Schritt einfügen';
+          add.setAttribute('aria-label', 'Schritt einfügen');
+          add.addEventListener('click', () => insertOn(ctx.flow, edge.id));
+          const box = document.createElement('span');
+          box.className = 'demo-cond';
+          box.append(pill, count, add);
+          el.append(box);
+          this.update(edge, el, ctx);
+        },
+        update(edge, el, ctx) {
+          const [pill, count, add] = el.firstChild.children;
+          const d = edge.data ?? {};
+          pill.hidden = !d.cond;
+          pill.className = `demo-cond-pill${d.cond ? ` is-${d.cond}` : ''}`;
+          pill.textContent = TEXT[d.cond] ?? '';
+          count.hidden = !d.count;
+          count.textContent = d.count ? `${d.count}×` : '';
+          add.hidden = ctx.readonly;
+        },
+        exportSVG(edge, api) {
+          const d = edge.data ?? {};
+          const t = [TEXT[d.cond], d.count ? `${d.count}×` : ''].filter(Boolean).join(' · ');
+          if (!t) return api.el('g');
+          const w = t.length * 7 + 16;
+          return api.el(
+            'g',
+            {},
+            api.el('rect', {
+              x: -w / 2, y: -10, width: w, height: 20, rx: 10,
+              fill: api.token('--flowit-node-bg'), stroke: api.token('--flowit-node-border'),
+            }),
+            api.text(0, 4, t, { 'text-anchor': 'middle' }),
+          );
+        },
+      };
+
+      let seq = 0;
+      const insertOn = (flow, id) => {
+        const e = flow.getEdge(id);
+        const a = flow.getNode(e.source);
+        const b = flow.getNode(e.target);
+        const nid = `neu${++seq}`;
+        flow.addNodes([
+          {
+            id: nid,
+            position: { x: (a.position.x + b.position.x) / 2, y: (a.position.y + b.position.y) / 2 + 70 },
+            data: { label: `Neuer Schritt ${seq}` },
+          },
+        ]);
+        flow.updateEdge(id, { target: nid, targetHandle: 'in' });
+        flow.addEdges([{ id: `${nid}-${b.id}`, source: nid, sourceHandle: 'out', target: b.id, targetHandle: 'in', type: 'cond' }]);
+      };
+
+      const n = (id, x, y, label) => ({ id, position: { x, y }, data: { label } });
+      const e = (id, source, target, data) => ({
+        id, source, sourceHandle: 'out', target, targetHandle: 'in', type: 'cond', markerEnd: 'arrow-closed', data,
+      });
+      const { exporter } = plugins.export;
+      const flow = createFlow(document.getElementById('canvas'), {
+        edgeTypes: { cond: { ...edgePath('smoothstep'), label: condLabel } },
+        fitView: true,
+        nodes: [
+          n('in', 0, 120, 'Antrag eingegangen'),
+          n('check', 260, 120, 'Vollständig?'),
+          n('ok', 560, 30, 'Freigeben'),
+          n('back', 560, 220, 'Rückfrage'),
+        ],
+        edges: [
+          e('e1', 'in', 'check', {}),
+          e('e2', 'check', 'ok', { cond: 'yes' }),
+          e('e3', 'check', 'back', { cond: 'no' }),
+        ],
+        plugins: [plugins.status.status(), exporter()],
+      });
+      window.flow = flow;
+
+      document.getElementById('run').addEventListener('click', () => {
+        for (const edge of flow.getEdges()) {
+          const hit = edge.id !== 'e3' || Math.random() < 0.5;
+          if (!hit) continue;
+          flow.updateEdge(edge.id, { data: { ...edge.data, count: (edge.data?.count ?? 0) + 1 } });
+          flow.setEdgeStatus(edge.id, 'done');
+        }
+      });
+      let ro = false;
+      document.getElementById('ro').addEventListener('click', () => flow.setReadonly((ro = !ro)));
+      document.getElementById('svg').addEventListener('click', () => {
+        document.getElementById('out').replaceChildren(flow.toSVG());
+      });
+    </script>
+  </body>
+</html>

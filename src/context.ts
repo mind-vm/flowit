@@ -52,7 +52,8 @@ export interface ContextDeps {
   registry?: Registry;
 }
 
-const FORM = 'input, textarea, select, [contenteditable]';
+// Interaktiver Label-Inhalt (FL-104): Enter/Leertaste/Entf gehoeren dem Element, nicht der Keymap.
+const FORM = 'input, textarea, select, [contenteditable], .flowit-edge-label-interactive';
 
 /** Normalisiert ein KeyboardEvent zu `Mod+Alt+Shift+<key>` (Einzelbuchstaben klein). */
 export function keyOf(

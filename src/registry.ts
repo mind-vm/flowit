@@ -36,6 +36,14 @@ export const builtinEdgeTypes: Record<string, EdgeType> = {
   smoothstep: { path: smoothStepPath },
 };
 
+/**
+ * Pfad eines eingebauten Edge-Typs, zum Kombinieren mit eigenem Label (FL-104):
+ * `edgeTypes: { cond: { ...edgePath('smoothstep'), label: condLabel } }`.
+ */
+export function edgePath(name: 'bezier' | 'straight' | 'step' | 'smoothstep'): Pick<EdgeType, 'path'> {
+  return { path: (builtinEdgeTypes[name] ?? { path: bezierPath }).path };
+}
+
 export interface Registry {
   /** Registriert einen Node-Typ (ersetzt einen vorhandenen) und benachrichtigt Beobachter. */
   registerNodeType(name: string, t: NodeType<any>): void;

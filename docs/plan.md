@@ -497,6 +497,10 @@ Status (Stand 10.12.2026):
 | P61 | gemergt (Etappe 7: React-App unter `web/`, `go/server`, Connect RPC; Schnitt in [plan-etappe7.md](plan-etappe7.md); Biome-Format #85) | #84, #85 |
 | P60 | Release-Vorbereitung Etappe 6 (Doku, CHANGELOG, Version 0.7.0) | dieser PR |
 | – | Release 0.7.0 (Tag `v0.7.0`; Go-Module unverändert, `go/engine` und `go/engine/ws` v0.3.0, keine Tags) | – |
+| P68..P74 | gemergt (Etappe 8: Inhalt an Kanten, `edge-actions`, `hidden`, Rahmen einklappen, `translateExtent`/`dragHandle`, `status({ follow })`, Adapter-Hooks; Schnitt in [plan-etappe8.md](plan-etappe8.md)) | #90..#96 |
+| P75 | gemergt (Etappe 9: Floating Edges, Netzwerk-Layout; [plan-etappe9.md](plan-etappe9.md)) | #97 |
+| P76 | Release-Vorbereitung 0.8.0 (Version, CHANGELOG, README) | dieser PR |
+| – | Release 0.8.0 (Tag `v0.8.0`; Go-Module unverändert, `go/engine` und `go/engine/ws` v0.3.0, keine Tags) | – |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

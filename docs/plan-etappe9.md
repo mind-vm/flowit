@@ -25,7 +25,7 @@ Layout ohne Ebenen. Der Benutzer hat die Funktion und ein Release ausdrücklich 
 | PR | Inhalt | Dateien (Schwerpunkt) | Tests |
 |---|---|---|---|
 | P75 | Floating Edges (FL-109) und Netzwerk-Layout (FL-110) | `types.ts`, `store/store.ts`, `geometry/floating.ts`, `registry.ts`, `index.ts`, `interaction/reconnect.ts`, `layout/network.ts`, `layout/layered.ts`, `plugins/layout`, `plugins/format`, `iife.ts`, `wc/flowit-editor.ts`, Schema, Demo `examples/network` | Unit Geometrie, Store (ohne Handles, Ziehen, Geschwister, verborgene), Layout (deterministisch, ohne Überlappung, Rahmen, `fixed`, 300 Nodes), Plugin; E2E Demo Light/Dark, Rand, Gegenrichtung, Ziehen, Algorithmen, Nur-Lese, Export, Rezept (r) |
-| P76 | Release 0.8.0 (Etappe 8 und 9) | `package.json`, Lockfiles, `llms-full.txt`, `CHANGELOG.md`, `README.md` | `npm run check`, `npm run e2e` |
+| P76 | Release 0.8.0 (Etappe 8 und 9) | `package.json`, Lockfiles, `llms-full.txt`, `CHANGELOG.md`, `README.md`, `docs/plan.md` | `npm run check`, `npm run e2e` |
 
 Beide Themen gehen in einen PR, weil sie nur zusammen den Anlass lösen (eine Netzwerk-Ansicht) und sich eine Demo teilen.
 

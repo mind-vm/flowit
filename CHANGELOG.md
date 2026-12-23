@@ -3,10 +3,20 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
-## Unveröffentlicht
+## 0.8.0 – 2026-12-23
 
-Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workflow-Editor und -Anzeige zählen. Dazu
-Etappe 9 (P75, `docs/plan-etappe9.md`): Netzwerke.
+Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workflow-Editor und -Anzeige zählen (Inhalt
+an Kanten, Einfügen auf Kanten, `hidden`, Rahmen einklappen, Viewport-Grenze, Lauf verfolgen, Adapter-Hooks). Dazu
+Etappe 9 (P75, P76, `docs/plan-etappe9.md`): Netzwerke mit Floating Edges und Netzwerk-Layout. Go-Module unverändert
+(`go/engine` und `go/engine/ws` v0.3.0, keine neuen Tags).
+
+### Achtung beim Update
+- Alles ist additiv; bestehende Dokumente zeichnen wie bisher. Schema-Kopien neu übernehmen (`hidden`, `extent`,
+  Edge-Typen `floating`/`floating-curved` in den Beispielen).
+- `EdgePathInput` trägt jetzt `source`/`target` (Node-IDs); eigene Edge-Types, die das Objekt vollständig prüfen oder
+  serialisieren, sehen zwei Felder mehr.
+- Größenbudgets angehoben (Core-ESM 34 kB, Core-IIFE 35 kB, IIFE gesamt 95 kB, `layout` 10 kB, `format` 13 kB); wer die
+  Dateien mit SRI einbindet, übernimmt die neuen Hashes aus `integrity.json`/`integrity.txt` des Releases.
 
 ### Neu
 - **Inhalt an Kanten (P68, FL-104):** `EdgeType.label` (`render`, `update`, `destroy`, `exportSVG`) zeigt eigenen Inhalt

@@ -38,7 +38,8 @@ await flow.layout({ direction: 'TB', animate: true, fitView: true });
 await flow.layout({ selectionOnly: true });            // nur die Auswahl, der Rest bleibt stehen
 ```
 
-`flow.layout` gibt es nur, solange das Plugin installiert ist (additive Methode, im Core nur als optionaler Typ). Optionen
+`flow.layout` gibt es nur, solange das Plugin installiert ist (additive Methode, im Core nur als optionaler Typ; mit dem
+Plugin passt der Typ `FlowWithLayout` aus `plugins/layout`, wie `FlowWithStatus` und `FlowWithExport`). Optionen
 des Aufrufs (überschreiben die des Plugins):
 
 | Option | Bedeutung |
@@ -201,13 +202,19 @@ const flow = createFlow(el, {
 });
 await flow.layout();                                 // force; oder flow.layout({ algorithm: 'circular' })
 await flow.layout({ network: { edgeLength: 120, gap: 60, seed: 2 } });
+await flow.layout({ network: { frameLayout: 'stack' } });  // Mitglieder jedes Rahmens untereinander
 ```
 
 - **Größen und Abstände:** Node-Größen zählen (Messung, sonst Schätzung). Danach schiebt ein Durchgang überlappende
   Rechtecke auseinander, bis `gap` (Default 40) frei ist. `edgeLength` (Default 80) ist der gewünschte Abstand
   verbundener Nodes.
 - **Rahmen als Gruppen:** wie im Ebenen-Layout (Zugehörigkeit per `parentId`, sonst Geometrie). Zuerst wird der Inhalt
-  jedes Rahmens angeordnet (nur Kanten innerhalb), der Rahmen passt sich an (`framePadding`, `frameHeader`); dann
+  jedes Rahmens angeordnet, der Rahmen passt sich knapp an (`framePadding`, `frameHeader`). Kleine Rahmen (bis
+  `compactFrames`, Default 6 Mitglieder) werden dabei ein kompaktes Raster mit `gap` Abstand (Spaltenzahl so, dass es
+  möglichst quadratisch wird; zwei breite Nodes stehen untereinander). Die Reihenfolge stellt Mitglieder mit Kanten zum
+  selben Element draußen nebeneinander, darin verbundene Mitglieder. Größere Rahmen ordnet das gewählte Verfahren an
+  (nur Kanten innerhalb). `network.frameLayout` legt das fest: `'auto'` (Default), `'grid'`, `'stack'` (eine Spalte) oder
+  `'network'` (immer das Verfahren, Verhalten von 0.8.0); dann
   stehen die Rahmen als große Nodes auf ihrer Ebene, die Kanten nach außen hochgezogen. Mehrere Kanten zwischen
   demselben Paar ziehen stärker (`force`) bzw. stellen die beiden nebeneinander (`circular`).
 - **`fixed`** bleibt stehen; die anderen werden um die fixierten Nodes herum gelegt und weichen ihnen aus. Ein Rahmen

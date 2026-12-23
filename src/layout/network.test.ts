@@ -124,7 +124,10 @@ describe('layoutNetwork force', () => {
       e('b2', 'a2'),
       e('loose', 'a3'),
     ];
-    const res = layoutNetwork(nodes, edges, { algorithm: 'force' });
+    const res = layoutNetwork(nodes, edges, {
+      algorithm: 'force',
+      network: { frameLayout: 'network' },
+    });
     const b = boxes(nodes, res);
     const inside = (m: string, f: string) => {
       const x = b.get(m) as Box;
@@ -183,5 +186,84 @@ describe('layoutNetwork circular', () => {
       algorithm: 'circular',
     });
     expect(res.positions.get('a')).toEqual({ x: 30, y: 40 });
+  });
+});
+
+describe('kompakte Rahmen (FL-111)', () => {
+  /** Drei Rahmen mit je Mensch und Agent (184x44), Agent -> eigener Mensch, viele Kanten zwischen den Rahmen. */
+  function members() {
+    const nodes: LayoutNode[] = [];
+    const edges: LayoutEdge[] = [];
+    for (const m of ['anna', 'ben', 'chris']) {
+      nodes.push(n(`f-${m}`, { frame: true, width: 10, height: 10 }));
+      nodes.push(n(m, { group: `f-${m}`, width: 184, height: 44 }));
+      nodes.push(n(`${m}-agent`, { group: `f-${m}`, width: 184, height: 44 }));
+      edges.push(e(`${m}-agent`, m));
+    }
+    edges.push(
+      e('anna-agent', 'ben-agent'),
+      e('ben-agent', 'anna-agent'),
+      e('ben-agent', 'chris-agent'),
+    );
+    edges.push(e('chris', 'anna'), e('anna', 'chris'), e('chris-agent', 'ben'));
+    return { nodes, edges };
+  }
+
+  for (const algorithm of ['circular', 'force'] as const)
+    it(`${algorithm}: zwei Mitglieder eng gestapelt, Rahmen knapp`, () => {
+      const { nodes, edges } = members();
+      const res = layoutNetwork(nodes, edges, { algorithm });
+      const b = boxes(nodes, res);
+      for (const m of ['anna', 'ben', 'chris']) {
+        const h = b.get(m) as Box;
+        const a = b.get(`${m}-agent`) as Box;
+        expect(h.x).toBe(a.x);
+        expect(Math.abs(h.y - a.y)).toBe(44 + 40);
+        // 2 x 44 + gap 40 + Rand 2 x 24 + Kopf 36.
+        expect(res.sizes.get(`f-${m}`)).toEqual({ width: 184 + 48, height: 88 + 40 + 48 + 36 });
+      }
+      const fs = ['f-anna', 'f-ben', 'f-chris'].map((id) => b.get(id) as Box);
+      for (let i = 0; i < fs.length; i++)
+        for (let j = i + 1; j < fs.length; j++)
+          expect(overlap(fs[i] as Box, fs[j] as Box)).toBe(false);
+      expect([...res.positions]).toEqual([...layoutNetwork(nodes, edges, { algorithm }).positions]);
+    });
+
+  it('Raster bei mehr Mitgliedern, stack als eine Spalte, network wie bisher', () => {
+    const nodes = [
+      n('f', { frame: true }),
+      ...[1, 2, 3, 4, 5, 6].map((i) => n(`m${i}`, { group: 'f' })),
+    ];
+    const grid = layoutNetwork(nodes, [], { algorithm: 'circular' });
+    // 6 Nodes 120x48: zwei Spalten (280 x 224) sind quadratischer als eine (120 x 528).
+    expect(grid.sizes.get('f')).toEqual({ width: 280 + 48, height: 224 + 48 + 36 });
+    const stack = layoutNetwork(nodes, [], {
+      algorithm: 'circular',
+      network: { frameLayout: 'stack' },
+    });
+    expect(stack.sizes.get('f')?.width).toBe(120 + 48);
+    const net = layoutNetwork(nodes, [], { algorithm: 'circular', network: { compactFrames: 3 } });
+    expect(net.sizes.get('f')).not.toEqual(grid.sizes.get('f'));
+  });
+
+  it('Mitglieder mit Kanten zum selben Rahmen draussen stehen nebeneinander', () => {
+    const nodes = [
+      n('f', { frame: true }),
+      n('a', { group: 'f' }),
+      n('b', { group: 'f' }),
+      n('c', { group: 'f' }),
+      n('g', { frame: true }),
+      n('x', { group: 'g' }),
+      n('h', { frame: true }),
+      n('y', { group: 'h' }),
+    ];
+    const edges = [e('a', 'x'), e('b', 'y'), e('c', 'x')];
+    const res = layoutNetwork(nodes, edges, {
+      algorithm: 'circular',
+      network: { frameLayout: 'stack' },
+    });
+    const y = (id: string) => (res.positions.get(id) as { y: number }).y;
+    const order = ['a', 'b', 'c'].sort((p, q) => y(p) - y(q));
+    expect(Math.abs(order.indexOf('a') - order.indexOf('c'))).toBe(1);
   });
 });

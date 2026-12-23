@@ -26,7 +26,14 @@ import {
   type NetworkLayoutOptions,
 } from '../../layout/layered.ts';
 import { applyChanges } from '../../store/changes.ts';
-import type { FitViewOptions, FlowChange, FlowContext, FlowNode, FlowPlugin } from '../../types.ts';
+import type {
+  FitViewOptions,
+  Flow,
+  FlowChange,
+  FlowContext,
+  FlowNode,
+  FlowPlugin,
+} from '../../types.ts';
 
 export type {
   FlowLayoutOptions,
@@ -34,6 +41,11 @@ export type {
   LayoutAlgorithm,
   LayoutDirection,
   NetworkLayoutOptions,
+};
+
+/** Flow mit installiertem Plugin `layout` (wie `FlowWithStatus`, `FlowWithExport`): `flow.layout` ist gesetzt. */
+export type FlowWithLayout = Flow & {
+  layout(opts?: FlowLayoutOptions): Promise<FlowLayoutResult>;
 };
 
 const TEXTS = {

@@ -40,6 +40,13 @@ export interface NetworkLayoutOptions {
    * Bild; bei symmetrischen Graphen kann ein anderer Wert ein gespiegeltes oder gedrehtes Bild geben.
    */
   seed?: number;
+  /**
+   * Inhalt der Kommentar-Rahmen (FL-111): `'auto'` (Default) legt Rahmen mit hoechstens `compactFrames` Mitgliedern als
+   * kompaktes Raster (`'grid'`), groessere mit dem gewaehlten Verfahren (`'network'`); `'stack'` = eine Spalte.
+   */
+  frameLayout?: 'auto' | 'grid' | 'stack' | 'network';
+  /** Grenze fuer `frameLayout: 'auto'`: bis zu so vielen Mitgliedern kompakt (Default 6). */
+  compactFrames?: number;
 }
 
 /** Element einer Ebene: Node oder Rahmen (mit Groesse seines Inhalts). */
@@ -329,6 +336,8 @@ export function layoutNetwork(
     gap: opts.network?.gap ?? 40,
     iterations: opts.network?.iterations ?? 300,
     seed: opts.network?.seed ?? 1,
+    frameLayout: opts.network?.frameLayout ?? 'auto',
+    compactFrames: opts.network?.compactFrames ?? 6,
   };
   const pad = opts.framePadding ?? 24;
   const head = opts.frameHeader ?? 36;
@@ -418,6 +427,85 @@ export function layoutNetwork(
     separate(bodies, o.gap);
   };
 
+  /**
+   * Kompaktes Raster fuer kleine Rahmen (FL-111): Reihenfolge nach dem Partner ausserhalb (Mitglieder mit Kanten zum selben
+   * Element der Wurzelebene nebeneinander), darin nach Nachbarschaft; Spaltenzahl so, dass das Raster moeglichst
+   * quadratisch wird (`stack`: eine Spalte). Abstand `gap`.
+   */
+  const compact = (bodies: Body[], frameId: string, stack: boolean) => {
+    const n = bodies.length;
+    const index = new Map(bodies.map((b, i) => [b.id, i]));
+    const inner = neighborOrder(n, pairsOf(index, levelEdges(frameId)), () => false);
+    const rank = new Map(inner.map((i, k) => [i, k]));
+    // Partner ausserhalb: das Element der Wurzelebene mit den meisten Kanten zu diesem Mitglied.
+    const rootOf = (id: string) => lift(id, undefined);
+    const own = rootOf(frameId);
+    const partner = bodies.map((b) => {
+      const count = new Map<string, number>();
+      for (const e of edges) {
+        const ms = lift(e.source, frameId);
+        const mt = lift(e.target, frameId);
+        const other =
+          ms === b.id && mt === undefined
+            ? e.target
+            : mt === b.id && ms === undefined
+              ? e.source
+              : undefined;
+        const r = other === undefined ? undefined : rootOf(other);
+        if (r !== undefined && r !== own) count.set(r, (count.get(r) ?? 0) + 1);
+      }
+      let best = '';
+      let most = 0;
+      for (const [r, c] of count) if (c > most || (c === most && r < best)) [best, most] = [r, c];
+      return best;
+    });
+    const order = bodies
+      .map((_, i) => i)
+      .sort(
+        (a, b) =>
+          ((partner[a] as string) < (partner[b] as string)
+            ? -1
+            : (partner[a] as string) > (partner[b] as string)
+              ? 1
+              : 0) || (rank.get(a) ?? a) - (rank.get(b) ?? b),
+      );
+    const g = o.gap;
+    const grid = (cols: number) => {
+      const cw = new Array<number>(cols).fill(0);
+      const rh: number[] = [];
+      order.forEach((i, k) => {
+        const b = bodies[i] as Body;
+        const c = k % cols;
+        const r = Math.floor(k / cols);
+        cw[c] = Math.max(cw[c] as number, b.w);
+        rh[r] = Math.max(rh[r] ?? 0, b.h);
+      });
+      const w = cw.reduce((x, y) => x + y, 0) + g * (cols - 1);
+      const h = rh.reduce((x, y) => x + y, 0) + g * (rh.length - 1);
+      return { cols, cw, rh, w, h };
+    };
+    let best = grid(1);
+    if (!stack)
+      for (let c = 2; c <= n; c++) {
+        const t = grid(c);
+        if (Math.max(t.w, t.h) < Math.max(best.w, best.h)) best = t;
+      }
+    const xs = [0];
+    for (let c = 1; c < best.cols; c++)
+      xs[c] = (xs[c - 1] as number) + (best.cw[c - 1] as number) + g;
+    const ys = [0];
+    for (let r = 1; r < best.rh.length; r++)
+      ys[r] = (ys[r - 1] as number) + (best.rh[r - 1] as number) + g;
+    order.forEach((i, k) => {
+      const b = bodies[i] as Body;
+      const c = k % best.cols;
+      const r = Math.floor(k / best.cols);
+      // Links in der Spalte, mittig in der Zeile.
+      b.x = (xs[c] as number) + b.w / 2;
+      b.y = (ys[r] as number) + (best.rh[r] as number) / 2;
+    });
+  };
+
   interface Cluster {
     rel: Map<string, XY>;
     size: Size;
@@ -435,7 +523,11 @@ export function layoutNetwork(
     const kids = children.get(frameId) ?? [];
     for (const k of kids) if (byId.get(k)?.frame) clusterOf(k);
     const bodies: Body[] = kids.map((id) => ({ id, ...wh(sizeOf(id)), x: 0, y: 0, fixed: false }));
-    arrange(bodies, frameId, { x: 0, y: 0 });
+    const mode = o.frameLayout;
+    const small = bodies.length <= o.compactFrames;
+    if (mode === 'grid' || mode === 'stack' || (mode === 'auto' && small))
+      compact(bodies, frameId, mode === 'stack');
+    else arrange(bodies, frameId, { x: 0, y: 0 });
     let x0 = Number.POSITIVE_INFINITY;
     let y0 = Number.POSITIVE_INFINITY;
     let x1 = Number.NEGATIVE_INFINITY;

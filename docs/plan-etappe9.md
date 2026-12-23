@@ -1,0 +1,55 @@
+# Plan Etappe 9: Netzwerke (Floating Edges, Netzwerk-Layout)
+
+**Stand:** 23.12.2026 · Fortsetzung von [`plan-etappe8.md`](plan-etappe8.md) (FL-103..FL-108, P68..P74). Regeln,
+Arbeitsweise und Teststrategie aus [`plan.md`](plan.md) gelten unverändert; dieses Dokument ergänzt Entscheidungen
+FL-109.. und den PR-Schnitt P75..
+
+Anlass: Eine App (workit) zeigt Flowit nur lesend als Netzwerk „wer spricht mit wem“: Personen und Agenten als Nodes,
+je Mitglied ein Rahmen, Nachrichten als gerichtete Kanten in beide Richtungen, viele Kanten zwischen denselben wenigen
+Nodes. Dafür fehlten zwei Dinge: Kanten, die an den Nodes statt an Handles enden (React Flow: „floating edges“), und ein
+Layout ohne Ebenen. Der Benutzer hat die Funktion und ein Release ausdrücklich angefordert.
+
+---
+
+## 1. Entscheidungen FL-109, FL-110
+
+| Nr. | Entscheidung |
+|---|---|
+| FL-109 | **Floating Edges als Vertrag am Edge-Typ.** `EdgeType.floating?: boolean`: Der Store rechnet den Pfad dann aus den Rechtecken der (sichtbaren) Endpunkt-Nodes statt aus den Handles und reicht `sourceRect`, `targetRect` und `parallel: { index, count, lane, same, sameCount }` an `path(p, ctx)`; `sourceX/Y`, `targetX/Y` sind die Mitten. Jeder Pfad bekommt außerdem `source`/`target` (Node-IDs). Gemessene Handles braucht die Kante nicht. `parallel` zählt alle nicht verborgenen Kanten desselben ungeordneten Paars, geordnet nach Edge-ID; der Pfad liest dafür `edgeIds` (nur bei `floating`-Typen, andere Kanten zahlen nichts). Eingebaut: `floating` (gerade, parallele als Bögen), `floating-curved` (`curvature: 0.12`), Fabrik `floatingEdge({ curvature, spread, gap })`, pure Helfer `floatingPath`, `borderPoint`, `parallelInfo`. Gebogen liegt jede Richtung auf ihrer linken Seite, gerade liegen die Spuren symmetrisch um die Mittellinie. Selbstbezug: Schleife oben rechts. Keine Griffe zum Umhängen (die Enden sind Nodes). |
+| FL-110 | **Netzwerk-Layout im Plugin `layout`.** `layout({ algorithm: 'layered' \| 'force' \| 'circular' })` (Plugin- und Aufruf-Option, Attribut `layout-algorithm`), Optionen `network: { edgeLength: 80, gap: 40, iterations: 300, seed: 1 }`. Pures Modul `src/layout/network.ts` (`layoutNetwork`), `layoutGraph` leitet bei `force`/`circular` dorthin. `force` ist Stress-Majorisierung (Abstand je Paar = Kanten-Schritte mal `edgeLength` plus mittlere Radien beider Nodes, getrennte Teilgraphen mit größtem Abstand plus einem Schritt), Start auf einem Kreis in Nachbarschaftsreihenfolge plus Rauschen aus `seed` (mulberry32), keine neue Abhängigkeit. `circular`: Kreis, Bogen je Node nach Größe, Radius wächst, bis Nachbarn `gap` halten. Danach ein Überlappungs-Pass (Sweep entlang x). Rahmen wie im Ebenen-Layout als Cluster (erst Inhalt, dann Rahmen als Super-Node mit hochgezogenen Kanten, Mehrfachkanten mit Gewicht `1 + ln(n)`), `fixed` bleibt stehen und zieht mit, `allowReadonly` wie gehabt. Ebenen-Hinweise, `direction` und `frameFlow` gelten dort nicht. |
+
+---
+
+## 2. PR-Schnitt
+
+| PR | Inhalt | Dateien (Schwerpunkt) | Tests |
+|---|---|---|---|
+| P75 | Floating Edges (FL-109) und Netzwerk-Layout (FL-110) | `types.ts`, `store/store.ts`, `geometry/floating.ts`, `registry.ts`, `index.ts`, `interaction/reconnect.ts`, `layout/network.ts`, `layout/layered.ts`, `plugins/layout`, `plugins/format`, `iife.ts`, `wc/flowit-editor.ts`, Schema, Demo `examples/network` | Unit Geometrie, Store (ohne Handles, Ziehen, Geschwister, verborgene), Layout (deterministisch, ohne Überlappung, Rahmen, `fixed`, 300 Nodes), Plugin; E2E Demo Light/Dark, Rand, Gegenrichtung, Ziehen, Algorithmen, Nur-Lese, Export, Rezept (r) |
+| P76 | Release 0.8.0 (Etappe 8 und 9) | `package.json`, Lockfiles, `llms-full.txt`, `CHANGELOG.md`, `README.md` | `npm run check`, `npm run e2e` |
+
+Beide Themen gehen in einen PR, weil sie nur zusammen den Anlass lösen (eine Netzwerk-Ansicht) und sich eine Demo teilen.
+
+---
+
+## 3. Größenbudget
+
+Gemessen in P75 (gzip, vorher → nachher): Core-ESM 32,05 → 33,22 kB, Core-IIFE 33,21 → 34,38 kB, IIFE gesamt 90,28 →
+94,26 kB, Plugin `layout` 6,75 → 9,49 kB, Plugin `format` 9,58 → 12,31 kB (beide bündeln `network.ts`). Budgets angehoben
+auf Core-ESM 34 kB, Core-IIFE 35 kB, IIFE gesamt 95 kB, `layout` 10 kB, `format` 13 kB. Rückfrage an den Benutzer offen:
+Wer die alten Budgets halten will, müsste `network.ts` als eigenes Plugin laden (nur bei `algorithm: 'force' | 'circular'`)
+und die Rahmen-Logik mit `layered.ts` teilen.
+
+---
+
+## 4. Abweichungen in P75
+
+- **Layout-Verfahren `force` ist Stress-Majorisierung, nicht Fruchterman-Reingold:** Ein erster Versuch mit FR (Abstoßung
+  plus lineare Schwerkraft) zog Mitglieder ohne Kanten im Rahmen weit auseinander (riesige Rahmen). Stress hält
+  Abstände nach Graph-Distanz und braucht keine Schwerkraft. Kosten n² Speicher (bei 1.000 Nodes etwa 16 MB) und Zeit je
+  Schritt; ab etwa 450 Nodes sinkt die Zahl der Schritte.
+- **Größe im Kräftemodell:** mittlerer Radius `(w + h) / 4` statt halber Diagonale (kompakter); den Rest erledigt der
+  Überlappungs-Pass.
+- **Culling:** Edge-Rechtecke im Index bleiben die Vereinigung der Node-Rechtecke plus 40 px; sehr weite Bögen können bei
+  aktivem Culling am Rand früher verschwinden (in `api.md` notiert).
+- **Kanten zu eingeklappten Rahmen:** Der Floating-Pfad endet am Rahmen; die Spuren zählen weiter nach den ursprünglichen
+  Endpunkten, mehrere Kanten verschiedener Mitglieder zum selben Rahmen können sich überlagern.

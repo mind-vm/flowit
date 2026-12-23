@@ -5,6 +5,7 @@
  *   await flow.layout({ direction: 'TB', animate: true, fitView: true });
  *   flow.layout({ selectionOnly: true });
  *   flow.use(layout({ direction: 'LR', frameFlow: 'TB' })); // Rahmen untereinander, darin links nach rechts
+ *   flow.layout({ algorithm: 'force' });                    // Netzwerk (FL-110), auch 'circular'
  *
  * Die Rechenarbeit steckt in `src/layout/layered.ts` (pur). Das Plugin liest Dokument und Messwerte, rechnet und
  * schreibt die Positionen (bei Kommentar-Rahmen auch die Groesse) in einem `node.update`-ChangeSet zurueck.
@@ -18,14 +19,22 @@ import { layoutInput } from '../../layout/document.ts';
 import {
   type FlowLayoutOptions,
   type FlowLayoutResult,
+  type LayoutAlgorithm,
   type LayoutDirection,
   type LayoutOptions,
   layoutGraph,
+  type NetworkLayoutOptions,
 } from '../../layout/layered.ts';
 import { applyChanges } from '../../store/changes.ts';
 import type { FitViewOptions, FlowChange, FlowContext, FlowNode, FlowPlugin } from '../../types.ts';
 
-export type { FlowLayoutOptions, FlowLayoutResult, LayoutDirection };
+export type {
+  FlowLayoutOptions,
+  FlowLayoutResult,
+  LayoutAlgorithm,
+  LayoutDirection,
+  NetworkLayoutOptions,
+};
 
 const TEXTS = {
   en: { 'layout.done': 'Layout applied' },
@@ -35,6 +44,10 @@ const TEXTS = {
 export interface LayoutPluginOptions {
   /** Standard-Richtung (Default `'LR'`). */
   direction?: LayoutDirection;
+  /** Standard-Verfahren (FL-110): `'layered'` (Default), `'force'` oder `'circular'`. */
+  algorithm?: LayoutAlgorithm;
+  /** Standard-Optionen der Netzwerk-Verfahren (`edgeLength`, `gap`, `iterations`, `seed`). */
+  network?: NetworkLayoutOptions;
   /**
    * Richtung der Wurzelebene, also der Kommentar-Rahmen und losen Nodes (FL-95), z. B. `'TB'`: Abschnitte untereinander,
    * darin der Ablauf in `direction`. Default: `direction`.
@@ -120,6 +133,8 @@ export function layout(options: LayoutPluginOptions = {}): LayoutPlugin {
       ...spacing,
       direction: o.direction ?? options.direction ?? 'LR',
       frameFlow: o.frameFlow ?? options.frameFlow,
+      algorithm: o.algorithm ?? options.algorithm ?? 'layered',
+      network: { ...options.network, ...o.network },
     });
 
     // Start- und Zielzustand je Node, nur was sich aendert.

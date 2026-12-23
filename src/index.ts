@@ -7,6 +7,13 @@ export type { RunMessage, RunMessageType } from './engine/protocol.ts';
 export { createFlow } from './flow.ts';
 export * from './geometry/bounds.ts';
 export * from './geometry/coords.ts';
+export {
+  borderPoint,
+  type FloatingEdgeOptions,
+  floatingEdge,
+  floatingPath,
+  parallelInfo,
+} from './geometry/floating.ts';
 export * from './geometry/paths.ts';
 export * from './geometry/snap.ts';
 export { edgePath } from './registry.ts';

@@ -7,7 +7,9 @@ Blueprint und mit Kommentar-Rahmen, die um ihren Inhalt neu gezogen werden. Es g
 - **Builder `graph()`** ordnet Nodes ohne `position` beim Erzeugen des Dokuments an (siehe [format.md](format.md)).
 
 Beide nutzen dasselbe pure Modul (`src/layout/layered.ts`, ohne DOM und Store; als `Flowit.layoutGraph` und
-`Flowit.layoutLayered` auch direkt aufrufbar). Demo: `examples/layout/`.
+`Flowit.layoutLayered` auch direkt aufrufbar). Für Netzwerke ohne Richtung gibt es `algorithm: 'force' | 'circular'`
+(`src/layout/network.ts`, siehe [Netzwerke](#netzwerke-force-und-circular)). Demos: `examples/layout/`,
+`examples/network/`.
 
 ## Richtungen
 
@@ -41,6 +43,8 @@ des Aufrufs (überschreiben die des Plugins):
 
 | Option | Bedeutung |
 |---|---|
+| `algorithm` | `'layered'` (Default), `'force'` oder `'circular'`, siehe [Netzwerke](#netzwerke-force-und-circular) |
+| `network` | `{ edgeLength, gap, iterations, seed }` für `force`/`circular` |
 | `direction` | `'LR' \| 'RL' \| 'TB' \| 'BT'` |
 | `frameFlow` | eigene Richtung der Wurzelebene (Rahmen und lose Nodes), Default `direction`; siehe [Abschnitte als Rahmen](#abschnitte-als-rahmen-parentid-frameflow) |
 | `spacing` | `{ gapX, gapY, framePadding, frameHeader }` |
@@ -49,7 +53,7 @@ des Aufrufs (überschreiben die des Plugins):
 | `fitView` | danach `fitView` (`true` oder `FitViewOptions`) |
 
 Das Ergebnis ist `{ changed, warnings }`. Ohne Animation sind die Positionen gesetzt, sobald der Aufruf zurückkehrt.
-Plugin-Optionen: `direction`, `frameFlow`, `spacing`, `animate`, `fitView`, `duration` (250), `shortcut` (`'Mod+Shift+l'`, `false` = aus),
+Plugin-Optionen: `algorithm`, `network`, `direction`, `frameFlow`, `spacing`, `animate`, `fitView`, `duration` (250), `shortcut` (`'Mod+Shift+l'`, `false` = aus),
 `allowReadonly` (Default `false`; an der Web Component als `{"layout":{"allowReadonly":true}}` in `data-plugin-options`).
 
 Bedienung:
@@ -58,7 +62,7 @@ Bedienung:
 - **Button „Anordnen“** im Controls-Plugin: `controls({ showLayout: true })` (oder mit `flow.layout`-Optionen).
 - **Kontextmenü** (Plugin `context-menu`, wenn `layout` aktiv ist): „Anordnen“ auf der Fläche, „Auswahl anordnen“ am Node
   bei mehr als einem selektierten Node.
-- **Web Component:** `<flowit-editor plugins="controls layout" layout-direction="TB">`; der Button über
+- **Web Component:** `<flowit-editor plugins="controls layout" layout-direction="TB">` bzw. `layout-algorithm="force"`; der Button über
   `<script type="application/json" data-plugin-options>{"controls":{"showLayout":true}}</script>`.
 
 Schreibgeschützte Editoren (`readonly`) werden nicht angeordnet: `flow.layout()` liefert dann `changed: 0` und die
@@ -172,6 +176,57 @@ await flow.layout(); // Rahmen untereinander, darin der Ablauf von links nach re
 
 Demo: `examples/workflow-blueprint/frames.html` (Rechnungsfreigabe, ein Rahmen je Abschnitt).
 
+## Netzwerke (`force` und `circular`)
+
+Das Ebenen-Layout passt zu Abläufen. Ein Netzwerk („wer spricht mit wem“: Personen und ihre Agenten, Anfragen und
+Antworten in beide Richtungen, Diskussionen im Kreis) hat keine Richtung, die Ebenen bedeuten würde. Dafür (FL-110):
+
+| `algorithm` | Verfahren |
+|---|---|
+| `'force'` | Kräftemodell als Stress-Majorisierung: Jedes Paar soll so weit auseinander stehen wie im Graphen (Kanten-Schritte mal `edgeLength` plus die Größe beider Nodes); nahe Paare zählen stärker. Getrennte Teilgraphen bleiben beieinander. |
+| `'circular'` | alle Nodes auf einem Kreis, Bogen je Node nach Größe; Reihenfolge per Tiefensuche ab dem Node mit den meisten Kanten, sodass Nachbarn nebeneinander stehen. Der erste Node steht oben. |
+
+```js
+const flow = createFlow(el, {
+  readonly: true,
+  defaultEdgeType: 'floating',                       // Kanten von Rand zu Rand, siehe api.md
+  plugins: [comment(), layout({ algorithm: 'force', allowReadonly: true })],
+  nodes: [
+    { id: 'f-anna', type: 'comment', position: { x: 0, y: 0 }, data: { title: 'Anna' } },
+    { id: 'anna', type: 'default', position: { x: 0, y: 0 }, parentId: 'f-anna', data: { label: 'Anna' } },
+    { id: 'anna-planner', type: 'default', position: { x: 0, y: 0 }, parentId: 'f-anna', data: { label: 'Planner' } },
+    /* … */
+  ],
+  edges,
+});
+await flow.layout();                                 // force; oder flow.layout({ algorithm: 'circular' })
+await flow.layout({ network: { edgeLength: 120, gap: 60, seed: 2 } });
+```
+
+- **Größen und Abstände:** Node-Größen zählen (Messung, sonst Schätzung). Danach schiebt ein Durchgang überlappende
+  Rechtecke auseinander, bis `gap` (Default 40) frei ist. `edgeLength` (Default 80) ist der gewünschte Abstand
+  verbundener Nodes.
+- **Rahmen als Gruppen:** wie im Ebenen-Layout (Zugehörigkeit per `parentId`, sonst Geometrie). Zuerst wird der Inhalt
+  jedes Rahmens angeordnet (nur Kanten innerhalb), der Rahmen passt sich an (`framePadding`, `frameHeader`); dann
+  stehen die Rahmen als große Nodes auf ihrer Ebene, die Kanten nach außen hochgezogen. Mehrere Kanten zwischen
+  demselben Paar ziehen stärker (`force`) bzw. stellen die beiden nebeneinander (`circular`).
+- **`fixed`** bleibt stehen; die anderen werden um die fixierten Nodes herum gelegt und weichen ihnen aus. Ein Rahmen
+  mit einem fixierten Mitglied bleibt samt Inhalt stehen (`frame-fixed`).
+- **Ignoriert:** `direction`, `frameFlow` und die Ebenen-Hinweise (`rank`, `place`, `sameRank`, `order`).
+- **Deterministisch:** gleiche Eingabe, gleiche Positionen. `force` startet auf einem Kreis plus kleinem Rauschen aus
+  `seed` (Default 1); meist ergibt sich unabhängig davon dasselbe Bild, bei symmetrischen Graphen kann ein anderer
+  `seed` es spiegeln oder drehen. Jeder Aufruf startet neu (nicht von den aktuellen Positionen): Eine neue Kante kann
+  das Bild deutlich ändern; wer nach jeder Nachricht anordnet, sollte `animate: true` setzen. Ohne fixierte Nodes liegt das Ergebnis
+  oben links an der bisherigen Ecke (wie beim Ebenen-Layout).
+- **Nur-Lese-Modus, `selectionOnly`, Animation, Undo** wie beim Ebenen-Layout.
+- **Größe:** `force` rechnet je Schritt alle Paare (n²; 300 Schritte, ab etwa 450 Nodes automatisch weniger); einige
+  hundert Nodes dauern unter 200 ms, 1.000 Nodes etwa eine halbe Sekunde. `circular` ist praktisch sofort fertig.
+- **Pure Funktion:** `Flowit.layoutNetwork(nodes, edges, { algorithm, network, framePadding, frameHeader, anchor })`
+  (gleiche Ein- und Ausgabe wie `layoutGraph`; `layoutGraph(..., { algorithm: 'force' })` leitet dorthin weiter).
+
+![Netzwerk, force](screenshots/p75/network-force-light.png)
+![Netzwerk, circular](screenshots/p75/network-circular-light.png)
+
 ## Builder
 
 ```js
@@ -190,7 +245,7 @@ mit `position` und `layout.fixed` bleibt stehen, die anderen weichen aus.
 
 - **Kein Edge-Routing.** Es werden nur Nodes gesetzt; Kanten behalten ihre Pfadart und können Nodes kreuzen oder
   überlagern (im Blueprint-Bild läuft die Exec-Kante hinter „Text longer than“ her).
-- **Kein elkjs.** Das Layout ist ein kleines, geschichtetes Verfahren (längster Pfad, Barycenter, gewichtete Isotonie),
+- **Kein elkjs.** Das Ebenen-Layout ist ein kleines, geschichtetes Verfahren (längster Pfad, Barycenter, gewichtete Isotonie),
   bewusst ohne Abhängigkeit. Ein Adapter für elkjs (eigene Ebenen-Algorithmen, Ports, Routing) ist als späteres,
   optionales Plugin vorgesehen und nicht Teil von 0.2.0.
 - `fixed`-Nodes nehmen nicht an den Ebenen teil; Kanten von und zu ihnen beeinflussen das Layout nicht. Mit

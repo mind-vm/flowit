@@ -4,7 +4,7 @@ import { docShot, expect, test } from './fixtures';
 test.describe('agent-recipes', () => {
   test('alle Rezepte bauen auf, ohne Konsolenfehler', async ({ page, consoleErrors }) => {
     await page.goto('/examples/agent-recipes/');
-    await expect(page.locator('.flowit')).toHaveCount(16);
+    await expect(page.locator('.flowit')).toHaveCount(17);
     for (const id of [
       '#a-form',
       '#r-b',
@@ -285,5 +285,32 @@ test.describe('agent-recipes', () => {
       (window as unknown as { recipes: { q: { toggleStage(): void } } }).recipes.q.toggleStage(),
     );
     await expect(check).toBeVisible();
+  });
+  test('r: Netzwerk mit Floating Edges, force-Layout, neue Nachricht', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.goto('/examples/agent-recipes/');
+    type R = {
+      r: {
+        flow: { getNodes(): { id: string; position: { x: number } }[] };
+        receive(...a: string[]): void;
+      };
+    };
+    await page.waitForFunction(() =>
+      (window as unknown as { recipes: R }).recipes.r.flow
+        .getNodes()
+        .some((n) => n.position.x !== 0),
+    );
+    const path = page.locator('#r-r .flowit-edge[data-id="m1"] .flowit-edge-path');
+    await expect(path).toHaveAttribute('d', / Q /);
+    await page.evaluate(() =>
+      (window as unknown as { recipes: R }).recipes.r.receive('m5', 'ben', 'ben-coder', 'go'),
+    );
+    await expect(page.locator('#r-r .flowit-edge[data-id="m5"] .flowit-edge-path')).toHaveAttribute(
+      'd',
+      /^M /,
+    );
+    expect(consoleErrors).toEqual([]);
   });
 });

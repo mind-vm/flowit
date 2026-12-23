@@ -11,8 +11,9 @@
  */
 
 import type { FitViewOptions, NodeLayoutHints, Rect, Size, XY } from '../types.ts';
+import { type LayoutAlgorithm, layoutNetwork, type NetworkLayoutOptions } from './network.ts';
 
-export type { NodeLayoutHints };
+export type { LayoutAlgorithm, NetworkLayoutOptions, NodeLayoutHints };
 
 /** Laufrichtung der Ebenen: `LR` links nach rechts, `RL`, `TB` oben nach unten, `BT`. */
 export type LayoutDirection = 'LR' | 'RL' | 'TB' | 'BT';
@@ -61,6 +62,14 @@ export interface LayoutOptions {
    * Default: `direction`.
    */
   frameFlow?: LayoutDirection;
+  /**
+   * Verfahren (FL-110): `'layered'` (Default, Ebenen fuer Ablaeufe), `'force'` (Kraeftemodell fuer Netzwerke) oder
+   * `'circular'` (Kreis). Die Netzwerk-Verfahren ignorieren `direction`, `frameFlow` und die Ebenen-Hinweise; `fixed`,
+   * Rahmen und Node-Groessen gelten.
+   */
+  algorithm?: LayoutAlgorithm;
+  /** Abstaende und Schritte der Netzwerk-Verfahren (`edgeLength`, `gap`, `iterations`, `seed`). */
+  network?: NetworkLayoutOptions;
 }
 
 export type LayoutWarningCode =
@@ -93,6 +102,10 @@ export interface LayoutResult {
 /** Optionen von `flow.layout()` (Plugin `layout`). */
 export interface FlowLayoutOptions {
   direction?: LayoutDirection;
+  /** Verfahren: `'layered'` (Default), `'force'` oder `'circular'` (FL-110). */
+  algorithm?: LayoutAlgorithm;
+  /** Optionen der Netzwerk-Verfahren. */
+  network?: NetworkLayoutOptions;
   /** Richtung der Wurzelebene (Rahmen untereinander: `'TB'`), siehe `LayoutOptions.frameFlow`. */
   frameFlow?: LayoutDirection;
   /** Abstaende (`gapX`, `gapY`, Rahmen-Rand). */
@@ -675,6 +688,8 @@ export function layoutGraph(
   edges: readonly LayoutEdge[],
   opts: LayoutOptions = {},
 ): LayoutResult {
+  if (opts.algorithm === 'force' || opts.algorithm === 'circular')
+    return layoutNetwork(nodes, edges, opts);
   const warnings: LayoutWarning[] = [];
   const warn: Warn = (code, id, message) => void warnings.push({ code, id, message });
   const mkCfg = (dir: LayoutDirection): Cfg => {

@@ -5,6 +5,7 @@
  */
 
 import { batch, computed, type Signal, signal } from '@preact/signals-core';
+import { parallelInfo } from '../geometry/floating.ts';
 import type {
   Connection,
   EdgeProps,
@@ -15,6 +16,7 @@ import type {
   NodeFlags,
   NodeState,
   PathResult,
+  Rect,
   RoutingContext,
   Side,
   Store,
@@ -147,6 +149,53 @@ function endPoint(
     : { x: pos.x, y: pos.y + PROXY_HEAD / 2, side: 'left' };
 }
 
+/** Rechteck eines Nodes fuer Floating Edges (liest Position und Groesse, also reaktiv); Groesse sonst geschaetzt. */
+function floatingRect(store: Store, id: string): Rect | null {
+  const st = store.nodes.get(id);
+  if (!st) return null;
+  const p = st.position.value;
+  const size = st.size.value ?? routings.get(store)?.nodeRect(id) ?? { width: 150, height: 40 };
+  return { x: p.x, y: p.y, width: size.width, height: size.height };
+}
+
+/**
+ * Pfad einer Floating Edge (FL-109): Rand zu Rand der Nodes statt Handle zu Handle, mit Lage unter den parallelen
+ * Edges desselben Paars. Liest `edgeIds` (Edges kommen und gehen) und `hidden` der Geschwister.
+ */
+function floatingInput(store: Store, id: string, c: Connection, type: EdgeType): PathResult | null {
+  const visible = (nid: string) =>
+    store.redirects.value.size === 0 ? nid : (endOf(store, nid) ?? nid);
+  const sid = visible(c.source);
+  const tid = visible(c.target);
+  const sr = floatingRect(store, sid);
+  const tr = floatingRect(store, tid);
+  if (!sr || !tr) return null;
+  store.edgeIds.value;
+  const sibs: { id: string; source: string; target: string }[] = [];
+  for (const eid of store.edgesByNode.get(c.source) ?? []) {
+    const st = store.edges.get(eid);
+    if (!st || (eid !== id && st.props.value.hidden === true)) continue;
+    const ec = st.ends.value;
+    sibs.push({ id: eid, source: ec.source, target: ec.target });
+  }
+  return type.path(
+    {
+      sourceX: sr.x + sr.width / 2,
+      sourceY: sr.y + sr.height / 2,
+      sourcePosition: 'right',
+      targetX: tr.x + tr.width / 2,
+      targetY: tr.y + tr.height / 2,
+      targetPosition: 'left',
+      source: sid,
+      target: tid,
+      sourceRect: sr,
+      targetRect: tr,
+      parallel: parallelInfo(id, c.source, c.target, sibs),
+    },
+    routings.get(store),
+  );
+}
+
 /** Endpunkte einer Edge als `Connection` (ohne weitere Felder). */
 export const endsOf = (e: Connection): Connection => ({
   source: e.source,
@@ -177,10 +226,12 @@ export function createEdgeState(e: FlowEdge, store?: Store): EdgeState {
   const path = computed<PathResult | null>(() => {
     if (!store || !resolve) return null;
     const c = ends.value;
+    const type = resolve(props.value.type);
+    if (type.floating) return floatingInput(store, e.id, c, type);
     const s = endPoint(store, c.source, c.sourceHandle, 'source');
     const t = endPoint(store, c.target, c.targetHandle, 'target');
     if (!s || !t) return null;
-    return resolve(props.value.type).path(
+    return type.path(
       {
         sourceX: s.x,
         sourceY: s.y,
@@ -188,6 +239,8 @@ export function createEdgeState(e: FlowEdge, store?: Store): EdgeState {
         targetX: t.x,
         targetY: t.y,
         targetPosition: t.side,
+        source: c.source,
+        target: c.target,
       },
       routings.get(store),
     );

@@ -66,7 +66,7 @@ const flow = createFlow(document.getElementById('canvas'), {
 
 Options (all optional): `nodes`, `edges`, `viewport` ({x,y,zoom}, default 0/0/1); `nodeTypes` (by name; `default` is built in:
 title from `data.label`, handles `in` left and `out` right); `edgeTypes`, `defaultEdgeType` (built in: `bezier` default,
-`straight`, `step`, `smoothstep`); `minZoom` (0.1), `maxZoom` (4); `translateExtent` (FL-108: `[[x0, y0], [x1, y1]]` in flow
+`straight`, `step`, `smoothstep`, `floating`, `floating-curved`); `minZoom` (0.1), `maxZoom` (4); `translateExtent` (FL-108: `[[x0, y0], [x1, y1]]` in flow
 coordinates or `'content'` = bounds of all visible nodes plus half the view as margin; pan, zoom, pinch, `fitView` and
 `setViewport` keep the visible area inside, a smaller area is centered; default none); `snapToGrid` (`[x, y]` or `false`); `background`
 (`'dots'` default, `'lines'`, `'cross'`, `false`); `fitView` (`true` or `{ padding, minZoom, maxZoom, duration, nodes }`);
@@ -95,6 +95,19 @@ Own content at the label point (FL-104): `edgeTypes: { cond: { ...edgePath('smoo
 (`is-status-*`) and decorators land on the label element. `exportSVG` draws relative to the label point (`api.rect` is
 the point with size 0); without it the export draws `edge.label` as text. The label type is resolved when the edge is
 created or changes `type`; `registerEdgeType` later does not rebuild existing labels.
+Floating edges (FL-109, networks "who talks to whom"): `type: 'floating'` (straight, parallel edges as arcs) or
+`'floating-curved'` (always a slight arc) run from the border of the source node to the border of the target node along the
+line between their centers; handle positions are ignored (the edge still names `sourceHandle`/`targetHandle`, they need not be
+measured). Parallel edges between the same pair, in both directions, get their own lane and do not overlap; a self-loop
+(`source === target`) is a loop at the top right. The arrow (`markerEnd`) sits on the target border; the label point is the
+middle of the curve. The path follows dragging, works in the SVG/PNG export and with collapsed frames (ends at the frame).
+Own variant: `edgeTypes: { link: floatingEdge({ curvature: 0.15, spread: 32, gap: 2 }) }` (`curvature` base arc relative to
+the length, default 0; `spread` px between parallel lanes, default 28; `gap` px off the border, default 2). Any edge type
+with `floating: true` gets `sourceRect`, `targetRect` and `parallel: { index, count, lane, same, sameCount }` in its path
+input (`sourceX/Y` = node centers); every path input also carries `source`/`target` (node IDs). Pure helpers:
+`floatingPath(p, opts)`, `borderPoint(rect, dir, gap)`, `parallelInfo(id, source, target, edges)`. Floating edges have no
+reconnect grips (their ends are nodes, not handles); move an end with `updateEdge(id, { target, targetHandle })`. New
+connections are still dragged from handles.
 
 If the container has no size yet when `createFlow` runs (CSS still loading, hidden tab/offcanvas/modal), call
 `flow.fitView()` after layout/opening. `fitView: true` at creation cannot measure a hidden container.
@@ -227,7 +240,15 @@ const doc = graph({ direction: 'LR' })
 - `viewport({ x, y, zoom })`, `validate(opts)`. A duplicate node ID throws at once; everything else is reported by `validate`.
 - `toJSON({ layout: false })` or `graph({ layout: false })` keeps nodes without position at 0/0.
 
-Layout (module `layout`, `src/layout/layered.ts`; pure functions `Flowit.layoutLayered(nodes, edges, opts)`, `Flowit.layoutGraph(...)`):
+Layout (module `layout`, `src/layout/layered.ts`; pure functions `Flowit.layoutLayered(nodes, edges, opts)`, `Flowit.layoutGraph(...)`, `Flowit.layoutNetwork(...)`):
+- `algorithm`: `'layered'` (default, levels for flows), `'force'` or `'circular'` (FL-110, networks without direction or with
+  cycles). `force` is a deterministic stress majorization: each pair as far apart as in the graph (`edgeLength` per hop plus
+  node sizes), components stay together; `circular` puts the nodes on a circle (neighbors next to each other). Both remove
+  overlaps afterwards (`gap`), respect node sizes, `fixed` hints (others move around them) and comment frames (members laid out
+  inside their frame first, then the frames as super nodes with the outer edges lifted; multiple edges between a pair count
+  more). They ignore `direction`, `frameFlow` and the level hints. Options `network: { edgeLength: 80, gap: 40, iterations: 300,
+  seed: 1 }`; same input and seed, same positions. A few hundred nodes take well under 200 ms; cost grows with n^2 (iterations
+  shrink above ~450 nodes).
 - Directions `LR` (default), `RL`, `TB`, `BT`; `spacing: { gapX, gapY, framePadding, frameHeader }` (defaults 80 between levels, 40 within a level).
 - Layered: cycles tolerated (back edges do not count), level = longest path, deterministic. No edge routing, no elkjs.
 - Node hints `node.layout`: `rank` (`'first'|'last'|n`), `place` (`'before'|'after'|'below'`), `sameRank` (id), `fixed` (true), `order` (n).
@@ -240,7 +261,7 @@ Layout (module `layout`, `src/layout/layered.ts`; pure functions `Flowit.layoutL
   nodes); frame content keeps `direction`. With `frameFlow` only exec edges count for the root levels, so a data wire between sections
   does not reorder them (if the root level has no exec edge at all, all edges count); root nodes without exec edges sit in the first level. Sections stacked, flow left to right:
   `layout({ direction: 'LR', frameFlow: 'TB' })`.
-- In the editor use plugin `layout` (section 8): `await flow.layout({ direction, frameFlow, spacing, animate, selectionOnly, fitView })`, one undo step,
+- In the editor use plugin `layout` (section 8): `await flow.layout({ algorithm, network, direction, frameFlow, spacing, animate, selectionOnly, fitView })`, one undo step,
   shortcut `Mod+Shift+L`. In readonly mode it returns `changed: 0` and the warning `readonly`,
   unless `layout({ allowReadonly: true })`.
 
@@ -352,7 +373,7 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
   `extent: 'parent'` on a member keeps it inside its `parentId` frame while dragging (not when the frame moves too).
 - `lod({ simple: 0.6, far: 0.3, hysteresis: 0.1, color(node) })`: level of detail by zoom. `simple`: title only. `far`: pure overview (SVG, pan/zoom/select/box-select; no drag or connect).
   Use with large flows and keep culling on.
-- `layout({ direction, frameFlow, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l', allowReadonly: false })`: adds `flow.layout(opts)` (section 6). Attribute `layout-direction="TB"`.
+- `layout({ algorithm: 'layered', network, direction, frameFlow, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l', allowReadonly: false })`: adds `flow.layout(opts)` (section 6). Attributes `layout-direction="TB"`, `layout-algorithm="force"`.
   In readonly mode `flow.layout()` returns `changed: 0` with warning `{ code: 'readonly' }`, unless `allowReadonly: true` (then code may arrange;
   shortcut, controls button and context menu stay locked).
 - `status({ edgesFollowNodes: false, announce: true, announceMs: 600, follow: false })`: run state on nodes/edges (section 8.2).
@@ -656,6 +677,7 @@ Attributes:
 - `aria-label`: label of the editor.
 - `culling`: `auto` (default), `on`, `off`.
 - `layout-direction`: `LR`, `RL`, `TB`, `BT` for plugin `layout`.
+- `layout-algorithm`: `layered` (default), `force` or `circular` for plugin `layout`.
 - `default-edge-type`: edge type for edges without `type` (option `defaultEdgeType`), e.g. `orthogonal` with token `routing`, or `smoothstep`.
 Language follows `lang` of the element or an ancestor.
 

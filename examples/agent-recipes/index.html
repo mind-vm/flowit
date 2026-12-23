@@ -95,6 +95,9 @@
         <h2 class="h4">(q) Collapsible stages in a workflow</h2>
         <div class="flowit-demo-canvas mb-4" id="r-q"></div>
 
+        <h2 class="h4">(r) Network: who talks to whom</h2>
+        <div class="flowit-demo-canvas mb-4" id="r-r"></div>
+
         <h2 class="h4">(l) Web component with subflows and a run</h2>
         <div class="btn-list mb-2"><button id="l-run" type="button" class="btn btn-primary">Run order</button><button id="l-open" type="button" class="btn">Open shipping</button></div>
         <p class="text-secondary">State: <code id="l-log">–</code></p>
@@ -554,6 +557,37 @@
         });
         const toggleStage = () => frames.setCollapsed('stage'); // one undo step; frames.collapsedMembers('stage') lists the hidden ones
         window.recipes.q = { flow, toggleStage };
+      }
+
+      {
+        // (r) Network "who talks to whom": floating edges, force layout, one frame per member.
+        const { createFlow, plugins } = Flowit;
+        const member = (id, name, agents) => [
+          { id: `f-${id}`, type: 'comment', position: { x: 0, y: 0 }, zIndex: -1, data: { title: name } }, // one frame per member
+          { id, position: { x: 0, y: 0 }, parentId: `f-${id}`, data: { label: name } },
+          ...agents.map((a) => ({ id: `${id}-${a}`, position: { x: 0, y: 0 }, parentId: `f-${id}`, data: { label: `${a} agent` } })),
+        ];
+        const talk = (id, source, target, label) => ({
+          id, source, sourceHandle: 'out', target, targetHandle: 'in', markerEnd: 'arrow-closed', ...(label ? { label } : {}),
+        });
+        const flow = createFlow(document.getElementById('r-r'), {
+          readonly: true, // a viewer: the app shows, agents act
+          defaultEdgeType: 'floating', // border to border, handles ignored, parallel edges spread apart
+          nodes: [...member('anna', 'Anna', ['planner']), ...member('ben', 'Ben', ['coder'])],
+          edges: [
+            talk('m1', 'anna-planner', 'ben-coder', 'asks'),
+            talk('m2', 'ben-coder', 'anna-planner', 'answers'), // opposite direction: own lane, no overlap
+            talk('m3', 'anna-planner', 'ben-coder', 'follow-up'),
+            talk('m4', 'anna', 'anna-planner'),
+          ],
+          plugins: [plugins.comment.comment(), plugins.layout.layout({ algorithm: 'force', allowReadonly: true })],
+        });
+        // Positions come from the layout: members inside their frame first, then the frames as groups. One undo step.
+        const arrange = () => flow.layout({ fitView: { padding: 0.1 } }); // or { algorithm: 'circular' }
+        requestAnimationFrame(() => requestAnimationFrame(arrange)); // after the first measurement
+        // A new message arrives (from your server): add it, the edge finds its lane by itself.
+        const receive = (id, from, to, label) => flow.addEdges(talk(id, from, to, label));
+        window.recipes.r = { flow, arrange, receive };
       }
 
       {

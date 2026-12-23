@@ -3,6 +3,7 @@
  */
 
 import { signal } from '@preact/signals-core';
+import { floatingEdge } from './geometry/floating.ts';
 import { bezierPath, smoothStepPath, stepPath, straightPath } from './geometry/paths.ts';
 import { h } from './render/dom.ts';
 import type { EdgeType, FlowNode, FlowOptions, HandleDef, NodeType } from './types.ts';
@@ -34,6 +35,8 @@ export const builtinEdgeTypes: Record<string, EdgeType> = {
   straight: { path: straightPath },
   step: { path: stepPath },
   smoothstep: { path: smoothStepPath },
+  floating: floatingEdge(),
+  'floating-curved': floatingEdge({ curvature: 0.12 }),
 };
 
 /**
@@ -41,9 +44,10 @@ export const builtinEdgeTypes: Record<string, EdgeType> = {
  * `edgeTypes: { cond: { ...edgePath('smoothstep'), label: condLabel } }`.
  */
 export function edgePath(
-  name: 'bezier' | 'straight' | 'step' | 'smoothstep',
-): Pick<EdgeType, 'path'> {
-  return { path: (builtinEdgeTypes[name] ?? { path: bezierPath }).path };
+  name: 'bezier' | 'straight' | 'step' | 'smoothstep' | 'floating' | 'floating-curved',
+): Pick<EdgeType, 'path' | 'floating'> {
+  const t = builtinEdgeTypes[name] ?? { path: bezierPath };
+  return t.floating ? { path: t.path, floating: true } : { path: t.path };
 }
 
 export interface Registry {

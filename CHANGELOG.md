@@ -3,6 +3,22 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## 0.9.0 – 2026-12-23
+
+Netzwerk-Layout mit kompakten kleinen Rahmen (P77, `docs/plan-etappe9.md`). Go-Module unverändert (`go/engine` und
+`go/engine/ws` v0.3.0).
+
+### Neu
+- **Kompakte kleine Rahmen im Netzwerk-Layout (P77, FL-111):** `layout({ algorithm: 'force' | 'circular' })` legt Rahmen
+  mit bis zu `network.compactFrames` (Default 6) Mitgliedern als kompaktes Raster mit `gap` Abstand (möglichst
+  quadratisch, zwei breite Nodes untereinander), Mitglieder mit Kanten zum selben Element draußen nebeneinander; der
+  Rahmen sitzt knapp. `network.frameLayout: 'auto' | 'grid' | 'stack' | 'network'` (Default `'auto'`).
+- **Typ `FlowWithLayout`** (Plugin `layout`), wie `FlowWithStatus` und `FlowWithExport`.
+
+### Geändert
+- Kleine Rahmen im Netzwerk-Layout sehen anders aus als in 0.8.0 (Raster statt Netzwerk im Rahmen). **Rückweg:**
+  `network: { frameLayout: 'network' }`.
+
 ## 0.8.0 – 2026-12-23
 
 Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workflow-Editor und -Anzeige zählen (Inhalt

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFlow } from '../../flow.ts';
 import type { FlowNode } from '../../types.ts';
-import { layout } from './index.ts';
+import { type FlowWithLayout, layout } from './index.ts';
 
 const nodes: FlowNode[] = [
   { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: { label: 'a' } },
@@ -83,6 +83,17 @@ describe('layout({ algorithm }) (FL-110)', () => {
     const again = ring.map((n) => flow.getNode(n.id)?.position);
     await flow.layout?.({ algorithm: 'force', network: { seed: 5 } });
     expect(ring.map((n) => flow.getNode(n.id)?.position)).toEqual(again);
+    flow.destroy();
+  });
+});
+
+describe('FlowWithLayout', () => {
+  it('Typ: flow.layout ist ohne optionale Pruefung aufrufbar', async () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const flow = createFlow(el, { plugins: [layout()], nodes, edges }) as FlowWithLayout;
+    const res = await flow.layout({ algorithm: 'circular' });
+    expect(res.warnings).toEqual([]);
     flow.destroy();
   });
 });

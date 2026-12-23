@@ -9,7 +9,7 @@ Framework-freier, node-basierter Graph-Editor für das Web – im Stil von React
 - Plugins: Controls, MiniMap, Box-Select, Helper Lines, Node-Toolbar, Node-Resizer, Copy/Paste, Kontextmenü, History, Blueprint (mit Suchmenü und Reroute), LOD (Detailstufen), Kommentar-Rahmen
 - Große Flows: Viewport-Culling (automatisch ab 1.000 Nodes) und Spatial Index, 10.000 Nodes / 10.000 Edges flüssig ([Performance](docs/performance.md))
 - Web Component `<flowit-editor>` für Go/templ- und htmx-Apps
-- Einzige Runtime-Abhängigkeit: `@preact/signals-core`. Größenbudget (gzip, `scripts/size.mjs`): Core-ESM ≤ 34 kB, Core-IIFE ≤ 35 kB, IIFE gesamt ≤ 95 kB, CSS ≤ 8 kB, je Plugin-Datei ≤ 6 kB (Blueprint 9 kB, Format 13 kB, Layout 10 kB, Export 7 kB)
+- Einzige Runtime-Abhängigkeit: `@preact/signals-core`. Größenbudget (gzip, `scripts/size.mjs`): Core-ESM ≤ 34 kB, Core-IIFE ≤ 35 kB, IIFE gesamt ≤ 95 kB, CSS ≤ 8 kB, je Plugin-Datei ≤ 6 kB (Blueprint 9 kB, Format 13 kB, Layout 11 kB, Export 7 kB)
 
 ![Gesamtdemo, Light](docs/screenshots/p16/full-desktop-light.png)
 
@@ -24,6 +24,7 @@ die **Gesamtdemo** (Tabler-Seite mit Palette, Editor, Inspector, Speichern/Laden
 unter `/examples/full/` (jetzt mit Kommentar-Rahmen, Suchmenü im Blueprint-Modus und Detailstufen). Neu in 0.2.0:
 `blueprint-comfort` (Suchmenü, Reroute, Kommentar-Rahmen) und die Stress-Demo mit 10.000 Nodes, Culling und LOD
 (`/examples/stress/?nodes=10000&edges=10000&lod=1`).
+Neu in 0.9.0: `network` ordnet kleine Rahmen (Mensch und Agent) kompakt an (`network.frameLayout`).
 Neu in 0.8.0: `network` (Netzwerk „wer spricht mit wem“: Floating Edges, `layout({ algorithm: 'force' | 'circular' })`,
 Rahmen je Mitglied), `edge-labels` (Inhalt an Kanten), `edge-actions` (Schritt auf der Kante einfügen), `hidden`
 (Ausblenden), `frames` (Rahmen einklappen) und `bounds` (Viewport-Grenze, Ziehgriff).

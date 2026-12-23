@@ -28,10 +28,11 @@ const budgets = [
   { label: 'CSS', file: 'flowit.css', max: 8 * kB }, // P56 (2026-12-19): 8 kB, Felder mit Ausgangswert (FL-92) bei 6,94 kB; P59 bringt kompakte Nodes (plan-etappe6 Kap. 5)
 ];
 
-/** Grenze je Plugin-Datei (FL-56): 6 kB, Blueprint 9 kB; format (dupliziert Blueprint-Kompatibilitaet) 13 kB, layout 10 kB. */
+/** Grenze je Plugin-Datei (FL-56): 6 kB, Blueprint 9 kB; format (dupliziert Blueprint-Kompatibilitaet) 13 kB, layout 11 kB. */
+// layout 11 kB: P77 (2026-12-23), kompakte Rahmen (FL-111) bei 10,07 kB.
 // format 13 kB, layout 10 kB: P75 (2026-12-23), Netzwerk-Layout (FL-110, plan-etappe9 Kap. 3) bei 12,31 bzw. 9,49 kB (vorher 9,58 bzw. 6,75 kB).
 // export 7 kB: P59 (2026-12-20), kompakte Nodes im Export (FL-96, plan-etappe6 Kap. 5) bei 6,11 kB (vorher 5,84 kB).
-const pluginMax = (name) => (({ blueprint: 9, export: 7, format: 13, layout: 10 })[name] ?? 6) * kB;
+const pluginMax = (name) => (({ blueprint: 9, export: 7, format: 13, layout: 11 })[name] ?? 6) * kB;
 
 let failed = false;
 const line = (ok, label, size, max) => {

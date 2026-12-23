@@ -714,3 +714,40 @@ frame when it collapses). Edges to outside nodes end at the collapsed frame; wit
 members' run state. `extent: 'parent'` keeps a member inside its frame while dragging. Do not hide members yourself
 with `hidden` to collapse a frame: that changes the document per node and loses the edges to the frame. Demo:
 `examples/frames`.
+
+## (r) Network "who talks to whom" (floating edges, force layout, frames per member)
+
+```js
+const { createFlow, plugins } = Flowit;
+const member = (id, name, agents) => [
+  { id: `f-${id}`, type: 'comment', position: { x: 0, y: 0 }, zIndex: -1, data: { title: name } }, // one frame per member
+  { id, position: { x: 0, y: 0 }, parentId: `f-${id}`, data: { label: name } },
+  ...agents.map((a) => ({ id: `${id}-${a}`, position: { x: 0, y: 0 }, parentId: `f-${id}`, data: { label: `${a} agent` } })),
+];
+const talk = (id, source, target, label) => ({
+  id, source, sourceHandle: 'out', target, targetHandle: 'in', markerEnd: 'arrow-closed', ...(label ? { label } : {}),
+});
+const flow = createFlow(document.getElementById('r-r'), {
+  readonly: true, // a viewer: the app shows, agents act
+  defaultEdgeType: 'floating', // border to border, handles ignored, parallel edges spread apart
+  nodes: [...member('anna', 'Anna', ['planner']), ...member('ben', 'Ben', ['coder'])],
+  edges: [
+    talk('m1', 'anna-planner', 'ben-coder', 'asks'),
+    talk('m2', 'ben-coder', 'anna-planner', 'answers'), // opposite direction: own lane, no overlap
+    talk('m3', 'anna-planner', 'ben-coder', 'follow-up'),
+    talk('m4', 'anna', 'anna-planner'),
+  ],
+  plugins: [plugins.comment.comment(), plugins.layout.layout({ algorithm: 'force', allowReadonly: true })],
+});
+// Positions come from the layout: members inside their frame first, then the frames as groups. One undo step.
+const arrange = () => flow.layout({ fitView: { padding: 0.1 } }); // or { algorithm: 'circular' }
+requestAnimationFrame(() => requestAnimationFrame(arrange)); // after the first measurement
+// A new message arrives (from your server): add it, the edge finds its lane by itself.
+const receive = (id, from, to, label) => flow.addEdges(talk(id, from, to, label));
+```
+
+Edges with `type: 'floating'` (or `'floating-curved'`, or `floatingEdge({ curvature, spread, gap })`) end at the node
+borders, not at handles; all edges between the same pair, in both directions, get their own lane, a self-loop is drawn as
+a loop. `layout({ algorithm: 'force' })` (deterministic, `network: { edgeLength, gap, seed }`) or `'circular'` arranges
+networks; `'layered'` stays the default for flows. Do not compute positions yourself and do not offset parallel edges with
+your own edge type. Demo: `examples/network`.

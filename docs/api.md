@@ -15,7 +15,7 @@ const flow = createFlow(container, options);
 |---|---|
 | `nodes`, `edges`, `viewport` | Startdokument; `viewport` Default `{ x: 0, y: 0, zoom: 1 }` |
 | `nodeTypes` | Node-Typen nach Name (`render`, `update`, `destroy`, `handles`, `className`, `dragHandle`: CSS-Selektor, Ziehen nur an passenden Elementen, FL-108); `default` ist eingebaut (Titel aus `data.label`, Handles `in` links und `out` rechts) |
-| `edgeTypes`, `defaultEdgeType` | Eigene Edge-Types; Default `bezier` (eingebaut: `bezier`, `straight`, `step`, `smoothstep`) |
+| `edgeTypes`, `defaultEdgeType` | Eigene Edge-Types; Default `bezier` (eingebaut: `bezier`, `straight`, `step`, `smoothstep`, `floating`, `floating-curved`) |
 | `minZoom`, `maxZoom` | Zoomgrenzen, Default 0.1 und 4 |
 | `translateExtent` | Viewport-Grenze (FL-108): `[[x0, y0], [x1, y1]]` in Flow-Koordinaten oder `'content'` (Rahmen aller sichtbaren Nodes plus halbe Fläche als Rand). Pan, Zoom, Pinch, `fitView` und `setViewport` halten den sichtbaren Ausschnitt darin; ist er größer, steht der Bereich mittig. Default: keine |
 | `snapToGrid` | `[x, y]` in Flow-Pixeln oder `false` |
@@ -67,6 +67,46 @@ Auswahl und Nur-Lese-Modus (fehlt es: leeren und `render` erneut). Zeigerereigni
 solange sie den Fokus haben. Alles andere lässt Klicks zur Edge durch. Status-Klassen und Decorators landen wie bisher
 am Label. `exportSVG` zeichnet relativ zum Labelpunkt; ohne den Hook exportiert `export` den Text aus `edge.label`.
 Demo: `examples/edge-labels`.
+
+### Floating Edges (Netzwerke)
+
+Für Netzwerke („wer spricht mit wem“: Personen und Agenten, Nachrichten in beide Richtungen, viele Kanten zwischen
+denselben Nodes) gibt es Kanten, deren Enden die Nodes sind und nicht die Handles (FL-109):
+
+| Typ | Verlauf |
+|---|---|
+| `floating` | gerade von Rand zu Rand auf der Linie zwischen den Node-Mitten; parallele Kanten werden Bögen |
+| `floating-curved` | immer leicht gebogen (`curvature: 0.12`); jede Richtung liegt auf ihrer linken Seite |
+| `floatingEdge(opts)` | eigene Variante: `curvature` (Grundbogen relativ zur Länge, Default 0), `spread` (Abstand paralleler Kanten in px, Default 28), `gap` (Abstand vom Rand in px, Default 2) |
+
+```js
+const flow = createFlow(el, {
+  defaultEdgeType: 'floating',            // oder je Kante type: 'floating'
+  edgeTypes: { talk: floatingEdge({ curvature: 0.15, spread: 32 }) },
+  edges: [
+    { id: 'm1', source: 'anna', sourceHandle: 'out', target: 'ben', targetHandle: 'in', markerEnd: 'arrow-closed' },
+    { id: 'm2', source: 'ben', sourceHandle: 'out', target: 'anna', targetHandle: 'in', markerEnd: 'arrow-closed' },
+  ],
+});
+```
+
+- **Handles egal:** Die Kante nennt weiter `sourceHandle`/`targetHandle` (Schema), ihre Lage zählt nicht, und sie muss
+  nicht gemessen sein. Ziehen eines Nodes zieht die Kante mit; der Pfeil (`markerEnd`) sitzt am Rand des Ziels, der
+  Labelpunkt in der Mitte der Kurve.
+- **Parallele Kanten:** Alle Kanten zwischen demselben Paar (beide Richtungen, verborgene ausgenommen) bekommen je eine
+  Spur, geordnet nach Edge-ID, und liegen nicht aufeinander. Eine Kante auf sich selbst wird eine Schleife oben rechts.
+- **Vertrag:** Ein Edge-Type mit `floating: true` bekommt in `path(p, ctx)` zusätzlich `p.sourceRect`, `p.targetRect`
+  (Rechtecke der sichtbaren Endpunkt-Nodes, bei eingeklapptem Rahmen der Rahmen) und
+  `p.parallel = { index, count, lane, same, sameCount }`; `sourceX/Y` und `targetX/Y` sind die Mitten. Jeder Pfad
+  bekommt außerdem `p.source` und `p.target` (Node-IDs). Pure Helfer: `floatingPath(p, opts)`,
+  `borderPoint(rect, dir, gap)`, `parallelInfo(id, source, target, edges)`.
+- **Export** (SVG/PNG) zeichnet dieselben Pfade. Neue Verbindungen zieht man weiter von Handles; eine Floating Edge hat
+  keine Griffe zum Umhängen (ihre Enden sind Nodes), ein Ende ändert `updateEdge(id, { target, targetHandle })`.
+- **Culling:** Die Edge-Rechtecke im Index haben 40 px Rand; sehr weite Bögen können bei aktivem Culling am Bildrand
+  früher verschwinden.
+
+Layout für solche Graphen: `layout({ algorithm: 'force' | 'circular' })`, siehe [layout.md](layout.md#netzwerke-force-und-circular).
+Demo: `examples/network`.
 
 ## Flow-Instanz
 
@@ -301,5 +341,6 @@ Siehe `examples/web-component/` und [templ.md](templ.md).
 ## Geometrie-Helfer
 
 Rein funktional und ohne DOM: `screenToFlow`, `flowToScreen`, `zoomAt`, `clampZoom`, `panBy`, `nodesBounds`,
-`fitViewport`, `snapPoint`, `snapToGrid`, `bezierPath`, `straightPath`, `stepPath`, `smoothStepPath`,
+`fitViewport`, `snapPoint`, `snapToGrid`, `bezierPath`, `straightPath`, `stepPath`, `smoothStepPath`, `floatingPath`,
+`borderPoint`, `parallelInfo`,
 `rectFrom`, `rectContains`, `rectsIntersect`.

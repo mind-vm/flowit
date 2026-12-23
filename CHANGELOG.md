@@ -5,7 +5,8 @@ ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
 ## Unveröffentlicht
 
-Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workflow-Editor und -Anzeige zählen.
+Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workflow-Editor und -Anzeige zählen. Dazu
+Etappe 9 (P75, `docs/plan-etappe9.md`): Netzwerke.
 
 ### Neu
 - **Inhalt an Kanten (P68, FL-104):** `EdgeType.label` (`render`, `update`, `destroy`, `exportSVG`) zeigt eigenen Inhalt
@@ -41,6 +42,16 @@ Etappe 8 (P68..P74, `docs/plan-etappe8.md`): React-Flow-Lücken, die für Workfl
   `useViewport` und `reactEdgeLabel(Component)` in `web/react`; `reactNodeType` reicht `dragHandle` durch. Die App zeigt
   Bedingungen am Pfeil (Feld im Inspector), offene Zweige, „+“ an Kanten, einklappbare Rahmen, die Zoomstufe und folgt
   im Blueprint-Lauf dem aktiven Schritt.
+
+- **Netzwerke: Floating Edges und Netzwerk-Layout (P75, FL-109, FL-110):** Edge-Typen `floating` und `floating-curved`
+  sowie `floatingEdge({ curvature, spread, gap })` laufen von Rand zu Rand der Nodes statt von Handle zu Handle; parallele
+  Kanten desselben Paars (beide Richtungen) bekommen je eine Spur, eine Kante auf sich selbst wird eine Schleife, der Pfeil
+  sitzt am Rand, Export und Ziehen folgen. Vertrag: `EdgeType.floating`, dazu in `EdgePathInput` `sourceRect`,
+  `targetRect`, `parallel` (nur für `floating`-Typen) und `source`/`target` (immer). `layout({ algorithm: 'force' |
+  'circular' })` (auch je Aufruf, `network: { edgeLength, gap, iterations, seed }`, Attribut `layout-algorithm`) ordnet
+  Netzwerke deterministisch an: Stress-Majorisierung bzw. Kreis, ohne Überlappung, mit Rahmen als Gruppen und `fixed`;
+  pure Funktion `layoutNetwork`, `layoutGraph({ algorithm })` leitet weiter. Floating Edges haben keine Griffe zum
+  Umhängen. Demo `examples/network`, Rezept (r).
 
 ### Behoben
 - **Kaskade beim Entfernen eines Nodes** folgt jetzt `edge.update` früher im selben ChangeSet: Eine Kante, die vorher

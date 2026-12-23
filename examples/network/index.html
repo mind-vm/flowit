@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Network</title>
+    <script src="/examples/shared/shell.js"></script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      .net-canvas { height: max(520px, calc(100vh - 280px)); }
+      #info { font-size: 0.75rem; min-height: 1.25rem; }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Network: who talks to whom</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          People and their agents, one comment frame per member (<code>parentId</code>). Messages are
+          <em>floating edges</em> (<code>type: 'floating'</code>): they run from border to border, ignore the handles,
+          and parallel messages between the same pair (in both directions) spread apart. <em>Arrange</em> uses
+          <code>layout({ algorithm: 'force' | 'circular' | 'layered' })</code>: members inside their frames first, then the
+          frames as groups. <em>Message</em> adds a live message, <em>Read-only</em> shows the view as an app would
+          (<code>allowReadonly</code>).
+        </p>
+        <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+          <div class="btn-group" role="group" aria-label="Algorithm" id="algorithms">
+            <button type="button" class="btn btn-sm active" data-alg="force">Force</button>
+            <button type="button" class="btn btn-sm" data-alg="circular">Circular</button>
+            <button type="button" class="btn btn-sm" data-alg="layered">Layered</button>
+          </div>
+          <div class="btn-group" role="group" aria-label="Edge type" id="edge-types">
+            <button type="button" class="btn btn-sm active" data-type="floating">Floating</button>
+            <button type="button" class="btn btn-sm" data-type="floating-curved">Floating curved</button>
+            <button type="button" class="btn btn-sm" data-type="bezier">Bezier (handles)</button>
+          </div>
+          <button type="button" class="btn btn-sm btn-primary" id="arrange">Arrange</button>
+          <button type="button" class="btn btn-sm" id="message">Message</button>
+          <button type="button" class="btn btn-sm" id="undo">Undo</button>
+          <button type="button" class="btn btn-sm" id="export">Export SVG</button>
+          <label class="form-check form-check-inline mb-0">
+            <input class="form-check-input" type="checkbox" id="readonly" />
+            <span class="form-check-label">Read-only</span>
+          </label>
+        </div>
+        <div class="flowit-demo-canvas net-canvas" id="canvas"></div>
+        <div id="info" class="text-secondary mt-2" aria-live="polite"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow } = window.Flowit;
+      const P = window.Flowit.plugins;
+
+      const hist = P.history.history();
+      const exporter = P.export.exporter();
+      const flow = createFlow(document.getElementById('canvas'), {
+        defaultEdgeType: 'floating',
+        plugins: [
+          P.comment.comment(),
+          hist,
+          exporter,
+          P.layout.layout({ algorithm: 'force', allowReadonly: true, duration: 250 }),
+          P.controls.controls({ position: 'bottom-left' }),
+          P.minimap.minimap(),
+        ],
+      });
+      window.flow = flow;
+
+      // Members with their agents; each member is a frame, the people and agents are members of it.
+      const members = [
+        { id: 'anna', name: 'Anna', color: 'blue', agents: ['Planner', 'Reviewer'] },
+        { id: 'ben', name: 'Ben', color: 'green', agents: ['Coder'] },
+        { id: 'chris', name: 'Chris', color: 'orange', agents: ['Tester', 'Docs'] },
+      ];
+      const nodes = [];
+      for (const m of members) {
+        nodes.push({ id: `f-${m.id}`, type: 'comment', position: { x: 0, y: 0 }, zIndex: -1, data: { title: m.name, color: m.color } });
+        nodes.push({ id: m.id, type: 'default', position: { x: 0, y: 0 }, parentId: `f-${m.id}`, data: { label: m.name } });
+        for (const a of m.agents) {
+          const id = `${m.id}-${a.toLowerCase()}`;
+          nodes.push({ id, type: 'default', position: { x: 0, y: 0 }, parentId: `f-${m.id}`, data: { label: `${a} agent` } });
+        }
+      }
+      nodes.push({ id: 'board', type: 'default', position: { x: 0, y: 0 }, data: { label: 'Status board' } });
+
+      // Requests, answers and discussions: many edges between the same few nodes, in both directions.
+      const talks = [
+        ['anna-planner', 'ben-coder', 'asks'],
+        ['ben-coder', 'anna-planner', 'answers'],
+        ['anna-planner', 'ben-coder', 'follow-up'],
+        ['ben-coder', 'chris-tester', 'please test'],
+        ['chris-tester', 'ben-coder', 'bug'],
+        ['ben-coder', 'chris-tester', 'fixed'],
+        ['anna-reviewer', 'ben-coder', 'review'],
+        ['ben-coder', 'anna-reviewer', ''],
+        ['anna', 'anna-planner', ''],
+        ['anna-planner', 'anna', ''],
+        ['ben', 'ben-coder', ''],
+        ['chris', 'chris-tester', ''],
+        ['chris-docs', 'anna-reviewer', 'question'],
+        ['anna-reviewer', 'chris-docs', ''],
+        ['chris-tester', 'board', ''],
+        ['ben-coder', 'board', ''],
+        ['anna-planner', 'board', ''],
+        ['anna', 'chris', 'discussion'],
+        ['chris', 'anna', ''],
+        ['anna', 'chris', ''],
+        ['ben', 'ben', 'note to self'],
+      ];
+      let seq = 0;
+      const edge = ([source, target, label]) => ({
+        id: `m${++seq}`,
+        source,
+        sourceHandle: 'out',
+        target,
+        targetHandle: 'in',
+        markerEnd: 'arrow-closed',
+        ...(label ? { label } : {}),
+      });
+
+      let algorithm = 'force';
+      let edgeType = 'floating';
+      const info = document.getElementById('info');
+
+      async function arrange(fit = true) {
+        const res = await flow.layout({ algorithm, animate: !navigator.webdriver, fitView: fit ? { padding: 0.1 } : false });
+        info.textContent = `${algorithm}: ${res.changed} moved${res.warnings.length ? ` | ${res.warnings.map((w) => w.code).join(', ')}` : ''}`;
+      }
+
+      flow.fromJSON({ version: 1, nodes, edges: talks.map(edge), viewport: { x: 0, y: 0, zoom: 1 } });
+      // Positions come from the layout (the document has none), after the first measurement.
+      requestAnimationFrame(() => requestAnimationFrame(() => arrange()));
+
+      document.getElementById('algorithms').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-alg]');
+        if (!b) return;
+        algorithm = b.dataset.alg;
+        for (const x of document.querySelectorAll('[data-alg]')) x.classList.toggle('active', x === b);
+        arrange();
+      });
+      document.getElementById('edge-types').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-type]');
+        if (!b) return;
+        edgeType = b.dataset.type;
+        for (const x of document.querySelectorAll('[data-type]')) x.classList.toggle('active', x === b);
+        flow.applyChanges(
+          flow.getEdges().map((ed) => ({ type: 'edge.update', id: ed.id, patch: { type: edgeType }, prev: { type: ed.type } })),
+        );
+      });
+      document.getElementById('arrange').addEventListener('click', () => arrange());
+      document.getElementById('undo').addEventListener('click', () => hist.undo());
+      // A live message: pairs in a fixed order, so the demo is reproducible.
+      const live = [['ben-coder', 'anna-planner', 'done'], ['chris-tester', 'anna-reviewer', 'report'], ['anna-reviewer', 'chris-tester', 'thanks'], ['board', 'anna', 'summary']];
+      let next = 0;
+      document.getElementById('message').addEventListener('click', () => {
+        const e = { ...edge(live[next++ % live.length]), type: edgeType, animated: true };
+        flow.addEdges([e]);
+        setTimeout(() => flow.applyChanges([{ type: 'edge.update', id: e.id, patch: { animated: false }, prev: { animated: true } }]), 1500);
+      });
+      document.getElementById('readonly').addEventListener('change', (e) => flow.setReadonly(e.target.checked));
+      document.getElementById('export').addEventListener('click', () => {
+        const svg = flow.toSVGString();
+        info.textContent = `SVG: ${svg.length} characters, ${(svg.match(/<path/g) || []).length} paths`;
+      });
+    </script>
+  </body>

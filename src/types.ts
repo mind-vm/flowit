@@ -512,6 +512,35 @@ export interface EdgePathInput {
   offset?: number;
   /** Smoothstep: Eckenradius in px, Default `5`. */
   borderRadius?: number;
+  /** Quell-Node der Edge (sichtbarer Endpunkt, bei eingeklapptem Rahmen der Rahmen); fehlt z. B. bei der Connection-Line. */
+  source?: string;
+  /** Ziel-Node der Edge (wie `source`). */
+  target?: string;
+  /**
+   * Nur fuer Edge-Types mit `floating: true` (FL-109): Rechteck des Quell-Nodes in Flow-Koordinaten (Messung, sonst
+   * `width/height`, sonst Schaetzung). `sourceX/Y` ist dann die Mitte des Rechtecks, nicht ein Handle.
+   */
+  sourceRect?: Rect;
+  /** Wie `sourceRect`, fuer den Ziel-Node. */
+  targetRect?: Rect;
+  /** Nur fuer `floating`-Typen: Lage unter den parallelen Edges desselben Node-Paars (FL-109). */
+  parallel?: ParallelInfo;
+}
+
+/**
+ * Parallele Edges zwischen demselben Node-Paar (beide Richtungen, FL-109). `index` zaehlt in einer festen Ordnung
+ * (Edge-ID); `lane` ist der vorzeichenbehaftete Versatz in Spuren, bezogen auf die eigene Richtung Quelle -> Ziel
+ * (positiv = links). Eine einzelne Edge hat `count: 1`, `lane: 0`; zwei Edges `-0.5` und `0.5`, auch wenn sie in
+ * entgegengesetzte Richtungen laufen.
+ */
+export interface ParallelInfo {
+  index: number;
+  count: number;
+  lane: number;
+  /** Index unter den Edges desselben Paars in derselben Richtung (gleiche Ordnung), ab 0. */
+  same: number;
+  /** Anzahl der Edges desselben Paars in derselben Richtung. */
+  sameCount: number;
 }
 
 /** Ergebnis der Pfadberechnung: SVG-Pfaddaten und Labelpunkt (Mitte des Pfads). */
@@ -571,6 +600,12 @@ export interface EdgeLabelType<T = unknown> {
  */
 export interface EdgeType {
   path(p: EdgePathInput, ctx?: RoutingContext): PathResult;
+  /**
+   * Floating Edge (FL-109): Die Endpunkte sind die Nodes, nicht die Handles. `path` bekommt `sourceRect`,
+   * `targetRect` und `parallel`; `sourceX/Y` bzw. `targetX/Y` sind die Mitten der Nodes. Die Edge wird auch ohne
+   * gemessene (oder vorhandene) Handles gezeichnet. Eingebaut: `floating`, `floating-curved`, `floatingEdge(opts)`.
+   */
+  floating?: boolean;
   /** Eigener Inhalt am Labelpunkt (FL-104); ohne ihn zeigt das Label den Text aus `edge.label`. */
   label?: EdgeLabelType<any>;
 }

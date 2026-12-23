@@ -18,6 +18,11 @@ export {
   layoutLayered,
 } from '../../layout/layered.ts';
 export {
+  type LayoutAlgorithm,
+  layoutNetwork,
+  type NetworkLayoutOptions,
+} from '../../layout/network.ts';
+export {
   type BlueprintSpec,
   createGraph,
   type EdgeSpec,

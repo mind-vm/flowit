@@ -49,7 +49,9 @@ export const canReconnect = (ctx: FlowContext, id: string): boolean => {
     !!s &&
     !ctx.store.readonly.value &&
     ctx.options.edgesReconnectable !== false &&
-    s.props.value.reconnectable !== false
+    s.props.value.reconnectable !== false &&
+    // Floating Edges (FL-109) enden an Nodes, nicht an Handles: keine Griffe zum Umhaengen.
+    ctx.edgeType(s.props.value.type ?? ctx.options.defaultEdgeType ?? 'bezier')?.floating !== true
   );
 };
 

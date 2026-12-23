@@ -48,3 +48,41 @@ describe('layout im Nur-Lese-Modus (FL-94)', () => {
     flow.destroy();
   });
 });
+
+describe('layout({ algorithm }) (FL-110)', () => {
+  const ring: FlowNode[] = ['a', 'b', 'c', 'd'].map((id) => ({
+    id,
+    type: 'default',
+    position: { x: 0, y: 0 },
+    data: { label: id },
+  }));
+  const ringEdges = ['a>b', 'b>c', 'c>d', 'd>a', 'b>a'].map((s, i) => {
+    const [source, target] = s.split('>') as [string, string];
+    return { id: `e${i}`, source, sourceHandle: 'out', target, targetHandle: 'in' };
+  });
+  const make = (o: Parameters<typeof layout>[0]) => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    return createFlow(el, { plugins: [layout(o)], nodes: ring, edges: ringEdges });
+  };
+
+  it('Plugin-Option circular, Aufruf-Option ueberschreibt; ein ChangeSet', async () => {
+    const flow = make({ algorithm: 'circular' });
+    let sets = 0;
+    flow.on('changes', (e) => {
+      if (!e.transient) sets++;
+    });
+    const res = await flow.layout?.();
+    expect(res?.changed).toBeGreaterThanOrEqual(3);
+    expect(sets).toBe(1);
+    const pos = ring.map((n) => flow.getNode(n.id)?.position);
+    // Kreis: oberster Node (a) mittig ueber dem untersten (c).
+    expect(pos[0]?.x).toBe(pos[2]?.x);
+    const forced = await flow.layout?.({ algorithm: 'force', network: { seed: 5 } });
+    expect(forced?.changed).toBeGreaterThan(0);
+    const again = ring.map((n) => flow.getNode(n.id)?.position);
+    await flow.layout?.({ algorithm: 'force', network: { seed: 5 } });
+    expect(ring.map((n) => flow.getNode(n.id)?.position)).toEqual(again);
+    flow.destroy();
+  });
+});

@@ -138,6 +138,7 @@ const OBSERVED = [
   'reconnect-to-empty',
   'culling',
   'layout-direction',
+  'layout-algorithm',
   'default-edge-type',
 ];
 
@@ -507,6 +508,10 @@ export class FlowitEditorElement extends HTMLElement {
       const dir = this.getAttribute('layout-direction');
       if (token === 'layout' && dir && ['LR', 'RL', 'TB', 'BT'].includes(dir.toUpperCase()))
         Object.assign(o, { direction: dir.toUpperCase() });
+      // `layout-algorithm="force"` (FL-110): Netzwerk-Layout, auch `circular` und `layered`.
+      const alg = this.getAttribute('layout-algorithm');
+      if (token === 'layout' && alg && ['layered', 'force', 'circular'].includes(alg))
+        Object.assign(o, { algorithm: alg });
       if (token === 'subflows') Object.assign(o, this.#subflowOptions(o, out.get('history')));
       // `local` ohne eigene Engine: Referenz-Engine mit `engineNodeTypes`, bei jedem Lauf neu gelesen.
       if (token === 'runner' && (!o.transport || o.transport === 'local'))

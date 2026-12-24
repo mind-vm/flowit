@@ -5,7 +5,8 @@
  *   await flow.layout({ direction: 'TB', animate: true, fitView: true });
  *   flow.layout({ selectionOnly: true });
  *   flow.use(layout({ direction: 'LR', frameFlow: 'TB' })); // Rahmen untereinander, darin links nach rechts
- *   flow.layout({ algorithm: 'force' });                    // Netzwerk (FL-110), auch 'circular'
+ *   flow.use(layout({ algorithms: networkLayout() }));      // Netzwerk-Verfahren (Plugin network-layout, FL-113)
+ *   flow.layout({ algorithm: 'force' });                    // dann auch 'circular'
  *
  * Die Rechenarbeit steckt in `src/layout/layered.ts` (pur). Das Plugin liest Dokument und Messwerte, rechnet und
  * schreibt die Positionen (bei Kommentar-Rahmen auch die Groesse) in einem `node.update`-ChangeSet zurueck.
@@ -20,6 +21,7 @@ import {
   type FlowLayoutOptions,
   type FlowLayoutResult,
   type LayoutAlgorithm,
+  type LayoutAlgorithms,
   type LayoutDirection,
   type LayoutOptions,
   layoutGraph,
@@ -39,6 +41,7 @@ export type {
   FlowLayoutOptions,
   FlowLayoutResult,
   LayoutAlgorithm,
+  LayoutAlgorithms,
   LayoutDirection,
   NetworkLayoutOptions,
 };
@@ -56,8 +59,13 @@ const TEXTS = {
 export interface LayoutPluginOptions {
   /** Standard-Richtung (Default `'LR'`). */
   direction?: LayoutDirection;
-  /** Standard-Verfahren (FL-110): `'layered'` (Default), `'force'` oder `'circular'`. */
+  /**
+   * Standard-Verfahren (FL-110): `'layered'` (Default) oder ein Name aus `algorithms`; `'force'`/`'circular'` brauchen
+   * `algorithms: networkLayout()` (Plugin `network-layout`, FL-113).
+   */
   algorithm?: LayoutAlgorithm;
+  /** Weitere Verfahren nach Name (FL-113), z. B. `networkLayout()`. */
+  algorithms?: LayoutAlgorithms;
   /** Standard-Optionen der Netzwerk-Verfahren (`edgeLength`, `gap`, `iterations`, `seed`). */
   network?: NetworkLayoutOptions;
   /**
@@ -146,6 +154,7 @@ export function layout(options: LayoutPluginOptions = {}): LayoutPlugin {
       direction: o.direction ?? options.direction ?? 'LR',
       frameFlow: o.frameFlow ?? options.frameFlow,
       algorithm: o.algorithm ?? options.algorithm ?? 'layered',
+      algorithms: { ...options.algorithms, ...o.algorithms },
       network: { ...options.network, ...o.network },
     });
 

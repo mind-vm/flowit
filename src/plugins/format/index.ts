@@ -7,6 +7,9 @@
 export { type LayoutInputOptions, layoutInput } from '../../layout/document.ts';
 export {
   estimateSize,
+  type LayoutAlgorithm,
+  type LayoutAlgorithmFn,
+  type LayoutAlgorithms,
   type LayoutDirection,
   type LayoutEdge,
   type LayoutNode,
@@ -16,12 +19,8 @@ export {
   type LayoutWarningCode,
   layoutGraph,
   layoutLayered,
-} from '../../layout/layered.ts';
-export {
-  type LayoutAlgorithm,
-  layoutNetwork,
   type NetworkLayoutOptions,
-} from '../../layout/network.ts';
+} from '../../layout/layered.ts';
 export {
   type BlueprintSpec,
   createGraph,

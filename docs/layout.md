@@ -7,7 +7,7 @@ Blueprint und mit Kommentar-Rahmen, die um ihren Inhalt neu gezogen werden. Es g
 - **Builder `graph()`** ordnet Nodes ohne `position` beim Erzeugen des Dokuments an (siehe [format.md](format.md)).
 
 Beide nutzen dasselbe pure Modul (`src/layout/layered.ts`, ohne DOM und Store; als `Flowit.layoutGraph` und
-`Flowit.layoutLayered` auch direkt aufrufbar). Für Netzwerke ohne Richtung gibt es `algorithm: 'force' | 'circular'`
+`Flowit.layoutLayered` auch direkt aufrufbar). Für Netzwerke ohne Richtung gibt es `algorithm: 'force' | 'circular'` aus dem Plugin `network-layout`
 (`src/layout/network.ts`, siehe [Netzwerke](#netzwerke-force-und-circular)). Demos: `examples/layout/`,
 `examples/network/`.
 
@@ -44,7 +44,8 @@ des Aufrufs (überschreiben die des Plugins):
 
 | Option | Bedeutung |
 |---|---|
-| `algorithm` | `'layered'` (Default), `'force'` oder `'circular'`, siehe [Netzwerke](#netzwerke-force-und-circular) |
+| `algorithm` | `'layered'` (Default) oder ein Name aus `algorithms`, z. B. `'force'`/`'circular'`, siehe [Netzwerke](#netzwerke-force-und-circular) |
+| `algorithms` | weitere Verfahren nach Name, z. B. `networkLayout()` (ergänzt die Plugin-Option) |
 | `network` | `{ edgeLength, gap, frameGap, iterations, seed, frameLayout, compactFrames }` für `force`/`circular` |
 | `direction` | `'LR' \| 'RL' \| 'TB' \| 'BT'` |
 | `frameFlow` | eigene Richtung der Wurzelebene (Rahmen und lose Nodes), Default `direction`; siehe [Abschnitte als Rahmen](#abschnitte-als-rahmen-parentid-frameflow) |
@@ -54,7 +55,7 @@ des Aufrufs (überschreiben die des Plugins):
 | `fitView` | danach `fitView` (`true` oder `FitViewOptions`) |
 
 Das Ergebnis ist `{ changed, warnings }`. Ohne Animation sind die Positionen gesetzt, sobald der Aufruf zurückkehrt.
-Plugin-Optionen: `algorithm`, `network`, `direction`, `frameFlow`, `spacing`, `animate`, `fitView`, `duration` (250), `shortcut` (`'Mod+Shift+l'`, `false` = aus),
+Plugin-Optionen: `algorithm`, `algorithms`, `network`, `direction`, `frameFlow`, `spacing`, `animate`, `fitView`, `duration` (250), `shortcut` (`'Mod+Shift+l'`, `false` = aus),
 `allowReadonly` (Default `false`; an der Web Component als `{"layout":{"allowReadonly":true}}` in `data-plugin-options`).
 
 Bedienung:
@@ -63,7 +64,7 @@ Bedienung:
 - **Button „Anordnen“** im Controls-Plugin: `controls({ showLayout: true })` (oder mit `flow.layout`-Optionen).
 - **Kontextmenü** (Plugin `context-menu`, wenn `layout` aktiv ist): „Anordnen“ auf der Fläche, „Auswahl anordnen“ am Node
   bei mehr als einem selektierten Node.
-- **Web Component:** `<flowit-editor plugins="controls layout" layout-direction="TB">` bzw. `layout-algorithm="force"`; der Button über
+- **Web Component:** `<flowit-editor plugins="controls layout" layout-direction="TB">` bzw. `layout-algorithm="force"` (dann mit Token `network-layout`: `plugins="layout network-layout"`); der Button über
   `<script type="application/json" data-plugin-options>{"controls":{"showLayout":true}}</script>`.
 
 Schreibgeschützte Editoren (`readonly`) werden nicht angeordnet: `flow.layout()` liefert dann `changed: 0` und die
@@ -180,7 +181,11 @@ Demo: `examples/workflow-blueprint/frames.html` (Rechnungsfreigabe, ein Rahmen j
 ## Netzwerke (`force` und `circular`)
 
 Das Ebenen-Layout passt zu Abläufen. Ein Netzwerk („wer spricht mit wem“: Personen und ihre Agenten, Anfragen und
-Antworten in beide Richtungen, Diskussionen im Kreis) hat keine Richtung, die Ebenen bedeuten würde. Dafür (FL-110):
+Antworten in beide Richtungen, Diskussionen im Kreis) hat keine Richtung, die Ebenen bedeuten würde. Dafür gibt es zwei
+Verfahren (FL-110), seit 0.11.0 im eigenen Plugin `network-layout` (Datei `plugins/network-layout.iife.js`, gut 4 kB;
+FL-113), damit Apps ohne Netzwerke nichts dafür laden. `networkLayout()` liefert `{ force, circular }` für die Option
+`algorithms` von `layout(...)`, `flow.layout(...)` und `layoutGraph(...)`. Ohne sie liefert `algorithm: 'force'` bzw.
+`'circular'` `changed: 0` und die Warnung `unknown-algorithm`.
 
 | `algorithm` | Verfahren |
 |---|---|
@@ -191,7 +196,11 @@ Antworten in beide Richtungen, Diskussionen im Kreis) hat keine Richtung, die Eb
 const flow = createFlow(el, {
   readonly: true,
   defaultEdgeType: 'floating',                       // Kanten von Rand zu Rand, siehe api.md
-  plugins: [comment(), layout({ algorithm: 'force', allowReadonly: true })],
+  plugins: [
+    floatingEdges(),                                 // Plugin floating-edges
+    comment(),
+    layout({ algorithm: 'force', algorithms: networkLayout(), allowReadonly: true }), // Plugin network-layout
+  ],
   nodes: [
     { id: 'f-anna', type: 'comment', position: { x: 0, y: 0 }, data: { title: 'Anna' } },
     { id: 'anna', type: 'default', position: { x: 0, y: 0 }, parentId: 'f-anna', data: { label: 'Anna' } },
@@ -231,8 +240,23 @@ await flow.layout({ network: { frameLayout: 'stack' } });  // Mitglieder jedes R
 - **Nur-Lese-Modus, `selectionOnly`, Animation, Undo** wie beim Ebenen-Layout.
 - **Größe:** `force` rechnet je Schritt alle Paare (n²; 300 Schritte, ab etwa 450 Nodes automatisch weniger); einige
   hundert Nodes dauern unter 200 ms, 1.000 Nodes etwa eine halbe Sekunde. `circular` ist praktisch sofort fertig.
-- **Pure Funktion:** `Flowit.layoutNetwork(nodes, edges, { algorithm, network, framePadding, frameHeader, anchor })`
-  (gleiche Ein- und Ausgabe wie `layoutGraph`; `layoutGraph(..., { algorithm: 'force' })` leitet dorthin weiter).
+- **Pure Funktion:** `layoutNetwork(nodes, edges, { algorithm, network, framePadding, frameHeader, anchor })` aus
+  `network-layout` (IIFE: `Flowit.plugins.networkLayout.layoutNetwork`; gleiche Ein- und Ausgabe wie `layoutGraph`), oder
+  `layoutGraph(..., { algorithm: 'force', algorithms: networkLayout() })`.
+
+### Umstieg von 0.10 auf 0.11
+
+```js
+// 0.10
+layout({ algorithm: 'circular', allowReadonly: true, network: { edgeLength: 60, gap: 24, frameGap: 72 } });
+// 0.11: Verfahren aus dem Plugin network-layout
+layout({ algorithm: 'circular', algorithms: networkLayout(), allowReadonly: true, network: { edgeLength: 60, gap: 24, frameGap: 72 } });
+// Kanten type: 'floating': floatingEdges() in plugins; floatingEdge aus dem Plugin floating-edges
+```
+
+IIFE: `Flowit.plugins.networkLayout.networkLayout()`, `Flowit.plugins.floatingEdges.floatingEdges()`; mit
+`flowit.core.iife.js` die Dateien `network-layout` und `floating-edges` nachladen (`Flowit.loadPlugins`). Web Component:
+Tokens `network-layout` und `floating-edges` im Attribut `plugins`.
 
 ![Netzwerk, force](screenshots/p75/network-force-light.png)
 ![Netzwerk, circular](screenshots/p75/network-circular-light.png)

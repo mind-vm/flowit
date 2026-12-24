@@ -61,10 +61,11 @@
       const flow = createFlow(document.getElementById('canvas'), {
         defaultEdgeType: 'floating',
         plugins: [
+          P.floatingEdges.floatingEdges(), // edge types floating and floating-curved
           P.comment.comment(),
           hist,
           exporter,
-          P.layout.layout({ algorithm: 'force', allowReadonly: true, duration: 250 }),
+          P.layout.layout({ algorithm: 'force', algorithms: P.networkLayout.networkLayout(), allowReadonly: true, duration: 250 }),
           P.controls.controls({ position: 'bottom-left' }),
           P.minimap.minimap(),
         ],

@@ -5,7 +5,7 @@
  */
 
 import { batch, computed, type Signal, signal } from '@preact/signals-core';
-import { parallelInfo } from '../geometry/floating.ts';
+import { parallelInfo } from '../geometry/parallel.ts';
 import type {
   Connection,
   EdgeProps,

@@ -1,8 +1,11 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { applyChanges } from '../store/changes.ts';
-import { createStore } from '../store/store.ts';
-import type { EdgePathInput, EdgeType, FlowEdge, FlowNode, Rect } from '../types.ts';
-import { borderPoint, floatingEdge, floatingPath, parallelInfo } from './floating.ts';
+import { createFlow } from '../../flow.ts';
+import { parallelInfo } from '../../geometry/parallel.ts';
+import { applyChanges } from '../../store/changes.ts';
+import { createStore } from '../../store/store.ts';
+import type { EdgePathInput, EdgeType, FlowEdge, FlowNode, Rect } from '../../types.ts';
+import { borderPoint, floatingEdge, floatingEdges, floatingPath } from './index.ts';
 
 const rect = (x: number, y: number, width = 100, height = 40): Rect => ({ x, y, width, height });
 const input = (sr: Rect, tr: Rect, extra: Partial<EdgePathInput> = {}): EdgePathInput => ({
@@ -172,5 +175,41 @@ describe('Store: Floating Edges', () => {
     expect(e1?.path.value?.d).toContain(' Q ');
     applyChanges(store, [{ type: 'edge.update', id: 'e2', patch: { hidden: true }, prev: {} }]);
     expect(e1?.path.value?.d).toBe('M 102,20 L 398,20');
+  });
+});
+
+describe('Plugin floatingEdges', () => {
+  it('registriert floating und floating-curved; Pfade von Rand zu Rand', () => {
+    const el = document.createElement('div');
+    document.body.append(el);
+    const flow = createFlow(el, { plugins: [floatingEdges()] });
+    flow.addNodes([
+      { id: 'a', type: 'default', position: { x: 0, y: 0 }, data: {}, width: 100, height: 40 },
+      { id: 'b', type: 'default', position: { x: 300, y: 0 }, data: {}, width: 100, height: 40 },
+    ]);
+    flow.addEdges([
+      {
+        id: 'e',
+        source: 'a',
+        sourceHandle: 'out',
+        target: 'b',
+        targetHandle: 'in',
+        type: 'floating',
+      },
+      {
+        id: 'c',
+        source: 'b',
+        sourceHandle: 'out',
+        target: 'a',
+        targetHandle: 'in',
+        type: 'floating-curved',
+      },
+    ]);
+    const d = (id: string) =>
+      el.querySelector(`.flowit-edge[data-id="${id}"] .flowit-edge-path`)?.getAttribute('d');
+    // Zwei Edges zwischen a und b in Gegenrichtung: beide als Bogen (Q), nicht als Bezier (C) von Handles.
+    expect(d('e')).toMatch(/^M -?[\d.]+,-?[\d.]+ Q /);
+    expect(d('c')).toContain(' Q ');
+    flow.destroy();
   });
 });

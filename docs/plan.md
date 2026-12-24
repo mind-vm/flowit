@@ -503,8 +503,10 @@ Status (Stand 10.12.2026):
 | – | Release 0.8.0 (Tag `v0.8.0`; Go-Module unverändert, `go/engine` und `go/engine/ws` v0.3.0, keine Tags) | – |
 | P77 | gemergt (Kleine Rahmen kompakt im Netzwerk-Layout, FL-111, `FlowWithLayout`, Version 0.9.0) | #99 |
 | – | Release 0.9.0 (Tag `v0.9.0`; Go-Module unverändert) | – |
-| P78 | `network.frameGap` (FL-112), Version 0.10.0 | dieser PR |
+| P78 | gemergt (`network.frameGap`, FL-112, Version 0.10.0) | #100 |
 | – | Release 0.10.0 (Tag `v0.10.0`; Go-Module unverändert) | – |
+| P79 | Netzwerk-Layout und Floating Edges als eigene Plugins (FL-113), Version 0.11.0 | dieser PR |
+| – | Release 0.11.0 (Tag `v0.11.0`; Go-Module unverändert) | – |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

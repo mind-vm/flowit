@@ -24,6 +24,8 @@ benannte Exporte. Die Gesamtdemo (`examples/full/`) nutzt alle zusammen.
 | `runner` | `runner({ transport, engine, url, control, controlUrl, startUrl, lockWhileRunning, clearOnRun, outputBadge, onMessage })`, API `run`, `step`, `stop`, `state`, `outputs` | Flow ausführen: Laufprotokoll von einer Engine (lokal, SSE, WebSocket) ins Plugin `status`, [Runner](runner.md) | `runner` |
 | `engine` | `createEngine({ nodeTypes, typeOf })` (kein `FlowPlugin`) | JS-Referenz-Engine für `runner`, Dataflow und Controlflow (Exec-Pins), [Runner](runner.md) | `runner` |
 | `export` | `exporter({ area, padding, scale, background, theme, includeStatus })`, API `toSVG`, `toSVGString`, `toPNG`, `download` | Flow als Vektor-SVG (ohne `foreignObject`) oder PNG, [Export](export.md) | `export` |
+| `networkLayout` | `networkLayout()` (kein `FlowPlugin`), `layoutNetwork(nodes, edges, opts)` | Verfahren `force` und `circular` für `layout({ algorithms: networkLayout() })`, [Layout](layout.md#netzwerke-force-und-circular) | `network` |
+| `floatingEdges` | `floatingEdges({ name, curvedName, curvedCurvature, curvature, spread, gap })`, `floatingEdge(opts)` | Edge-Typen `floating` und `floating-curved`: Rand zu Rand, parallele Kanten auseinander, [API](api.md#floating-edges-netzwerke) | `network` |
 
 ### `lod`
 

@@ -51,14 +51,25 @@ const PLUGIN_TOKENS = [
   'node-resizer',
   'status',
   'layout',
+  'network-layout',
+  'floating-edges',
   'routing',
   'export',
   'subflows',
   'runner',
   'engine',
 ] as const;
-/** Fabriken, die nicht wie ihr Token heissen (`export` ist ein reserviertes Wort; `engine` ist kein FlowPlugin). */
-const FACTORY_NAMES: Record<string, string> = { export: 'exporter', engine: 'createEngine' };
+/**
+ * Fabriken, die nicht wie ihr Token heissen (`export` ist ein reserviertes Wort; `engine` und `network-layout` sind
+ * keine FlowPlugins).
+ */
+const FACTORY_NAMES: Record<string, string> = {
+  export: 'exporter',
+  engine: 'createEngine',
+  'floating-edges': 'floatingEdges',
+};
+/** Tokens ohne eigenes FlowPlugin: nur die Datei wird geladen, ein anderes Plugin nutzt sie. */
+const NOT_PLUGINS = new Set(['engine', 'network-layout']);
 /** Fabrik fuer ein Plugin-Token: `pluginFactories`, sonst `Flowit.plugins.<camel>.<camel>` (IIFE). */
 const factoryOf = (token: string): PluginFactory | undefined => {
   const key = camel(token);
@@ -508,6 +519,12 @@ export class FlowitEditorElement extends HTMLElement {
       const dir = this.getAttribute('layout-direction');
       if (token === 'layout' && dir && ['LR', 'RL', 'TB', 'BT'].includes(dir.toUpperCase()))
         Object.assign(o, { direction: dir.toUpperCase() });
+      // Token `network-layout` (FL-113): Verfahren `force`/`circular` fuer `layout`.
+      if (token === 'layout' && tokens.includes('network-layout')) {
+        const net = factoryOf('network-layout') as unknown as (() => object) | undefined;
+        if (net) Object.assign(o, { algorithms: { ...net(), ...(o.algorithms as object) } });
+        else this.#fail('Plugin "network-layout" ist nicht geladen');
+      }
       // `layout-algorithm="force"` (FL-110): Netzwerk-Layout, auch `circular` und `layered`.
       const alg = this.getAttribute('layout-algorithm');
       if (token === 'layout' && alg && ['layered', 'force', 'circular'].includes(alg))
@@ -538,7 +555,7 @@ export class FlowitEditorElement extends HTMLElement {
     const first = (t: string) => +(t === 'clipboard' || t === 'history');
     // `engine` ist kein FlowPlugin: nur die Datei wird geladen, `runner` nutzt sie.
     for (const t of tokens
-      .filter((t) => known(t) && t !== 'engine')
+      .filter((t) => known(t) && !NOT_PLUGINS.has(t))
       .sort((a, b) => first(b) - first(a))) {
       const p = make(t);
       if (p) out.set(t, p);

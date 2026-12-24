@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type LayoutEdge, type LayoutNode, layoutGraph } from './layered.ts';
+import { type LayoutEdge, type LayoutNode, layoutGraph } from '../../layout/layered.ts';
+import { networkLayout } from './index.ts';
 import { layoutNetwork } from './network.ts';
 
 const n = (id: string, extra: Partial<LayoutNode> = {}): LayoutNode => ({
@@ -67,7 +68,11 @@ describe('layoutNetwork force', () => {
 
   it('beginnt am Anker (bisherige Ecke) und ueber layoutGraph({ algorithm })', () => {
     const { nodes, edges } = network();
-    const res = layoutGraph(nodes, edges, { algorithm: 'force', anchor: { x: 100, y: 50 } });
+    const res = layoutGraph(nodes, edges, {
+      algorithm: 'force',
+      algorithms: networkLayout(),
+      anchor: { x: 100, y: 50 },
+    });
     const xs = [...res.positions.values()].map((p) => p.x);
     const ys = [...res.positions.values()].map((p) => p.y);
     expect(Math.min(...xs)).toBe(100);
@@ -312,5 +317,13 @@ describe('frameGap (FL-112)', () => {
       network: { gap: 30, frameGap: 30 },
     });
     expect([...a.positions]).toEqual([...b.positions]);
+  });
+});
+
+describe('ohne networkLayout()', () => {
+  it('layoutGraph meldet unknown-algorithm und bewegt nichts', () => {
+    const res = layoutGraph([n('a'), n('b')], [e('a', 'b')], { algorithm: 'circular' });
+    expect(res.positions.size).toBe(0);
+    expect(res.warnings.map((w) => w.code)).toEqual(['unknown-algorithm']);
   });
 });

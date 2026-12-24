@@ -45,7 +45,7 @@ des Aufrufs (überschreiben die des Plugins):
 | Option | Bedeutung |
 |---|---|
 | `algorithm` | `'layered'` (Default), `'force'` oder `'circular'`, siehe [Netzwerke](#netzwerke-force-und-circular) |
-| `network` | `{ edgeLength, gap, iterations, seed }` für `force`/`circular` |
+| `network` | `{ edgeLength, gap, frameGap, iterations, seed, frameLayout, compactFrames }` für `force`/`circular` |
 | `direction` | `'LR' \| 'RL' \| 'TB' \| 'BT'` |
 | `frameFlow` | eigene Richtung der Wurzelebene (Rahmen und lose Nodes), Default `direction`; siehe [Abschnitte als Rahmen](#abschnitte-als-rahmen-parentid-frameflow) |
 | `spacing` | `{ gapX, gapY, framePadding, frameHeader }` |
@@ -206,7 +206,10 @@ await flow.layout({ network: { frameLayout: 'stack' } });  // Mitglieder jedes R
 ```
 
 - **Größen und Abstände:** Node-Größen zählen (Messung, sonst Schätzung). Danach schiebt ein Durchgang überlappende
-  Rechtecke auseinander, bis `gap` (Default 40) frei ist. `edgeLength` (Default 80) ist der gewünschte Abstand
+  Rechtecke auseinander, bis `gap` (Default 40) frei ist. Auf der Wurzelebene (zwischen Rahmen und losen Nodes) gilt
+  stattdessen `frameGap` (Default `gap`): `network: { gap: 24, frameGap: 72 }` hält die Mitglieder eng und die Rahmen
+  weit genug auseinander, dass Kantenlabels die Rahmentitel nicht verdecken. Große Rahmen mit Netzwerk im Inneren
+  nutzen `gap`. `edgeLength` (Default 80) ist der gewünschte Abstand
   verbundener Nodes.
 - **Rahmen als Gruppen:** wie im Ebenen-Layout (Zugehörigkeit per `parentId`, sonst Geometrie). Zuerst wird der Inhalt
   jedes Rahmens angeordnet, der Rahmen passt sich knapp an (`framePadding`, `frameHeader`). Kleine Rahmen (bis

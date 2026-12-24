@@ -267,3 +267,50 @@ describe('kompakte Rahmen (FL-111)', () => {
     expect(Math.abs(order.indexOf('a') - order.indexOf('c'))).toBe(1);
   });
 });
+
+describe('frameGap (FL-112)', () => {
+  function members() {
+    const nodes: LayoutNode[] = [];
+    const edges: LayoutEdge[] = [];
+    for (const m of ['anna', 'ben', 'chris']) {
+      nodes.push(n(`f-${m}`, { frame: true, width: 10, height: 10 }));
+      nodes.push(n(m, { group: `f-${m}`, width: 184, height: 44 }));
+      nodes.push(n(`${m}-agent`, { group: `f-${m}`, width: 184, height: 44 }));
+      edges.push(e(`${m}-agent`, m));
+    }
+    nodes.push(n('board'));
+    edges.push(e('anna-agent', 'ben-agent'), e('ben-agent', 'chris-agent'), e('chris', 'anna'));
+    edges.push(e('board', 'anna'));
+    return { nodes, edges };
+  }
+  /** Kleinster Abstand zweier Rechtecke (0 bei Ueberlappung): der groessere der beiden Achsabstaende. */
+  const spacing = (a: Box, b: Box) =>
+    Math.max(
+      Math.max(a.x, b.x) - Math.min(a.x + a.width, b.x + b.width),
+      Math.max(a.y, b.y) - Math.min(a.y + a.height, b.y + b.height),
+      0,
+    );
+
+  for (const algorithm of ['circular', 'force'] as const)
+    it(`${algorithm}: Mitglieder mit gap, Rahmen und lose Nodes mit frameGap`, () => {
+      const { nodes, edges } = members();
+      const res = layoutNetwork(nodes, edges, { algorithm, network: { gap: 24, frameGap: 72 } });
+      const b = boxes(nodes, res);
+      for (const m of ['anna', 'ben', 'chris'])
+        expect(Math.abs((b.get(m) as Box).y - (b.get(`${m}-agent`) as Box).y)).toBe(44 + 24);
+      const top = ['f-anna', 'f-ben', 'f-chris', 'board'].map((id) => b.get(id) as Box);
+      for (let i = 0; i < top.length; i++)
+        for (let j = i + 1; j < top.length; j++)
+          expect(spacing(top[i] as Box, top[j] as Box)).toBeGreaterThanOrEqual(72 - 1);
+    });
+
+  it('ohne frameGap gilt gap auch zwischen Rahmen (Verhalten von 0.9.0)', () => {
+    const { nodes, edges } = members();
+    const a = layoutNetwork(nodes, edges, { algorithm: 'circular', network: { gap: 30 } });
+    const b = layoutNetwork(nodes, edges, {
+      algorithm: 'circular',
+      network: { gap: 30, frameGap: 30 },
+    });
+    expect([...a.positions]).toEqual([...b.positions]);
+  });
+});

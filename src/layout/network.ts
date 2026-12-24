@@ -31,8 +31,13 @@ export type LayoutAlgorithm = 'layered' | 'force' | 'circular';
 export interface NetworkLayoutOptions {
   /** Gewuenschter Abstand verbundener Nodes von Rand zu Rand in px (Default 80). */
   edgeLength?: number;
-  /** Mindestabstand zwischen zwei Nodes bzw. Rahmen in px (Default 40). */
+  /** Mindestabstand zwischen zwei Nodes in px, auch zwischen den Mitgliedern eines Rahmens (Default 40). */
   gap?: number;
+  /**
+   * Mindestabstand auf der Wurzelebene in px (FL-112): zwischen Rahmen und losen Nodes, also den Super-Nodes, die
+   * `circular` bzw. `force` anordnen. Default `gap`. Innerhalb der Rahmen gilt `gap`.
+   */
+  frameGap?: number;
   /** `force`: Anzahl Schritte (Default 300; bei sehr grossen Graphen automatisch weniger). */
   iterations?: number;
   /**
@@ -334,6 +339,7 @@ export function layoutNetwork(
   const o: Required<NetworkLayoutOptions> = {
     edgeLength: opts.network?.edgeLength ?? 80,
     gap: opts.network?.gap ?? 40,
+    frameGap: opts.network?.frameGap ?? opts.network?.gap ?? 40,
     iterations: opts.network?.iterations ?? 300,
     seed: opts.network?.seed ?? 1,
     frameLayout: opts.network?.frameLayout ?? 'auto',
@@ -409,11 +415,13 @@ export function layoutNetwork(
 
   /** Ordnet `bodies` an (Mitten). `center`: Mitte des Startkreises. */
   const arrange = (bodies: Body[], level: string | undefined, center: XY) => {
+    // Wurzelebene mit eigenem Abstand (FL-112), in Rahmen `gap`.
+    const gap = level === undefined ? o.frameGap : o.gap;
     const index = new Map(bodies.map((b, i) => [b.id, i]));
     const pairs = pairsOf(index, levelEdges(level));
     const order = neighborOrder(bodies.length, pairs, (i) => (bodies[i] as Body).fixed);
     if (algorithm === 'circular') {
-      placeCircle(bodies, order, center, o.gap, o.edgeLength / 2);
+      placeCircle(bodies, order, center, gap, o.edgeLength / 2);
     } else {
       placeCircle(bodies, order, center, o.edgeLength, o.edgeLength);
       const rand = rng(o.seed);
@@ -424,7 +432,7 @@ export function layoutNetwork(
       }
       force(bodies, pairs, o);
     }
-    separate(bodies, o.gap);
+    separate(bodies, gap);
   };
 
   /**

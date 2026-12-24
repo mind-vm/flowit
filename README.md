@@ -24,6 +24,7 @@ die **Gesamtdemo** (Tabler-Seite mit Palette, Editor, Inspector, Speichern/Laden
 unter `/examples/full/` (jetzt mit Kommentar-Rahmen, Suchmenü im Blueprint-Modus und Detailstufen). Neu in 0.2.0:
 `blueprint-comfort` (Suchmenü, Reroute, Kommentar-Rahmen) und die Stress-Demo mit 10.000 Nodes, Culling und LOD
 (`/examples/stress/?nodes=10000&edges=10000&lod=1`).
+Neu in 0.10.0: `network.frameGap`, eigener Abstand zwischen Rahmen im Netzwerk-Layout.
 Neu in 0.9.0: `network` ordnet kleine Rahmen (Mensch und Agent) kompakt an (`network.frameLayout`).
 Neu in 0.8.0: `network` (Netzwerk „wer spricht mit wem“: Floating Edges, `layout({ algorithm: 'force' | 'circular' })`,
 Rahmen je Mitglied), `edge-labels` (Inhalt an Kanten), `edge-actions` (Schritt auf der Kante einfügen), `hidden`

@@ -3,6 +3,15 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## 0.10.0 – 2026-12-24
+
+Netzwerk-Layout: eigener Abstand zwischen Rahmen (P78, `docs/plan-etappe9.md`). Go-Module unverändert.
+
+### Neu
+- **`network.frameGap` (P78, FL-112):** Mindestabstand auf der Wurzelebene (zwischen Rahmen und losen Nodes) für
+  `circular` und `force`, unabhängig von `gap` (Abstand der Mitglieder im Rahmen). Default `gap`, also wie bisher.
+  Beispiel: `layout({ algorithm: 'circular', network: { gap: 24, frameGap: 72 } })`.
+
 ## 0.9.0 – 2026-12-23
 
 Netzwerk-Layout mit kompakten kleinen Rahmen (P77, `docs/plan-etappe9.md`). Go-Module unverändert (`go/engine` und

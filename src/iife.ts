@@ -7,6 +7,5 @@ export {
   graph,
   layoutGraph,
   layoutLayered,
-  layoutNetwork,
   validate,
 } from './plugins/format/index.ts';

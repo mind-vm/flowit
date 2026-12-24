@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { createFlow } from '../../flow.ts';
 import type { FlowNode } from '../../types.ts';
+import { networkLayout } from '../network-layout/index.ts';
 import { type FlowWithLayout, layout } from './index.ts';
 
 const nodes: FlowNode[] = [
@@ -67,7 +68,7 @@ describe('layout({ algorithm }) (FL-110)', () => {
   };
 
   it('Plugin-Option circular, Aufruf-Option ueberschreibt; ein ChangeSet', async () => {
-    const flow = make({ algorithm: 'circular' });
+    const flow = make({ algorithm: 'circular', algorithms: networkLayout() });
     let sets = 0;
     flow.on('changes', (e) => {
       if (!e.transient) sets++;
@@ -92,7 +93,10 @@ describe('FlowWithLayout', () => {
     const el = document.createElement('div');
     document.body.append(el);
     const flow = createFlow(el, { plugins: [layout()], nodes, edges }) as FlowWithLayout;
-    const res = await flow.layout({ algorithm: 'circular' });
+    // Ohne networkLayout(): Warnung statt still nichts; je Aufruf nachreichbar.
+    const none = await flow.layout({ algorithm: 'circular' });
+    expect(none).toMatchObject({ changed: 0, warnings: [{ code: 'unknown-algorithm' }] });
+    const res = await flow.layout({ algorithm: 'circular', algorithms: networkLayout() });
     expect(res.warnings).toEqual([]);
     flow.destroy();
   });

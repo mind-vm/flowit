@@ -187,3 +187,48 @@ test('Kantentyp wechseln, Nachricht live, SVG-Export zeichnet Floating Edges', a
   );
   expect(consoleErrors).toEqual([]);
 });
+
+test('Web Component: Tokens network-layout und floating-edges', async ({ page, consoleErrors }) => {
+  await open(page);
+  const res = await page.evaluate(async () => {
+    const el = document.createElement('flowit-editor');
+    el.setAttribute('plugins', 'layout network-layout floating-edges');
+    el.setAttribute('layout-algorithm', 'circular');
+    el.setAttribute('default-edge-type', 'floating');
+    el.setAttribute('height', '300px');
+    const json = document.createElement('script');
+    json.type = 'application/json';
+    const node = (id: string) => ({
+      id,
+      type: 'default',
+      position: { x: 0, y: 0 },
+      data: { label: id },
+    });
+    const edge = (id: string, s: string, t: string) => ({
+      id,
+      source: s,
+      sourceHandle: 'out',
+      target: t,
+      targetHandle: 'in',
+    });
+    json.textContent = JSON.stringify({
+      version: 1,
+      nodes: [node('a'), node('b'), node('c')],
+      edges: [edge('e1', 'a', 'b'), edge('e2', 'b', 'a'), edge('e3', 'b', 'c')],
+      viewport: { x: 0, y: 0, zoom: 1 },
+    });
+    el.append(json);
+    document.body.append(el);
+    await new Promise((r) => setTimeout(r, 200));
+    const flow = (el as unknown as { flow: W['flow'] }).flow;
+    const out = await flow.layout();
+    await new Promise((r) => requestAnimationFrame(() => r(null)));
+    const d = el.querySelector('.flowit-edge[data-id="e1"] .flowit-edge-path')?.getAttribute('d');
+    return { out, d };
+  });
+  expect(res.out.warnings).toEqual([]);
+  expect(res.out.changed).toBeGreaterThan(0);
+  // Floating (Bogen wegen Gegenrichtung), nicht Bezier von Handle zu Handle.
+  expect(res.d).toMatch(/ Q /);
+  expect(consoleErrors).toEqual([]);
+});

@@ -221,7 +221,7 @@
         },
         "type": {
           "type": "string",
-          "description": "Path style: 'bezier' (default), 'straight', 'step', 'smoothstep', 'floating' / 'floating-curved' (border to border, handles ignored), or the name of a custom edge type.",
+          "description": "Path style: 'bezier' (default), 'straight', 'step', 'smoothstep', 'floating' / 'floating-curved' (border to border, handles ignored; plugin floating-edges), or the name of a custom edge type.",
           "examples": ["bezier", "straight", "step", "smoothstep", "floating", "floating-curved"]
         },
         "label": { "type": "string", "description": "Text at the middle of the edge." },

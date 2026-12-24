@@ -15,7 +15,7 @@ const flow = createFlow(container, options);
 |---|---|
 | `nodes`, `edges`, `viewport` | Startdokument; `viewport` Default `{ x: 0, y: 0, zoom: 1 }` |
 | `nodeTypes` | Node-Typen nach Name (`render`, `update`, `destroy`, `handles`, `className`, `dragHandle`: CSS-Selektor, Ziehen nur an passenden Elementen, FL-108); `default` ist eingebaut (Titel aus `data.label`, Handles `in` links und `out` rechts) |
-| `edgeTypes`, `defaultEdgeType` | Eigene Edge-Types; Default `bezier` (eingebaut: `bezier`, `straight`, `step`, `smoothstep`, `floating`, `floating-curved`) |
+| `edgeTypes`, `defaultEdgeType` | Eigene Edge-Types; Default `bezier` (eingebaut: `bezier`, `straight`, `step`, `smoothstep`; `floating`, `floating-curved` mit Plugin `floating-edges`) |
 | `minZoom`, `maxZoom` | Zoomgrenzen, Default 0.1 und 4 |
 | `translateExtent` | Viewport-Grenze (FL-108): `[[x0, y0], [x1, y1]]` in Flow-Koordinaten oder `'content'` (Rahmen aller sichtbaren Nodes plus halbe Fläche als Rand). Pan, Zoom, Pinch, `fitView` und `setViewport` halten den sichtbaren Ausschnitt darin; ist er größer, steht der Bereich mittig. Default: keine |
 | `snapToGrid` | `[x, y]` in Flow-Pixeln oder `false` |
@@ -71,7 +71,10 @@ Demo: `examples/edge-labels`.
 ### Floating Edges (Netzwerke)
 
 Für Netzwerke („wer spricht mit wem“: Personen und Agenten, Nachrichten in beide Richtungen, viele Kanten zwischen
-denselben Nodes) gibt es Kanten, deren Enden die Nodes sind und nicht die Handles (FL-109):
+denselben Nodes) gibt es Kanten, deren Enden die Nodes sind und nicht die Handles (FL-109). Seit 0.11.0 stecken die Typen
+im Plugin `floating-edges` (eigene Datei, gut 1 kB, FL-113): `floatingEdges()` registriert `floating` und `floating-curved`;
+`floatingEdge(opts)`, `floatingPath`, `borderPoint` sind seine Exporte (IIFE: `Flowit.plugins.floatingEdges.*`). Ohne das
+Plugin fällt `type: 'floating'` auf `bezier` zurück. Den Vertrag (`EdgeType.floating`) und `parallelInfo` liefert der Kern.
 
 | Typ | Verlauf |
 |---|---|
@@ -80,7 +83,9 @@ denselben Nodes) gibt es Kanten, deren Enden die Nodes sind und nicht die Handle
 | `floatingEdge(opts)` | eigene Variante: `curvature` (Grundbogen relativ zur Länge, Default 0), `spread` (Abstand paralleler Kanten in px, Default 28), `gap` (Abstand vom Rand in px, Default 2) |
 
 ```js
+const { floatingEdges, floatingEdge } = Flowit.plugins.floatingEdges; // ESM: import { floatingEdges, floatingEdge } from '@mind-vm/flowit'
 const flow = createFlow(el, {
+  plugins: [floatingEdges()],             // registriert floating und floating-curved
   defaultEdgeType: 'floating',            // oder je Kante type: 'floating'
   edgeTypes: { talk: floatingEdge({ curvature: 0.15, spread: 32 }) },
   edges: [
@@ -105,7 +110,7 @@ const flow = createFlow(el, {
 - **Culling:** Die Edge-Rechtecke im Index haben 40 px Rand; sehr weite Bögen können bei aktivem Culling am Bildrand
   früher verschwinden.
 
-Layout für solche Graphen: `layout({ algorithm: 'force' | 'circular' })`, siehe [layout.md](layout.md#netzwerke-force-und-circular).
+Layout für solche Graphen: `layout({ algorithm: 'force' | 'circular', algorithms: networkLayout() })` (Plugin `network-layout`), siehe [layout.md](layout.md#netzwerke-force-und-circular).
 Demo: `examples/network`.
 
 ## Flow-Instanz
@@ -341,6 +346,6 @@ Siehe `examples/web-component/` und [templ.md](templ.md).
 ## Geometrie-Helfer
 
 Rein funktional und ohne DOM: `screenToFlow`, `flowToScreen`, `zoomAt`, `clampZoom`, `panBy`, `nodesBounds`,
-`fitViewport`, `snapPoint`, `snapToGrid`, `bezierPath`, `straightPath`, `stepPath`, `smoothStepPath`, `floatingPath`,
-`borderPoint`, `parallelInfo`,
+`fitViewport`, `snapPoint`, `snapToGrid`, `bezierPath`, `straightPath`, `stepPath`, `smoothStepPath`,
+`parallelInfo` (`floatingPath`, `borderPoint`: Plugin `floating-edges`),
 `rectFrom`, `rectContains`, `rectsIntersect`.

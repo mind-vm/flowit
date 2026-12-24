@@ -14,7 +14,7 @@
 - [API](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/api.md): createFlow options, flow methods, changes, events, web component attributes
 - [Events](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/events.md): every event with payload, transient and cancelable, for JS, web component and htmx
 - [Format](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/format.md): FlowJSON, JSON Schema, validate, graph builder
-- [Layout](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/layout.md): auto-layout, directions, node hints
+- [Layout](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/layout.md): auto-layout, directions, node hints; network layout `force`/`circular` from plugin `network-layout` (`layout({ algorithm: 'circular', algorithms: networkLayout() })`, since 0.11.0), floating edges from plugin `floating-edges`
 - [Status](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/status.md): show run state on nodes and edges
 - [Runner](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/runner.md): run flows with an engine (JS reference engine or a server over SSE/WebSocket), run protocol, semantics, conformance cases
 - [Go engine](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/go-engine.md): run flows on a Go server (module github.com/mind-vm/flowit/go/engine, stdlib only), SSE and WebSocket handlers, example server flowit-run, versioning (German)

@@ -580,7 +580,12 @@
             talk('m3', 'anna-planner', 'ben-coder', 'follow-up'),
             talk('m4', 'anna', 'anna-planner'),
           ],
-          plugins: [plugins.comment.comment(), plugins.layout.layout({ algorithm: 'force', allowReadonly: true })],
+          plugins: [
+            plugins.floatingEdges.floatingEdges(), // registers the edge types floating and floating-curved
+            plugins.comment.comment(),
+            // force/circular come from the network-layout plugin (own file, only for networks)
+            plugins.layout.layout({ algorithm: 'force', algorithms: plugins.networkLayout.networkLayout(), allowReadonly: true }),
+          ],
         });
         // Positions come from the layout: members inside their frame first, then the frames as groups. One undo step.
         const arrange = () => flow.layout({ fitView: { padding: 0.1 } }); // or { algorithm: 'circular' }

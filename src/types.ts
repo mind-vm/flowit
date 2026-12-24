@@ -603,7 +603,8 @@ export interface EdgeType {
   /**
    * Floating Edge (FL-109): Die Endpunkte sind die Nodes, nicht die Handles. `path` bekommt `sourceRect`,
    * `targetRect` und `parallel`; `sourceX/Y` bzw. `targetX/Y` sind die Mitten der Nodes. Die Edge wird auch ohne
-   * gemessene (oder vorhandene) Handles gezeichnet. Eingebaut: `floating`, `floating-curved`, `floatingEdge(opts)`.
+   * gemessene (oder vorhandene) Handles gezeichnet. Typen dazu: Plugin `floating-edges` (`floating`, `floating-curved`,
+   * `floatingEdge(opts)`).
    */
   floating?: boolean;
   /** Eigener Inhalt am Labelpunkt (FL-104); ohne ihn zeigt das Label den Text aus `edge.label`. */

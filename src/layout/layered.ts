@@ -10,10 +10,26 @@
  * stehen, die anderen weichen aus. Deterministisch: gleiche Eingabe, gleiche Positionen.
  */
 
+import type { NetworkLayoutOptions } from '../plugins/network-layout/network.ts';
 import type { FitViewOptions, NodeLayoutHints, Rect, Size, XY } from '../types.ts';
-import { type LayoutAlgorithm, layoutNetwork, type NetworkLayoutOptions } from './network.ts';
 
-export type { LayoutAlgorithm, NetworkLayoutOptions, NodeLayoutHints };
+export type { NetworkLayoutOptions, NodeLayoutHints };
+
+/**
+ * Verfahren von `layoutGraph`/`flow.layout()`: `'layered'` (eingebaut) oder ein Name aus `algorithms`; das Plugin
+ * `network-layout` liefert `'force'` und `'circular'` (FL-113).
+ */
+export type LayoutAlgorithm = 'layered' | 'force' | 'circular' | (string & {});
+
+/** Ein Layout-Verfahren: gleiche Ein- und Ausgabe wie `layoutGraph` (FL-113). */
+export type LayoutAlgorithmFn = (
+  nodes: readonly LayoutNode[],
+  edges: readonly LayoutEdge[],
+  opts: LayoutOptions,
+) => LayoutResult;
+
+/** Weitere Verfahren nach Name, z. B. `networkLayout()` aus dem Plugin `network-layout`. */
+export type LayoutAlgorithms = Record<string, LayoutAlgorithmFn>;
 
 /** Laufrichtung der Ebenen: `LR` links nach rechts, `RL`, `TB` oben nach unten, `BT`. */
 export type LayoutDirection = 'LR' | 'RL' | 'TB' | 'BT';
@@ -63,11 +79,13 @@ export interface LayoutOptions {
    */
   frameFlow?: LayoutDirection;
   /**
-   * Verfahren (FL-110): `'layered'` (Default, Ebenen fuer Ablaeufe), `'force'` (Kraeftemodell fuer Netzwerke) oder
-   * `'circular'` (Kreis). Die Netzwerk-Verfahren ignorieren `direction`, `frameFlow` und die Ebenen-Hinweise; `fixed`,
-   * Rahmen und Node-Groessen gelten.
+   * Verfahren (FL-110, FL-113): `'layered'` (Default, Ebenen fuer Ablaeufe) oder ein Name aus `algorithms`, etwa
+   * `'force'` und `'circular'` aus `networkLayout()` (Plugin `network-layout`). Unbekannt: Warnung
+   * `unknown-algorithm`, nichts wird bewegt.
    */
   algorithm?: LayoutAlgorithm;
+  /** Weitere Verfahren nach Name (FL-113), z. B. `algorithms: networkLayout()`. */
+  algorithms?: LayoutAlgorithms;
   /** Abstaende und Schritte der Netzwerk-Verfahren (`edgeLength`, `gap`, `iterations`, `seed`). */
   network?: NetworkLayoutOptions;
 }
@@ -82,7 +100,9 @@ export type LayoutWarningCode =
   | 'fixed-overlap'
   | 'frame-fixed'
   /** `flow.layout()` im Nur-Lese-Modus ohne `layout({ allowReadonly: true })` (FL-94). */
-  | 'readonly';
+  | 'readonly'
+  /** `algorithm` ist weder `'layered'` noch in `algorithms` (FL-113): nichts wird bewegt. */
+  | 'unknown-algorithm';
 
 export interface LayoutWarning {
   code: LayoutWarningCode;
@@ -102,8 +122,10 @@ export interface LayoutResult {
 /** Optionen von `flow.layout()` (Plugin `layout`). */
 export interface FlowLayoutOptions {
   direction?: LayoutDirection;
-  /** Verfahren: `'layered'` (Default), `'force'` oder `'circular'` (FL-110). */
+  /** Verfahren: `'layered'` (Default) oder ein Name aus `algorithms` (FL-110, FL-113). */
   algorithm?: LayoutAlgorithm;
+  /** Weitere Verfahren fuer diesen Aufruf (ergaenzen die des Plugins). */
+  algorithms?: LayoutAlgorithms;
   /** Optionen der Netzwerk-Verfahren. */
   network?: NetworkLayoutOptions;
   /** Richtung der Wurzelebene (Rahmen untereinander: `'TB'`), siehe `LayoutOptions.frameFlow`. */
@@ -688,8 +710,21 @@ export function layoutGraph(
   edges: readonly LayoutEdge[],
   opts: LayoutOptions = {},
 ): LayoutResult {
-  if (opts.algorithm === 'force' || opts.algorithm === 'circular')
-    return layoutNetwork(nodes, edges, opts);
+  if (opts.algorithm !== undefined && opts.algorithm !== 'layered') {
+    const fn = opts.algorithms?.[opts.algorithm];
+    if (fn) return fn(nodes, edges, opts);
+    return {
+      positions: new Map(),
+      sizes: new Map(),
+      warnings: [
+        {
+          code: 'unknown-algorithm',
+          id: '',
+          message: `layout algorithm "${opts.algorithm}" is not registered; for 'force' or 'circular' pass algorithms: networkLayout() (plugin network-layout)`,
+        },
+      ],
+    };
+  }
   const warnings: LayoutWarning[] = [];
   const warn: Warn = (code, id, message) => void warnings.push({ code, id, message });
   const mkCfg = (dir: LayoutDirection): Cfg => {

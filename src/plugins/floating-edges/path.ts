@@ -8,15 +8,7 @@
  * Eine Edge auf sich selbst wird eine Schleife oben rechts am Node.
  */
 
-import type {
-  EdgePathInput,
-  EdgeType,
-  ParallelInfo,
-  PathResult,
-  Rect,
-  Side,
-  XY,
-} from '../types.ts';
+import type { EdgePathInput, EdgeType, PathResult, Rect, Side, XY } from '../../types.ts';
 
 export interface FloatingEdgeOptions {
   /**
@@ -116,46 +108,9 @@ export function floatingPath(p: EdgePathInput, o: FloatingEdgeOptions = {}): Pat
 
 /**
  * Edge-Type fuer Netzwerke (FL-109): Rand zu Rand, Handles egal, parallele Edges auseinander.
- * `edgeTypes: { link: floatingEdge({ curvature: 0.15, spread: 32 }) }`. Eingebaut sind `floating` (gerade, parallele
- * als Bogen) und `floating-curved` (`curvature: 0.12`).
+ * `edgeTypes: { link: floatingEdge({ curvature: 0.15, spread: 32 }) }`. Das Plugin `floatingEdges()` registriert
+ * `floating` (gerade, parallele als Bogen) und `floating-curved` (`curvature: 0.12`).
  */
 export function floatingEdge(o: FloatingEdgeOptions = {}): EdgeType {
   return { floating: true, path: (p) => floatingPath(p, o) };
-}
-
-/**
- * Lage einer Edge unter den parallelen Edges ihres Node-Paars (FL-109). `edges` sind alle Edges, die an `source` oder
- * `target` haengen (mehr schadet nicht); gezaehlt werden die mit demselben ungeordneten Paar, geordnet nach ID.
- * Kanonische Richtung des Paars: kleinere Node-ID zuerst; `lane` ist auf die eigene Richtung bezogen.
- */
-export function parallelInfo(
-  id: string,
-  source: string,
-  target: string,
-  edges: Iterable<{ id: string; source: string; target: string }>,
-): ParallelInfo {
-  const pair: string[] = [];
-  const same: string[] = [];
-  for (const e of edges) {
-    const fwd = e.source === source && e.target === target;
-    if (fwd || (e.source === target && e.target === source)) {
-      pair.push(e.id);
-      if (fwd) same.push(e.id);
-    }
-  }
-  if (!pair.includes(id)) {
-    pair.push(id);
-    same.push(id);
-  }
-  pair.sort();
-  same.sort();
-  const index = pair.indexOf(id);
-  const k = index - (pair.length - 1) / 2;
-  return {
-    index,
-    count: pair.length,
-    lane: source > target ? -k : k,
-    same: same.indexOf(id),
-    sameCount: same.length,
-  };
 }

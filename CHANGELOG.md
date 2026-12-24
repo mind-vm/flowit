@@ -3,6 +3,41 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## 0.11.0 – 2026-12-24
+
+Netzwerk-Layout und Floating Edges als eigene Plugins (P79, FL-113): Apps ohne Netzwerke laden sie nicht mehr mit. Die in
+0.8.0 bis 0.10.0 angehobenen Größenbudgets sinken wieder. Go-Module unverändert.
+
+### Geändert (Achtung beim Update)
+- **Netzwerk-Layout im Plugin `network-layout`:** `algorithm: 'force' | 'circular'` braucht jetzt die Verfahren aus
+  `networkLayout()` in der Option `algorithms` (Plugin `layout`, `flow.layout`, `layoutGraph`). Ohne sie: `changed: 0`
+  und Warnung `unknown-algorithm` (neuer Code), nichts wird bewegt. `layoutNetwork` kommt aus dem Plugin
+  (`Flowit.plugins.networkLayout.layoutNetwork`, ESM wie bisher `import { layoutNetwork } from '@mind-vm/flowit'`);
+  `Flowit.layoutNetwork` entfällt.
+  ```js
+  // 0.10
+  layout({ algorithm: 'circular', allowReadonly: true, network: { edgeLength: 60, gap: 24, frameGap: 72, frameLayout: 'auto' } })
+  // 0.11
+  layout({ algorithm: 'circular', algorithms: networkLayout(), allowReadonly: true, network: { edgeLength: 60, gap: 24, frameGap: 72, frameLayout: 'auto' } })
+  ```
+  Web Component: Token `network-layout` dazu (`plugins="layout network-layout" layout-algorithm="circular"`).
+- **Floating Edges im Plugin `floating-edges`:** `floating` und `floating-curved` sind keine eingebauten Typen mehr;
+  `floatingEdges()` in `plugins` registriert sie (ohne: Rückfall auf `bezier`). `floatingEdge`, `floatingPath`,
+  `borderPoint` kommen aus dem Plugin (`Flowit.plugins.floatingEdges.*`, ESM unverändert aus `@mind-vm/flowit`);
+  `edgePath('floating')` entfällt. Im Kern bleiben der Vertrag `EdgeType.floating` und `parallelInfo`. Wer nur eigene
+  `edgeTypes: { x: floatingEdge(...) }` nutzt, braucht das Plugin nicht zu installieren, nur seine Datei bzw. den Import.
+  Web Component: Token `floating-edges`.
+
+### Neu
+- `LayoutAlgorithmFn`, `LayoutAlgorithms` und Option `algorithms` (Plugin `layout`, `flow.layout`, `layoutGraph`): eigene
+  Layout-Verfahren nach Name.
+
+### Größen (gzip)
+- Core-ESM 33,22 → 32,57 kB (Budget 34 → 33), Core-IIFE 34,38 → 33,76 kB (35 → 34), Plugin `layout` 10,09 → 6,91 kB
+  (11 → 7), `format` 12,93 → 9,71 kB (13 → 10); neu `network-layout` 4,03 kB und `floating-edges` 1,20 kB (je 6). Die
+  IIFE gesamt bündelt alle Plugins, spart also nichts: 94,88 → 95,57 kB (zwei Plugin-Hüllen mehr, Verfahrens-Register),
+  Budget 95 → 96.
+
 ## 0.10.0 – 2026-12-24
 
 Netzwerk-Layout: eigener Abstand zwischen Rahmen (P78, `docs/plan-etappe9.md`). Go-Module unverändert.

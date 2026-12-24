@@ -14,7 +14,6 @@
  * bleiben stehen, ziehen und stossen aber mit. Deterministisch: gleiche Eingabe und gleicher `seed`, gleiche Positionen.
  */
 
-import type { NodeLayoutHints, Size, XY } from '../types.ts';
 import type {
   LayoutEdge,
   LayoutNode,
@@ -22,10 +21,8 @@ import type {
   LayoutResult,
   LayoutWarning,
   LayoutWarningCode,
-} from './layered.ts';
-
-/** Verfahren von `layoutGraph`/`flow.layout()`: Ebenen (Default) oder Netzwerk. */
-export type LayoutAlgorithm = 'layered' | 'force' | 'circular';
+} from '../../layout/layered.ts';
+import type { NodeLayoutHints, Size, XY } from '../../types.ts';
 
 /** Optionen der Netzwerk-Verfahren (`algorithm: 'force' | 'circular'`). */
 export interface NetworkLayoutOptions {
@@ -333,7 +330,7 @@ function pairsOf(
 export function layoutNetwork(
   nodes: readonly LayoutNode[],
   edges: readonly LayoutEdge[],
-  opts: LayoutOptions & { algorithm?: LayoutAlgorithm; network?: NetworkLayoutOptions } = {},
+  opts: LayoutOptions = {},
 ): LayoutResult {
   const algorithm = opts.algorithm === 'circular' ? 'circular' : 'force';
   const o: Required<NetworkLayoutOptions> = {

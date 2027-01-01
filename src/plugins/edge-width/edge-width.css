@@ -1,0 +1,6 @@
+/* flowit: edge-width (Strichstaerke je Kante ueber --flowit-edge-width am Edge-Element) */
+@media (prefers-reduced-motion: no-preference) {
+  .flowit-edge.flowit-has-width .flowit-edge-path {
+    transition: stroke 0.15s ease-in-out, stroke-width 0.3s ease-in-out;
+  }
+}

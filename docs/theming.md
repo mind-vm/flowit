@@ -1,8 +1,8 @@
 # Theming
 
 Flowit stylt sich ausschließlich über CSS-Variablen `--flowit-*`. Ihre Defaults zeigen auf Tabler-Variablen
-(`--tblr-*`) mit festen Fallback-Werten. Es gibt eine Datei, `flowit.css`, und kein injiziertes `<style>`
-(CSP-tauglich).
+(`--tblr-*`) mit festen Fallback-Werten. Es gibt eine Datei, `flowit.css`, dazu bei Bedarf ein Thema aus `themes/`, und
+kein injiziertes `<style>` (CSP-tauglich).
 
 ## Mit Tabler
 
@@ -16,6 +16,28 @@ Primärfarbe und den Fokusring. Beispiel (`examples/full/`):
 
 Tabler-Themes (Akzentfarbe, Graubasis, Radius aus `tabler-themes.css`) schlagen automatisch durch, weil die
 Tokens auf `--tblr-primary`, `--tblr-border-radius-lg` usw. verweisen.
+
+## Mit shadcn/ui
+
+Für Apps mit shadcn/ui (Tailwind v4) gibt es ein fertiges Thema als eigene Datei, zusätzlich zu `flowit.css`:
+
+```css
+@import "@mind-vm/flowit/css";
+@import "@mind-vm/flowit/themes/shadcn.css";
+```
+
+Ohne Bundler: `dist/themes/shadcn.css` nach `flowit.css` laden. Der Editor übernimmt dann `--card`, `--background`,
+`--muted`, `--border`, `--primary`, `--destructive`, `--ring`, `--radius` und `--font-sans`. Dunkel folgt der Klasse
+`.dark` an einem beliebigen Vorfahren; `data-bs-theme` ist dafür nicht nötig. Die Datei setzt Variablen nur an
+`.flowit`, der Rest der Seite bleibt unberührt. Eigene Anpassungen danach, z. B. eine andere Akzentfarbe:
+
+```css
+.flowit { --tblr-primary: var(--brand); }
+```
+
+Die Variablen müssen vollständige Farben sein (`oklch(...)`, `#...`), nicht die HSL-Zahlentripel älterer shadcn-Versionen.
+Der Bild-Export mit `theme: 'light' | 'dark'` schaltet nur `data-bs-theme` um; mit diesem Thema `theme: 'current'`
+(Default) nehmen. Demo: `examples/traffic/`.
 
 ## Dark Mode
 
@@ -40,6 +62,7 @@ Ohne `--tblr-*` gelten die Fallback-Werte in `flowit.css` (neutrale Grautöne, B
 | `--flowit-accent` | Auswahl, Fokus, Verbindungslinie (`--tblr-primary`) |
 | `--flowit-danger` | Löschen, ungültige Verbindung |
 | `--flowit-edge-color`, `--flowit-edge-width` | Edges |
+| `--flowit-traffic-color`, `--flowit-traffic-size` | Punkte auf Kanten (Plugin `edge-traffic`): Farbe (`--flowit-accent`), Durchmesser (`8px`) |
 | `--flowit-handle-size`, `--flowit-handle-bg` | Handles |
 | `--flowit-font`, `--flowit-font-size` | Schrift |
 | `--flowit-focus-ring` | Fokusdarstellung |

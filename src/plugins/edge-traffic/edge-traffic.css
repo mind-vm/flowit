@@ -1,0 +1,17 @@
+/* flowit: edge-traffic (bewegte Punkte auf Kanten, Tokens --flowit-traffic-*) */
+.flowit {
+  --flowit-traffic-color: var(--flowit-accent);
+  --flowit-traffic-size: 8px;
+}
+/* Eigene Compositor-Ebene; `opacity` statt `transform`, weil Chrome sonst beim Zoomen nicht neu scharf zeichnet. */
+.flowit-edges.is-traffic {
+  will-change: opacity;
+}
+.flowit-edge-traffic {
+  fill: none;
+  stroke: var(--flowit-traffic-color);
+  /* Auf breiten Kanten (edge-width) bleibt der Punkt sichtbar. */
+  stroke-width: max(var(--flowit-traffic-size), var(--flowit-edge-width) + 4px);
+  stroke-linecap: round;
+  pointer-events: none;
+}

@@ -6,7 +6,7 @@
 
 - [Full reference for agents](https://raw.githubusercontent.com/mind-vm/flowit/main/llms-full.txt): loading, createFlow, node types, FlowJSON, events, plugins, web component, theming, performance, common mistakes
 - [Skill: flowit](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/SKILL.md): when to use Flowit, which integration to pick, checklist before handing in
-- [Recipes](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/reference/recipes.md): runnable examples (form + htmx, blueprint, builder + layout, run status, custom node, custom plugin, orthogonal edges, reconnect, download as PNG, subflows, run with an engine, run on a Go server over SSE)
+- [Recipes](https://raw.githubusercontent.com/mind-vm/flowit/main/skills/flowit/reference/recipes.md): runnable examples (form + htmx, blueprint, builder + layout, run status, custom node, custom plugin, orthogonal edges, reconnect, download as PNG, subflows, run with an engine, run on a Go server over SSE, live traffic on edges)
 - [README](https://raw.githubusercontent.com/mind-vm/flowit/main/README.md): overview, quick start, demos
 
 ## Docs
@@ -24,7 +24,7 @@
 - [Loading](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/loading.md): one file, core + plugins, dynamic loading, CSP, nonce, SRI
 - [Blueprint](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/blueprint.md): pin types, rules, palette, reroute
 - [Plugins](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/plugins.md): all plugins and how to write one
-- [Theming](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/theming.md): CSS tokens, Tabler, dark mode
+- [Theming](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/theming.md): CSS tokens, Tabler, shadcn/ui theme, dark mode
 - [Go / templ](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/templ.md): integration in Go apps with tabler-templ
 - [Security](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/security.md): XSS in render functions, CSP
 - [Performance](https://raw.githubusercontent.com/mind-vm/flowit/main/docs/performance.md): culling, lod, measurements, known limits

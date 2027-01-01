@@ -24,6 +24,8 @@ die **Gesamtdemo** (Tabler-Seite mit Palette, Editor, Inspector, Speichern/Laden
 unter `/examples/full/` (jetzt mit Kommentar-Rahmen, Suchmenü im Blueprint-Modus und Detailstufen). Neu in 0.2.0:
 `blueprint-comfort` (Suchmenü, Reroute, Kommentar-Rahmen) und die Stress-Demo mit 10.000 Nodes, Culling und LOD
 (`/examples/stress/?nodes=10000&edges=10000&lod=1`).
+Neu (noch nicht veröffentlicht): `traffic` (bewegte Punkte und Strichstärke nach gemessener Menge, Plugins `edge-traffic`
+und `edge-width`, Thema für shadcn/ui).
 Neu in 0.11.0: Netzwerk-Layout und Floating Edges sind eigene Plugins (`network-layout`, `floating-edges`), siehe
 CHANGELOG (Umstieg).
 Neu in 0.10.0: `network.frameGap`, eigener Abstand zwischen Rahmen im Netzwerk-Layout.
@@ -117,7 +119,7 @@ JavaScript ausstatten; die Sprache der Oberfläche folgt `<html lang>` (Default 
 
 `package.json` nennt das Paket vorläufig `@mind-vm/flowit` und ist `private`; ob und wann veröffentlicht wird,
 entscheidet der Benutzer. `npm run build` erzeugt `dist/flowit.js` (ESM), `dist/flowit.iife.js`,
-`dist/flowit.css` und `dist/types/` (`.d.ts`).
+`dist/flowit.css`, `dist/themes/` (Themen, z. B. für shadcn/ui) und `dist/types/` (`.d.ts`).
 
 ## Laden: eine Datei oder Core + Plugins
 
@@ -128,15 +130,15 @@ entscheidet der Benutzer. `npm run build` erzeugt `dist/flowit.js` (ESM), `dist/
 ## Release-Dateien
 
 `npm run release:pack` baut und legt unter `release/<version>/` das npm-Archiv `flowit-<version>.tgz`,
-`flowit.js`, `flowit.iife.js`, `flowit.core.iife.js`, `plugins/*.iife.js` (auch als `plugins.tgz`), `flowit.css`,
-`types.tgz`, `integrity.txt` und `integrity.json` (SHA-384 im SRI-Format für alle JS-Dateien und `flowit.css`) ab, zum Hochladen als GitHub-Release-Assets. Es wird nichts veröffentlicht.
+`flowit.js`, `flowit.iife.js`, `flowit.core.iife.js`, `plugins/*.iife.js` (auch als `plugins.tgz`), `flowit.css`, `themes/*.css`,
+`types.tgz`, `integrity.txt` und `integrity.json` (SHA-384 im SRI-Format für alle JS- und CSS-Dateien) ab, zum Hochladen als GitHub-Release-Assets. Es wird nichts veröffentlicht.
 
 ## Dokumentation
 
 | Thema | Datei |
 |---|---|
 | API: `createFlow`, Flow-Instanz, Events, Changes, JSON | [`docs/api.md`](docs/api.md) |
-| Theming: Tokens, Tabler, ohne Tabler, Dark Mode | [`docs/theming.md`](docs/theming.md) |
+| Theming: Tokens, Tabler, shadcn/ui, ohne Tabler, Dark Mode | [`docs/theming.md`](docs/theming.md) |
 | Blueprint-Modus: Pin-Typen, Kompatibilität, Node-Daten | [`docs/blueprint.md`](docs/blueprint.md) |
 | Plugins nutzen und schreiben, Erweiterungspunkte | [`docs/plugins.md`](docs/plugins.md) |
 | Sicherheit: XSS bei Render-Funktionen, CSP | [`docs/security.md`](docs/security.md) |

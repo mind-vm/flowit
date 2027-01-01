@@ -134,3 +134,20 @@ dekorieren muss, `ctx.culling.pin(id)` hält einen Node gemountet.
 der Observer-Callback die Messung samt Signal-Schreibzugriffen synchron ausführte: das Rendern änderte Größen
 erneut, noch bevor der Browser alle Meldungen ausgeliefert hatte. `measure.ts` sammelt die Meldungen jetzt und misst
 im nächsten `requestAnimationFrame`. Die E2E-Fixture meldet das Ereignis als Konsolenfehler.
+
+## Verkehr auf Kanten (`edge-traffic`)
+
+Gemessen mit `tests/e2e/perf-traffic.spec.ts` gegen `/examples/traffic/?edges=200`: 200 Kanten, 220 Nodes, rund 590
+Punkte, alles sichtbar; Chrome headless mit Software-Rendering auf einem stark ausgelasteten Rechner, die Zahlen sind also
+eher zu schlecht als zu gut.
+
+| Messung | Ergebnis |
+|---|---|
+| Main-Thread je Frame (`TaskDuration`) | rund 3 ms (Grenze im Test 8 ms) |
+| davon Skript | rund 0,6 ms |
+| Bilder je Sekunde | 60 |
+| Bilder je Sekunde ohne eigene Ebene für die Kanten | 44 bis 46 |
+
+Ab dem ersten Punkt bekommt `.flowit-edges` deshalb `will-change: opacity` (Klasse `is-traffic`): Die Nodes werden nicht je
+Frame neu gemalt, die Kanten selbst schon. Bei sehr vielen Kanten hilft Culling (`culling: true`), weil es die Zahl der
+gezeichneten Kanten begrenzt.

@@ -26,6 +26,8 @@ benannte Exporte. Die Gesamtdemo (`examples/full/`) nutzt alle zusammen.
 | `export` | `exporter({ area, padding, scale, background, theme, includeStatus })`, API `toSVG`, `toSVGString`, `toPNG`, `download` | Flow als Vektor-SVG (ohne `foreignObject`) oder PNG, [Export](export.md) | `export` |
 | `networkLayout` | `networkLayout()` (kein `FlowPlugin`), `layoutNetwork(nodes, edges, opts)` | Verfahren `force` und `circular` für `layout({ algorithms: networkLayout() })`, [Layout](layout.md#netzwerke-force-und-circular) | `network` |
 | `floatingEdges` | `floatingEdges({ name, curvedName, curvedCurvature, curvature, spread, gap })`, `floatingEdge(opts)` | Edge-Typen `floating` und `floating-curved`: Rand zu Rand, parallele Kanten auseinander, [API](api.md#floating-edges-netzwerke) | `network` |
+| `edgeTraffic` | `edgeTraffic({ speed, maxPerEdge, maxDots })`, API `setRate`, `setRates`, `getRate`, `pulse`, `clear` | Bewegte Punkte auf Kanten aus einer gemessenen Rate, einzelne Impulse | `traffic` |
+| `edgeWidth` | `edgeWidth()`, API `setWidth`, `setWidths`, `getWidth`, `clear` | Strichstärke je Kante, laufend änderbar | `traffic` |
 
 ### `lod`
 
@@ -114,6 +116,56 @@ führen zurück. Vor jedem Wechsel `save` der aktuellen Ebene; schlägt es fehl,
 kommen aus den Ein-/Ausgängen des Unter-Flows (Blueprint-Pin-Typen werden durchgereicht), Edges an entfallenen Pins werden
 entfernt. Viewport je Ebene, Undo je Ebene mit `history` (über `snapshot()`/`restore()`), Zyklen werden abgelehnt.
 Events `subflowenter`, `subflowleave`. Nur per JavaScript. Details: [subflows.md](subflows.md).
+
+### `edge-traffic`
+
+Zeigt gemessenen Verkehr: Punkte laufen von der Quelle zum Ziel, und zwar nur auf Kanten mit einer Rate über 0.
+
+```js
+const traffic = plugins.edgeTraffic.edgeTraffic(); // ESM: import { edgeTraffic } from '@mind-vm/flowit'
+const flow = createFlow(el, { nodes, edges, plugins: [traffic] });
+traffic.setRates({ e1: 4, e2: 0.5 });               // Ereignisse je Sekunde, auch als Map
+traffic.setRates(latest, { replace: true });        // nicht genannte Kanten fallen auf 0
+traffic.pulse('e1');                                // ein einzelnes Ereignis, auch bei Rate 0
+```
+
+| Option | Default | Bedeutung |
+|---|---|---|
+| `speed` | 90 | Geschwindigkeit in Flow-Pixeln je Sekunde, für alle Kanten gleich |
+| `maxPerEdge` | 12 | Höchstzahl gleichzeitiger Punkte je Kante |
+| `maxDots` | 600 | Höchstzahl gleichzeitiger Punkte im Flow |
+
+- **Rate:** Der Abstand der Punkte ist `speed / rate`. Über einem Deckel entstehen sie gleichmäßig seltener; `getRate`
+  liefert weiter den gesetzten Wert. Große Mengen zeigt besser zusätzlich die Strichstärke (`edge-width`).
+- **Stillstand:** Rate 0 (auch negativ oder keine Zahl) nimmt die Punkte sofort weg. Ein begonnener Impuls läuft zu Ende.
+  Das Plugin lässt Raten nicht von selbst ablaufen: Bleiben Messwerte aus, setzt der Host sie auf 0.
+- **`pulse`** liefert `false`, wenn kein Punkt erscheint (Kante nicht gezeichnet, Deckel erreicht, Tab verborgen,
+  reduzierte Bewegung).
+- **Ohne Bewegung:** Im verborgenen Tab steht die Schleife und läuft danach an derselben Stelle weiter. Bei
+  `prefers-reduced-motion: reduce` gibt es keine Punkte, auch keine stehenden; die Menge gehört deshalb auch als Zahl in
+  die Ansicht (z. B. Label oder Statuszeile). Bei LOD `far` sind Kanten nicht einzeln gezeichnet, also auch keine Punkte.
+- **Laufzeitzustand:** keine Changes, kein Undo, nicht im FlowJSON, nicht im Bild-Export. Raten dürfen vor der Kante da
+  sein; wird eine Kante entfernt, ist ihre Rate vergessen (`fromJSON` mit derselben ID behält sie).
+- **Aussehen:** `--flowit-traffic-color` (Default Akzentfarbe) und `--flowit-traffic-size` (8 px), am Container oder je
+  Kante über einen Edge-Decorator. Auf breiten Kanten wächst der Punkt mit.
+
+Ein Plugin-Objekt gehört zu einem Flow. Nur per JavaScript, kein Token der Web Component. Messwerte:
+[Performance](performance.md#verkehr-auf-kanten-edge-traffic).
+
+### `edge-width`
+
+Strichstärke je Kante in px, z. B. nach Menge. Nur die geänderte Kante zeichnet neu; kein Change, kein Undo, kein Layout.
+
+```js
+const width = plugins.edgeWidth.edgeWidth();
+const flow = createFlow(el, { nodes, edges, plugins: [width] });
+width.setWidths({ e1: 6, e2: 2.5 });                // auch Map; { replace: true } setzt alle anderen zurück
+width.setWidth('e1', null);                         // zurück zum Standard (--flowit-edge-width)
+```
+
+Die Umrechnung der Menge ist Sache der App; ein Logarithmus hält große Unterschiede lesbar
+(`1.5 + 1.5 * Math.log2(1 + rate)`). Die Breite liegt als `--flowit-edge-width` an der Kante, der Bild-Export übernimmt
+sie. Nur per JavaScript.
 
 ### `history`: Stand sichern
 

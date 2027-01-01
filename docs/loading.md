@@ -11,6 +11,7 @@ bisherigen Dateien `flowit.iife.js` und `flowit.js` ändern sich nicht.
 | `dist/plugins/<name>.iife.js` | je ein Plugin (≤ 6 kB gzip, Blueprint ≤ 9 kB), meldet sich als `Flowit.plugins.<camelName>` an |
 | `dist/integrity.json` | SHA-384 (SRI) je Datei |
 | `dist/flowit.css` | Styles von Core und allen Plugins (eine Datei) |
+| `dist/themes/<name>.css` | Themen, zusätzlich zu `flowit.css` (`shadcn`, siehe [Theming](theming.md#mit-shadcnui)) |
 
 Neue Plugins unter `src/plugins/<name>/` bekommen beim Build automatisch eine eigene Datei.
 

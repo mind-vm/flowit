@@ -5,10 +5,11 @@
  * Baut dist/ und legt unter release/<version>/ ab:
  *   flowit-<version>.tgz   npm pack (Archiv, wird nicht veroeffentlicht)
  *   flowit.js, flowit.iife.js, flowit.css
+ *   themes/<name>.css      Themen (FL-116), zusaetzlich zu flowit.css
  *   flowit.core.iife.js, plugins/<name>.iife.js, plugins.tgz (P37: Core und Plugins als einzelne Dateien)
  *   integrity.json         SHA-384 je Datei (aus dist/integrity.json)
  *   types.tgz              dist/types als tar.gz
- *   integrity.txt          SHA-384 (base64, SRI-Format `sha384-...`) aller JS-Dateien und von flowit.css
+ *   integrity.txt          SHA-384 (base64, SRI-Format `sha384-...`) aller JS- und CSS-Dateien
  * Danach koennen die Dateien als GitHub-Release-Assets hochgeladen werden.
  * `--no-build` ueberspringt den Build (dist/ muss dann aktuell sein).
  */
@@ -42,6 +43,9 @@ await mkdir(join(out, 'plugins'), { recursive: true });
 for (const f of ['flowit.js', 'flowit.iife.js', 'flowit.core.iife.js', 'flowit.css'])
   await copyFile(join(root, 'dist', f), join(out, f));
 for (const f of plugins) await copyFile(join(root, 'dist', 'plugins', f), join(out, 'plugins', f));
+const themes = readdirSync(join(root, 'dist', 'themes')).sort();
+await mkdir(join(out, 'themes'), { recursive: true });
+for (const f of themes) await copyFile(join(root, 'dist', 'themes', f), join(out, 'themes', f));
 run('tar', ['-czf', join(out, 'plugins.tgz'), '-C', join(root, 'dist'), 'plugins']);
 run('tar', ['-czf', join(out, 'types.tgz'), '-C', join(root, 'dist'), 'types']);
 run('npm', ['pack', '--pack-destination', out, '--silent']);
@@ -61,6 +65,7 @@ const files = [
   'flowit.core.iife.js',
   'flowit.css',
   ...plugins.map((f) => `plugins/${f}`),
+  ...themes.map((f) => `themes/${f}`),
 ];
 const hashes = {};
 for (const f of files) {

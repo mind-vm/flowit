@@ -3,7 +3,7 @@
 Vanilla-JS-Bibliothek für node-basierte Editoren (React-Flow-artig, plus Blueprint-Modus), passend zu Tabler UI.
 Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 
-- Konzept: `docs/fachkonzept.md`. **Plan, Architektur, Entscheidungen (FL-xx) und PR-Schnitt: `docs/plan.md`** – vor jeder Arbeit lesen; Etappe 2 (P22..): `docs/plan-etappe2.md`; Etappe 3 (P38..): `docs/plan-etappe3.md`; Etappe 4 (P46..): `docs/plan-etappe4.md`; Etappe 5 (P50..): `docs/plan-etappe5.md`; Etappe 6 (P55..): `docs/plan-etappe6.md`; Etappe 7 (P61.., React-App, `web/`, `go/server`, Connect RPC): `docs/plan-etappe7.md`; Etappe 8 (P68.., React-Flow-Lücken für Workflow-Editor und -Anzeige): `docs/plan-etappe8.md`; Etappe 9 (P75.., Netzwerke: Floating Edges, Netzwerk-Layout): `docs/plan-etappe9.md`.
+- Konzept: `docs/fachkonzept.md`. **Plan, Architektur, Entscheidungen (FL-xx) und PR-Schnitt: `docs/plan.md`** – vor jeder Arbeit lesen; Etappe 2 (P22..): `docs/plan-etappe2.md`; Etappe 3 (P38..): `docs/plan-etappe3.md`; Etappe 4 (P46..): `docs/plan-etappe4.md`; Etappe 5 (P50..): `docs/plan-etappe5.md`; Etappe 6 (P55..): `docs/plan-etappe6.md`; Etappe 7 (P61.., React-App, `web/`, `go/server`, Connect RPC): `docs/plan-etappe7.md`; Etappe 8 (P68.., React-Flow-Lücken für Workflow-Editor und -Anzeige): `docs/plan-etappe8.md`; Etappe 9 (P75.., Netzwerke: Floating Edges, Netzwerk-Layout): `docs/plan-etappe9.md`; Etappe 10 (P80.., Live-Ansichten: Verkehr auf Kanten, Strichstärke, Themen): `docs/plan-etappe10.md`.
 - Arbeitsweise: Teamlead plant, Subagenten setzen um; ein Thema = ein Worktree = ein PR. Kein Rebase/Force-Push, aktualisieren mit `git merge origin/main`.
 - Tests, Lint und Checks laufen lokal vor jedem PR; GitHub Actions baut nur.
 - Dev-Server an 0.0.0.0 binden, freien Port wählen, Link als `http://dolphin:<port>`.
@@ -11,7 +11,7 @@ Quelle TypeScript, ausgeliefert als ESM + IIFE (`window.Flowit`) + `flowit.css`.
 ## Befehle
 - `npm ci` – Abhängigkeiten (im eigenen Worktree)
 - `npm run dev` – Build-Watch + Vite, Port per `FLOWIT_PORT` (Default 5317), Demos unter `/examples/<name>/`
-- `npm run build` – `dist/flowit.js`, `dist/flowit.iife.js`, `dist/flowit.core.iife.js`, `dist/plugins/<name>.iife.js`, `dist/integrity.json`, `dist/flowit.css`, `dist/types/`
+- `npm run build` – `dist/flowit.js`, `dist/flowit.iife.js`, `dist/flowit.core.iife.js`, `dist/plugins/<name>.iife.js`, `dist/integrity.json`, `dist/flowit.css`, `dist/themes/<name>.css`, `dist/types/`
 - `npm run check` – Build, Biome, `tsc --noEmit`, Vitest, Größenbudget, `check:go`
 - `npm run check:go` – `go vet ./...` und `go test ./...` in jedem Go-Modul unter `go/` (Go ≥ 1.24, FL-86); Argumente gehen an `go test`, z. B. `npm run check:go -- -race`
 - `go.work` (Wurzelverzeichnis) verbindet die Go-Module: Im Repository nutzt `go/engine/ws` das Modul `go/engine` aus dem Arbeitsbaum; `GOWORK=off` baut gegen die veröffentlichten Versionen aus `go.mod` (Release-Prüfung, z. B. `cd go/engine && GOWORK=off go test ./...`)

@@ -507,6 +507,7 @@ Status (Stand 10.12.2026):
 | – | Release 0.10.0 (Tag `v0.10.0`; Go-Module unverändert) | – |
 | P79 | Netzwerk-Layout und Floating Edges als eigene Plugins (FL-113), Version 0.11.0 | dieser PR |
 | – | Release 0.11.0 (Tag `v0.11.0`; Go-Module unverändert) | – |
+| P80 | Etappe 10: Plugins `edge-traffic` und `edge-width`, Thema `shadcn` (FL-114..FL-116; [plan-etappe10.md](plan-etappe10.md)) | dieser PR |
 
 Allgemein für jeden PR: `npm run check` und `npm run e2e` grün, neue Demo-Seite (falls UI) in Light und Dark
 geprüft, keine Änderungen an Dateien anderer PRs außer den genannten. `src/index.ts` bekommt Exporte nur in

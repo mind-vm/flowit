@@ -3,7 +3,7 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
-## Unveröffentlicht
+## 0.12.0 – 2027-01-01
 
 Live-Ansichten (P80, `docs/plan-etappe10.md`). Go-Module unverändert.
 

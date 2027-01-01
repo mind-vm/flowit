@@ -24,7 +24,7 @@ die **Gesamtdemo** (Tabler-Seite mit Palette, Editor, Inspector, Speichern/Laden
 unter `/examples/full/` (jetzt mit Kommentar-Rahmen, Suchmenü im Blueprint-Modus und Detailstufen). Neu in 0.2.0:
 `blueprint-comfort` (Suchmenü, Reroute, Kommentar-Rahmen) und die Stress-Demo mit 10.000 Nodes, Culling und LOD
 (`/examples/stress/?nodes=10000&edges=10000&lod=1`).
-Neu (noch nicht veröffentlicht): `traffic` (bewegte Punkte und Strichstärke nach gemessener Menge, Plugins `edge-traffic`
+Neu in 0.12.0: `traffic` (bewegte Punkte und Strichstärke nach gemessener Menge, Plugins `edge-traffic`
 und `edge-width`, Thema für shadcn/ui).
 Neu in 0.11.0: Netzwerk-Layout und Floating Edges sind eigene Plugins (`network-layout`, `floating-edges`), siehe
 CHANGELOG (Umstieg).

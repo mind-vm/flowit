@@ -98,6 +98,9 @@
         <h2 class="h4">(r) Network: who talks to whom</h2>
         <div class="flowit-demo-canvas mb-4" id="r-r"></div>
 
+        <h2 class="h4">(s) Live traffic on edges</h2>
+        <div class="flowit-demo-canvas mb-4" id="r-s"></div>
+
         <h2 class="h4">(l) Web component with subflows and a run</h2>
         <div class="btn-list mb-2"><button id="l-run" type="button" class="btn btn-primary">Run order</button><button id="l-open" type="button" class="btn">Open shipping</button></div>
         <p class="text-secondary">State: <code id="l-log">–</code></p>
@@ -593,6 +596,35 @@
         // A new message arrives (from your server): add it, the edge finds its lane by itself.
         const receive = (id, from, to, label) => flow.addEdges(talk(id, from, to, label));
         window.recipes.r = { flow, arrange, receive };
+      }
+
+      {
+        // (s) Live traffic on edges: dots from a measured rate, stroke width from the same number.
+        const { createFlow, plugins } = Flowit;
+        const traffic = plugins.edgeTraffic.edgeTraffic(); // dots, events per second
+        const width = plugins.edgeWidth.edgeWidth(); // stroke width, px
+        const link = (id, source, target) => ({ id, source, sourceHandle: 'out', target, targetHandle: 'in' });
+        const flow = createFlow(document.getElementById('r-s'), {
+          readonly: true,
+          fitView: true,
+          nodes: [
+            { id: 'web', position: { x: 0, y: 0 }, data: { label: 'Web' } },
+            { id: 'batch', position: { x: 0, y: 120 }, data: { label: 'Batch import' } },
+            { id: 'api', position: { x: 320, y: 60 }, data: { label: 'API' } },
+          ],
+          edges: [link('web-api', 'web', 'api'), link('batch-api', 'batch', 'api')],
+          plugins: [traffic, width],
+        });
+        // Call this for every measurement, e.g. { 'web-api': 3 } (events per second). Edges not named stand still.
+        const measured = (rates) => {
+          traffic.setRates(rates, { replace: true });
+          const px = Object.entries(rates).map(([id, rate]) => [id, 1.5 + 1.5 * Math.log2(1 + rate)]);
+          width.setWidths(new Map(px), { replace: true });
+        };
+        measured({ 'web-api': 3 });
+        // A single event without a rate: one dot runs once over the edge.
+        const event = (id) => traffic.pulse(id);
+        window.recipes.s = { flow, measured, event };
       }
 
       {

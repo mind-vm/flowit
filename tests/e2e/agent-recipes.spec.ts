@@ -4,7 +4,7 @@ import { docShot, expect, test } from './fixtures';
 test.describe('agent-recipes', () => {
   test('alle Rezepte bauen auf, ohne Konsolenfehler', async ({ page, consoleErrors }) => {
     await page.goto('/examples/agent-recipes/');
-    await expect(page.locator('.flowit')).toHaveCount(17);
+    await expect(page.locator('.flowit')).toHaveCount(18);
     for (const id of [
       '#a-form',
       '#r-b',
@@ -22,6 +22,7 @@ test.describe('agent-recipes', () => {
       '#r-o',
       '#r-p',
       '#r-q',
+      '#r-s',
     ]) {
       await expect(page.locator(`${id} .flowit-node`).first()).toBeVisible();
     }
@@ -311,6 +312,28 @@ test.describe('agent-recipes', () => {
       'd',
       /^M /,
     );
+    expect(consoleErrors).toEqual([]);
+  });
+  test('s: Verkehr auf Kanten, Strichstaerke, einzelner Impuls', async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.goto('/examples/agent-recipes/');
+    type R = { s: { measured(r: Record<string, number>): void; event(id: string): boolean } };
+    const dots = (id: string) => page.locator(`#r-s [data-id="${id}"] > .flowit-edge-traffic`);
+    await expect(dots('web-api')).toHaveCount(1);
+    await expect(dots('batch-api')).toHaveCount(0);
+    await expect(page.locator('#r-s .flowit-edge[data-id="web-api"]')).toHaveCSS(
+      '--flowit-edge-width',
+      '4.5px',
+    );
+    await page.evaluate(() => {
+      const { s } = (window as unknown as { recipes: R }).recipes;
+      s.measured({});
+      s.event('batch-api');
+    });
+    await expect(dots('web-api')).toHaveCount(0);
+    await expect(dots('batch-api')).toHaveCount(1);
     expect(consoleErrors).toEqual([]);
   });
 });

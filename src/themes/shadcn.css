@@ -1,0 +1,71 @@
+/*
+ * flowit: Thema fuer shadcn/ui (FL-116). Zusaetzlich zu flowit.css laden:
+ *   import '@mind-vm/flowit/css';
+ *   import '@mind-vm/flowit/themes/shadcn.css';
+ *
+ * Die Tokens --flowit-* zeigen per Default auf Tabler-Variablen (--tblr-*). Hier zeigen diese auf die Variablen von
+ * shadcn/ui (vollstaendige Farbwerte, also Tailwind v4: `--card: oklch(...)`). Gesetzt nur an .flowit, nicht an :root:
+ * der Rest der Seite bleibt unberuehrt, und ein `.dark` an einem beliebigen Vorfahren wirkt. Fehlt eine Variable,
+ * gilt der Fallback aus flowit.css.
+ */
+.flowit {
+  --tblr-bg-surface: var(--card);
+  --tblr-bg-surface-secondary: color-mix(in oklab, var(--muted) 60%, var(--background));
+  --tblr-body-color: var(--card-foreground);
+  --tblr-secondary: var(--muted-foreground);
+  --tblr-border-color: var(--border);
+  --tblr-border-color-translucent: var(--border);
+  --tblr-border-radius: var(--radius-sm, calc(var(--radius, 0.625rem) - 4px));
+  --tblr-border-radius-lg: var(--radius-md, calc(var(--radius, 0.625rem) - 2px));
+  --tblr-active-bg: var(--accent);
+  --tblr-primary: var(--primary);
+  --tblr-danger: var(--destructive);
+  --tblr-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.06);
+  --tblr-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.08);
+  --tblr-shadow-dropdown: 0 8px 24px -6px rgb(0 0 0 / 0.18);
+  --tblr-shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.22);
+  --tblr-font-sans-serif: var(--font-sans, system-ui, sans-serif);
+  --tblr-font-size: 0.8125rem;
+  --tblr-font-weight-medium: 500;
+  --tblr-font-weight-bold: 600;
+  --tblr-focus-ring-width: 2px;
+  --tblr-focus-ring-color: color-mix(in oklab, var(--ring) 45%, transparent);
+}
+
+/*
+ * Dunkel: Die shadcn-Variablen wechseln unter .dark von selbst. Hier stehen nur die Werte, die shadcn nicht kennt:
+ * hellere Palette (Status, Pins, Blueprint-Koepfe), Schatten und Toenungen. Die Toenungen sind durchscheinend, sonst
+ * verdeckten Rahmen (Plugin comment) die Kanten in ihrem Inneren.
+ */
+.dark .flowit,
+.flowit.dark {
+  color-scheme: dark;
+  --tblr-blue: #4a9bea;
+  --tblr-azure: #6cb4f0;
+  --tblr-indigo: #7b93f5;
+  --tblr-purple: #c86be0;
+  --tblr-pink: #ea6a98;
+  --tblr-red: #f26b6b;
+  --tblr-orange: #ff8a3d;
+  --tblr-yellow: #ffc233;
+  --tblr-lime: #94d82d;
+  --tblr-green: #4cc562;
+  --tblr-teal: #2cc9a0;
+  --tblr-cyan: #3cc3d6;
+  --tblr-blue-lt: color-mix(in oklab, #066fd1 24%, transparent);
+  --tblr-azure-lt: color-mix(in oklab, #4299e1 24%, transparent);
+  --tblr-indigo-lt: color-mix(in oklab, #4263eb 24%, transparent);
+  --tblr-purple-lt: color-mix(in oklab, #ae3ec9 24%, transparent);
+  --tblr-pink-lt: color-mix(in oklab, #d6336c 24%, transparent);
+  --tblr-red-lt: color-mix(in oklab, #d63939 24%, transparent);
+  --tblr-orange-lt: color-mix(in oklab, #f76707 24%, transparent);
+  --tblr-yellow-lt: color-mix(in oklab, #f59f00 24%, transparent);
+  --tblr-lime-lt: color-mix(in oklab, #74b816 24%, transparent);
+  --tblr-green-lt: color-mix(in oklab, #2fb344 24%, transparent);
+  --tblr-teal-lt: color-mix(in oklab, #0ca678 24%, transparent);
+  --tblr-cyan-lt: color-mix(in oklab, #17a2b8 24%, transparent);
+  --tblr-secondary-lt: color-mix(in oklab, #6c7a91 24%, transparent);
+  --tblr-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.5);
+  --tblr-shadow-dropdown: 0 8px 24px -6px rgb(0 0 0 / 0.6);
+  --tblr-shadow-lg: 0 12px 32px -8px rgb(0 0 0 / 0.6);
+}

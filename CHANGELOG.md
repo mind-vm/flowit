@@ -3,6 +3,25 @@
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/). Das Paket (`@mind-vm/flowit`, vorläufig)
 ist `private`; ob es auf npm veröffentlicht wird, ist nicht entschieden.
 
+## Unveröffentlicht
+
+Live-Ansichten (P80, `docs/plan-etappe10.md`). Go-Module unverändert.
+
+### Neu
+- **Plugin `edge-traffic` (FL-114):** bewegte Punkte auf Kanten aus einer Rate je Kante (Ereignisse je Sekunde):
+  `setRates({ e1: 4 })`, `setRate`, `pulse(id)` für ein einzelnes Ereignis, `getRate`, `clear`. Rate 0 heißt Stillstand;
+  die Zahl der Punkte ist gedeckelt (`maxPerEdge`, `maxDots`). Steht im verborgenen Tab und bei
+  `prefers-reduced-motion`. Tokens `--flowit-traffic-color`, `--flowit-traffic-size`.
+- **Plugin `edge-width` (FL-115):** Strichstärke je Kante in px, laufend änderbar ohne Change und ohne Layout:
+  `setWidths({ e1: 6 })`, `setWidth`, `getWidth`, `clear`.
+- **Thema für shadcn/ui (FL-116):** `@mind-vm/flowit/themes/shadcn.css` (`dist/themes/shadcn.css`), zusätzlich zu
+  `flowit.css`, hell und unter `.dark`. Themen stehen auch in `integrity.json` und in den Release-Dateien.
+- Demo `traffic`.
+
+### Größen (gzip)
+- `edge-traffic` 1,98 kB, `edge-width` 0,84 kB, Thema 0,70 kB, `flowit.css` 7,43 → 7,53 kB. Die IIFE gesamt
+  bündelt alle Plugins: 95,57 → 97,44 kB, Budget 96 → 98.
+
 ## 0.11.0 – 2026-12-24
 
 Netzwerk-Layout und Floating Edges als eigene Plugins (P79, FL-113): Apps ohne Netzwerke laden sie nicht mehr mit. Die in

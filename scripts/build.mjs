@@ -10,6 +10,7 @@
  *                    (alles, was auch im Core steckt) kommen zur Laufzeit aus `Flowit.__internal`, nicht aus der Datei
  *   integrity.json   SHA-384 (SRI) je Datei; die der Plugins ist zusaetzlich in den Core eingebettet
  *   flowit.css       CSS-Partials in fester Reihenfolge, dann Plugin-CSS alphabetisch
+ *   themes/<name>.css  Themen aus src/themes/ (FL-116), zusaetzlich zu flowit.css zu laden
  *   types/           d.ts (tsc) plus `types/flowit.d.ts` als Typ-Einstieg inkl. Plugins
  *   size/core.min.js Core ohne Plugins, minifiziert (nur fuer scripts/size.mjs)
  *
@@ -377,6 +378,23 @@ async function buildCss() {
   await writeFile(join(dist, 'flowit.css'), `${banner}\n${out.code}`);
 }
 
+/** Themen `src/themes/<name>.css` -> `dist/themes/<name>.css`, je eine eigene Datei. */
+const themes = readdirSync(join(src, 'themes'))
+  .filter((f) => f.endsWith('.css'))
+  .sort();
+
+async function buildThemes() {
+  await mkdir(join(dist, 'themes'), { recursive: true });
+  for (const f of themes) {
+    const out = await esbuild.transform(await readFile(join(src, 'themes', f), 'utf8'), {
+      loader: 'css',
+      minify: true,
+      target: 'es2022',
+    });
+    await writeFile(join(dist, 'themes', f), `${banner}\n${out.code}`);
+  }
+}
+
 /** d.ts per tsc plus Einstiegsdatei `types/flowit.d.ts`. */
 async function buildTypes() {
   const tsc = join(root, 'node_modules', '.bin', 'tsc');
@@ -397,11 +415,15 @@ if (watchMode) {
   const ctxs = await Promise.all([jsConfigs.esm, jsConfigs.iife].map((c) => esbuild.context(c)));
   await Promise.all(ctxs.map((c) => c.watch()));
   await buildCss();
+  await buildThemes();
   let timer;
   watch(src, { recursive: true }, (_ev, file) => {
     if (!file?.endsWith('.css')) return;
     clearTimeout(timer);
-    timer = setTimeout(() => buildCss().catch((e) => console.error(e)), 50);
+    timer = setTimeout(
+      () => Promise.all([buildCss(), buildThemes()]).catch((e) => console.error(e)),
+      50,
+    );
   });
   console.log(`flowit: Watch aktiv (Plugins: ${plugins.join(', ') || '-'})`);
 } else {
@@ -412,6 +434,7 @@ if (watchMode) {
     esbuild.build(jsConfigs.esm),
     esbuild.build(jsConfigs.core),
     buildCss(),
+    buildThemes(),
   ]);
   // Das Vollbundle bekommt dieselbe Tabelle (fuer `loadPlugins`, falls je ein Plugin fehlt).
   await esbuild.build({
@@ -421,6 +444,7 @@ if (watchMode) {
   await buildTypes();
   const files = ['flowit.js', 'flowit.iife.js', 'flowit.core.iife.js', 'flowit.css'];
   for (const p of plugins) files.push(`plugins/${p}.iife.js`);
+  for (const f of themes) files.push(`themes/${f}`);
   const all = {};
   for (const f of files.sort()) all[f] = sri(await readFile(join(dist, f)));
   await writeFile(join(dist, 'integrity.json'), `${JSON.stringify(all, null, 2)}\n`);

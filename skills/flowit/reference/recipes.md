@@ -756,3 +756,36 @@ borders, not at handles; all edges between the same pair, in both directions, ge
 a loop. `layout({ algorithm: 'force' })` (deterministic, `network: { edgeLength, gap, seed }`) or `'circular'` arranges
 networks; `'layered'` stays the default for flows. Do not compute positions yourself and do not offset parallel edges with
 your own edge type. Demo: `examples/network`.
+
+## (s) Live traffic on edges (edge-traffic, edge-width)
+
+```js
+const { createFlow, plugins } = Flowit;
+const traffic = plugins.edgeTraffic.edgeTraffic(); // dots, events per second
+const width = plugins.edgeWidth.edgeWidth(); // stroke width, px
+const link = (id, source, target) => ({ id, source, sourceHandle: 'out', target, targetHandle: 'in' });
+const flow = createFlow(document.getElementById('r-s'), {
+  readonly: true,
+  fitView: true,
+  nodes: [
+    { id: 'web', position: { x: 0, y: 0 }, data: { label: 'Web' } },
+    { id: 'batch', position: { x: 0, y: 120 }, data: { label: 'Batch import' } },
+    { id: 'api', position: { x: 320, y: 60 }, data: { label: 'API' } },
+  ],
+  edges: [link('web-api', 'web', 'api'), link('batch-api', 'batch', 'api')],
+  plugins: [traffic, width],
+});
+// Call this for every measurement, e.g. { 'web-api': 3 } (events per second). Edges not named stand still.
+const measured = (rates) => {
+  traffic.setRates(rates, { replace: true });
+  const px = Object.entries(rates).map(([id, rate]) => [id, 1.5 + 1.5 * Math.log2(1 + rate)]);
+  width.setWidths(new Map(px), { replace: true });
+};
+measured({ 'web-api': 3 });
+// A single event without a rate: one dot runs once over the edge.
+const event = (id) => traffic.pulse(id);
+```
+
+Both plugins hold runtime state: no document change, no undo step. Rates do not expire; when the measurements stop, call
+`measured({})` so nothing moves without data. With `prefers-reduced-motion` no dot is shown, so print the numbers as text as
+well. Colors: `--flowit-traffic-color`, `--flowit-traffic-size`. Demo: `examples/traffic`.

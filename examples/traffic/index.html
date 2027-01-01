@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Flowit – Traffic on edges</title>
+    <script src="/examples/shared/shell.js"></script>
+    <script>
+      // shadcn/ui switches with the class `dark`; the demo shell only knows data-bs-theme.
+      (() => {
+        const root = document.documentElement;
+        const sync = () => root.classList.toggle('dark', root.getAttribute('data-bs-theme') === 'dark');
+        new MutationObserver(sync).observe(root, { attributeFilter: ['data-bs-theme'] });
+        sync();
+      })();
+    </script>
+    <link rel="stylesheet" href="/dist/flowit.css" />
+    <link rel="stylesheet" href="/dist/themes/shadcn.css" id="theme-css" />
+    <link rel="stylesheet" href="/examples/shared/demo.css" />
+    <style>
+      /* Variables as a shadcn/ui app defines them (violet theme, Tailwind v4 format). */
+      :root {
+        --radius: 0.625rem;
+        --background: oklch(1 0 0);
+        --card: oklch(1 0 0);
+        --card-foreground: oklch(0.141 0.005 285.823);
+        --primary: oklch(0.606 0.25 292.717);
+        --muted: oklch(0.967 0.001 286.375);
+        --muted-foreground: oklch(0.552 0.016 285.938);
+        --accent: oklch(0.967 0.001 286.375);
+        --destructive: oklch(0.577 0.245 27.325);
+        --border: oklch(0.92 0.004 286.32);
+        --ring: oklch(0.606 0.25 292.717);
+      }
+      .dark {
+        --background: oklch(0.141 0.005 285.823);
+        --card: oklch(0.21 0.006 285.885);
+        --card-foreground: oklch(0.985 0 0);
+        --primary: oklch(0.702 0.183 293.541);
+        --muted: oklch(0.274 0.006 286.033);
+        --muted-foreground: oklch(0.705 0.015 286.067);
+        --accent: oklch(0.274 0.006 286.033);
+        --destructive: oklch(0.704 0.191 22.216);
+        --border: oklch(1 0 0 / 10%);
+        --ring: oklch(0.702 0.183 293.541);
+      }
+      .traffic-canvas { height: max(480px, calc(100vh - 280px)); }
+      #info { font-size: 0.75rem; min-height: 1.25rem; }
+    </style>
+  </head>
+  <body>
+    <div class="page-body">
+      <div class="container-xl">
+        <div class="flowit-demo-bar">
+          <h1>Traffic on edges</h1>
+          <div data-flowit-theme-switch></div>
+        </div>
+        <p class="text-secondary">
+          Dots move only where events are measured: <code>edgeTraffic()</code> takes a rate per edge (events per second),
+          <code>edgeWidth()</code> a stroke width. Both are runtime state: no document change, no undo step, no layout.
+          <em>Batch import</em> has no traffic and stands still. With reduced motion (system setting) no dot moves; the
+          numbers below stay. Colors come from <code>themes/shadcn.css</code>.
+        </p>
+        <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+          <label class="form-check form-check-inline mb-0">
+            <input class="form-check-input" type="checkbox" id="live" checked />
+            <span class="form-check-label">Live data</span>
+          </label>
+          <label class="d-inline-flex align-items-center gap-2">
+            Load <input type="range" id="load" min="0" max="10" step="0.5" value="1" />
+          </label>
+          <button type="button" class="btn btn-sm btn-primary" id="pulse">Single event</button>
+          <label class="form-check form-check-inline mb-0">
+            <input class="form-check-input" type="checkbox" id="theme" checked />
+            <span class="form-check-label">shadcn theme</span>
+          </label>
+        </div>
+        <div class="flowit-demo-canvas traffic-canvas" id="canvas"></div>
+        <div id="info" class="text-secondary mt-2"></div>
+      </div>
+    </div>
+    <script src="/dist/flowit.iife.js"></script>
+    <script>
+      const { createFlow, plugins: P } = window.Flowit;
+
+      // [source, target, events per second at load 1]
+      const links = [
+        ['web', 'balancer', 3],
+        ['mobile', 'balancer', 1.5],
+        ['partner', 'balancer', 0.4],
+        ['batch', 'balancer', 0],
+        ['balancer', 'orders', 1.2],
+        ['balancer', 'search', 3],
+        ['balancer', 'media', 0.7],
+        ['orders', 'database', 1],
+        ['search', 'database', 0.5],
+      ];
+      const places = {
+        web: ['Web', 0, 0], mobile: ['Mobile app', 0, 110], partner: ['Partner API', 0, 220], batch: ['Batch import', 0, 330],
+        balancer: ['Load balancer', 300, 165],
+        orders: ['Orders', 600, 40], search: ['Search', 600, 165], media: ['Media', 600, 290],
+        database: ['Database', 880, 100],
+      };
+      let nodes = Object.entries(places).map(([id, [label, x, y]]) => ({ id, type: 'default', position: { x, y }, data: { label } }));
+      let edges = links.map(([source, target]) => ({
+        id: `${source}-${target}`, source, sourceHandle: 'out', target, targetHandle: 'in', markerEnd: 'arrow-closed',
+      }));
+      const base = new Map(links.map(([s, t, rate]) => [`${s}-${t}`, rate]));
+
+      // ?edges=200: a grid for performance checks, every edge with traffic.
+      const many = Number(new URLSearchParams(location.search).get('edges')) || 0;
+      if (many) {
+        const rows = 20;
+        const cols = Math.ceil(many / rows) + 1;
+        nodes = Array.from({ length: rows * cols }, (_, i) => ({
+          id: `n${i}`, type: 'default', position: { x: Math.floor(i / rows) * 260, y: (i % rows) * 70 }, data: { label: `Node ${i}` },
+        }));
+        edges = Array.from({ length: many }, (_, i) => ({
+          id: `e${i}`, source: `n${i}`, sourceHandle: 'out', target: `n${Math.floor(i / rows + 1) * rows + ((i * 7) % rows)}`, targetHandle: 'in',
+        }));
+        base.clear();
+        edges.forEach((e, i) => base.set(e.id, 1 + (i % 5)));
+      }
+
+      const traffic = P.edgeTraffic.edgeTraffic();
+      const width = P.edgeWidth.edgeWidth();
+      const flow = createFlow(document.getElementById('canvas'), {
+        nodes,
+        edges,
+        fitView: { padding: 0.1 },
+        ariaLabel: 'Traffic between systems',
+        plugins: [traffic, width, P.controls.controls({ position: 'bottom-left' })],
+      });
+      Object.assign(window, { flow, traffic, width });
+
+      const live = document.getElementById('live');
+      const load = document.getElementById('load');
+      const info = document.getElementById('info');
+      const tick = () => {
+        // A real app gets these numbers from its server. Slight noise, fixed in tests.
+        const noise = () => (navigator.webdriver ? 1 : 0.7 + Math.random() * 0.6);
+        const rates = new Map([...base].map(([id, rate]) => [id, live.checked ? rate * load.value * noise() : 0]));
+        traffic.setRates(rates, { replace: true });
+        width.setWidths(new Map([...rates].map(([id, r]) => [id, r > 0 ? 1.5 + 1.5 * Math.log2(1 + r) : null])));
+        const sum = [...rates.values()].reduce((a, b) => a + b, 0);
+        info.textContent = `${Math.round(sum * 60)} events per minute on ${[...rates.values()].filter((r) => r > 0).length} of ${rates.size} edges`;
+      };
+      tick();
+      setInterval(tick, 2000);
+      live.addEventListener('change', tick);
+      load.addEventListener('input', tick);
+      document.getElementById('pulse').addEventListener('click', () => traffic.pulse('batch-balancer'));
+      document.getElementById('theme').addEventListener('change', (e) => {
+        document.getElementById('theme-css').disabled = !e.target.checked;
+      });
+    </script>
+  </body>
+</html>

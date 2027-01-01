@@ -30,7 +30,8 @@
     "./plugins/*": "./dist/plugins/*",
     "./integrity.json": "./dist/integrity.json",
     "./css": "./dist/flowit.css",
-    "./flowit.css": "./dist/flowit.css"
+    "./flowit.css": "./dist/flowit.css",
+    "./themes/*": "./dist/themes/*"
   },
   "files": [
     "dist/flowit.js",
@@ -40,6 +41,7 @@
     "dist/plugins",
     "dist/integrity.json",
     "dist/flowit.css",
+    "dist/themes",
     "dist/types"
   ],
   "sideEffects": [

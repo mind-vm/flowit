@@ -19,7 +19,7 @@ Read this file first. Deeper docs are linked from llms.txt. The task skill is sk
 
 Files in `dist/`: `flowit.css` (styles of core and all plugins), `flowit.iife.js` (everything, ~81 kB gzip),
 `flowit.js` (ESM, plugins as named exports), `flowit.core.iife.js` (core only, <= 34 kB gzip), `plugins/<name>.iife.js`
-(one per plugin), `integrity.json` (SHA-384 per file), `types/` (.d.ts).
+(one per plugin), `themes/shadcn.css` (optional theme, section 10), `integrity.json` (SHA-384 per file), `types/` (.d.ts).
 
 1. One file (simplest):
    ```html
@@ -338,7 +338,7 @@ Install: `createFlow(el, { plugins: [p1, p2] })` or `flow.use(p)` (returns unins
 ESM: named exports. Web component: tokens in `plugins="..."` (kebab-case, options in `<script type="application/json" data-plugin-options>{"minimap":{"position":"top-right"}}</script>`).
 Tokens: `controls minimap lod box-select helper-lines history clipboard context-menu edge-actions node-resizer status layout network-layout floating-edges routing export subflows runner engine`, plus attribute `blueprint`
 (blueprint options such as `palette` as JSON under `blueprint` in `data-plugin-options`). `runner` implies `status`, and `engine` for transport `local`.
-Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `context-menu`. Functions (subflow resolver, engine node types) go through element properties (section 9).
+Not available as token (JS only): `node-toolbar`, `comment`, `edge-traffic`, `edge-width`, custom `items` of `context-menu`. Functions (subflow resolver, engine node types) go through element properties (section 9).
 
 - `controls({ position: 'bottom-left', showZoom, showFitView, showLock, orientation: 'vertical'|'horizontal', showLayout, fitViewOptions, labels })`:
   zoom +/-, fit view, lock (toggles `readonly`); `showLayout: true` adds an "Arrange" button (needs `layout`).
@@ -385,6 +385,11 @@ Not available as token (JS only): `node-toolbar`, `comment`, custom `items` of `
 - `layout({ algorithm: 'layered', algorithms, network, direction, frameFlow, spacing, animate, fitView, duration: 250, shortcut: 'Mod+Shift+l', allowReadonly: false })`: adds `flow.layout(opts)` (section 6). Attributes `layout-direction="TB"`, `layout-algorithm="force"` (with token `network-layout`).
 - `network-layout`: no editor behavior; `networkLayout()` returns `{ force, circular }` for `layout({ algorithms })`, plus `layoutNetwork`. Token `network-layout` in `<flowit-editor plugins="layout network-layout">` passes it to `layout`.
 - `floating-edges`: `floatingEdges({ name: 'floating', curvedName: 'floating-curved', curvedCurvature: 0.12, curvature, spread, gap })` registers the floating edge types (token `floating-edges`).
+- `edge-traffic`: `edgeTraffic({ speed: 90, maxPerEdge: 12, maxDots: 600 })`: moving dots on edges from a measured rate (events per second). API on the plugin object:
+  `setRates({ e1: 4, e2: 0.5 } | Map, { replace? })` (`replace`: edges not named drop to 0), `setRate(id, rate)`, `getRate(id)`, `pulse(id)` (one dot for one event; returns `false` if not shown), `clear()`.
+  Rate 0 = no motion, dots vanish at once (a started pulse finishes). Rates do not expire: set them to 0 when data stops. Over a cap dots get evenly rarer. No dots in a hidden tab, with `prefers-reduced-motion: reduce`
+  or at LOD `far`, so also show the number as text. Runtime state (no changes, no undo, not in FlowJSON or export). Tokens `--flowit-traffic-color`, `--flowit-traffic-size`. One plugin object per flow.
+- `edge-width`: `edgeWidth()`: stroke width per edge in px, changed at any time without change, undo or layout: `setWidths({ e1: 6 } | Map, { replace? })`, `setWidth(id, px | null)` (`null` = default), `getWidth(id)`, `clear()`. Map amounts to px yourself, e.g. `1.5 + 1.5 * Math.log2(1 + rate)`.
   In readonly mode `flow.layout()` returns `changed: 0` with warning `{ code: 'readonly' }`, unless `allowReadonly: true` (then code may arrange;
   shortcut, controls button and context menu stay locked).
 - `status({ edgesFollowNodes: false, announce: true, announceMs: 600, follow: false })`: run state on nodes/edges (section 8.2).
@@ -703,11 +708,13 @@ Form use: the hidden input `name` always has the current JSON (it is submitted w
 ## 10. Theming
 
 Styling goes only through CSS variables `--flowit-*` whose defaults point to Tabler `--tblr-*` with fallbacks; one file `flowit.css`, no injected styles.
+shadcn/ui apps (Tailwind v4, full color values): also load `@mind-vm/flowit/themes/shadcn.css` (`dist/themes/shadcn.css`) after `flowit.css`; it maps the shadcn variables (`--card`, `--primary`, `--border`, ...)
+onto the editor, scoped to `.flowit`, and follows `.dark` on any ancestor (no `data-bs-theme` needed). Do not write your own bridge.
 Dark mode follows `[data-bs-theme="dark"]` on `<html>` or an ancestor (like Tabler); set it before first paint to avoid flashes.
 Tokens: `--flowit-bg`, `--flowit-grid-color`, `--flowit-grid-gap`, `--flowit-node-bg`, `--flowit-node-color`, `--flowit-node-border`,
 `--flowit-node-border-width`, `--flowit-node-radius`, `--flowit-node-shadow`, `--flowit-accent`, `--flowit-danger`, `--flowit-edge-color`, `--flowit-edge-width`,
 `--flowit-handle-size`, `--flowit-handle-bg`, `--flowit-font`, `--flowit-font-size`, `--flowit-focus-ring`, `--flowit-pin-<type>`,
-`--flowit-wc-height`, `--flowit-status-queued|running|done|warning|error`. Override on the container or an ancestor:
+`--flowit-wc-height`, `--flowit-traffic-color|size`, `--flowit-status-queued|running|done|warning|error`. Override on the container or an ancestor:
 `#canvas { --flowit-accent: #ae3ec9; }`. Classes: `flowit-node`, `flowit-edge`, `flowit-handle`; states `is-selected`, `is-dragging`, `is-readonly`.
 
 ## 11. Security
